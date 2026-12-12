@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>Emberwake</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+<style>
+:root{color-scheme:dark;--bg:#0c0710;--ink:#f4e6cc;--dim:#a88f8a;--ember:#ff8a3a;--gold:#ffd25a;--blood:#d8402e;--px:'Press Start 2P',ui-monospace,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font-family:var(--px);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#screen{position:absolute;left:0;top:0;width:384px;height:216px;transform-origin:0 0;overflow:hidden;background:#120a18}
+#screen #cv{position:absolute;inset:0;width:100%!important;height:100%!important;image-rendering:pixelated;display:block}
+[hidden]{display:none!important}
+/* HUD, laid out in 384x216 game pixels */
+#hud{position:absolute;inset:0;pointer-events:none;font-size:6px;text-shadow:1px 1px 0 #000}
+#plate{position:absolute;left:6px;top:5px;display:grid;grid-template-columns:auto auto;gap:2px 5px;align-items:center}
+#hudname{color:var(--gold);font-size:7px}
+#lives{color:var(--ink);font-size:6px}
+#hpbox{grid-column:1/3;width:96px;height:6px;background:#2a1418;border:1px solid #000;box-shadow:0 0 0 1px #6a4a3a}
+#hp{height:100%;width:100%;background:linear-gradient(#ff9a5a,#d8402e 60%,#9a2a20);transition:width .15s}
+#shards{grid-column:1/3;display:flex;gap:2px;margin-top:1px}
+#shards i{width:6px;height:8px;background:#3a2620;clip-path:polygon(50% 0,100% 40%,50% 100%,0 40%)}
+#shards i.on{background:linear-gradient(90deg,#ff7a2a 50%,#ffd25a 50%)}
+#score{position:absolute;right:20px;top:6px;color:var(--ink);font-size:7px;letter-spacing:1px}
+#pausebtn{position:absolute;right:4px;top:3px;width:12px;height:12px;pointer-events:auto;background:none;border:0;padding:0;cursor:pointer}
+#pausebtn::before,#pausebtn::after{content:'';position:absolute;top:2px;width:3px;height:8px;background:var(--ink);box-shadow:1px 1px 0 #000}
+#pausebtn::before{left:3px}#pausebtn::after{left:7px}
+#go{position:absolute;right:14px;top:64px;color:var(--gold);font-size:12px;text-shadow:2px 2px 0 #000}
+#tip{position:absolute;left:0;right:0;top:50px;text-align:center;font-size:6px;color:#fff;text-shadow:1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000;letter-spacing:.5px}
+#msg{position:absolute;left:0;right:0;top:78px;text-align:center;font-size:13px;color:var(--gold);text-shadow:2px 2px 0 #6a1a10,3px 3px 0 #000;letter-spacing:1px}
+#bossbar{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);width:180px;text-align:center}
+#bossname{font-size:6px;color:#ff9a7a;margin-bottom:2px}
+#bossbox{height:5px;background:#2a1418;border:1px solid #000;box-shadow:0 0 0 1px #6a3a3a}
+#bosshp{height:100%;width:100%;background:linear-gradient(#ff6a4a,#a82020);transition:width .15s}
+/* overlays */
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(12,7,16,.72);text-align:center}
+#title{background:linear-gradient(rgba(18,8,24,.25),rgba(12,7,16,.85) 70%)}
+#title h1{margin:0;font-size:16px;font-weight:400;color:var(--gold);text-shadow:2px 2px 0 #b8401e,4px 4px 0 #3a0e10;letter-spacing:2px}
+#title .sub{font-size:6px;color:var(--dim);letter-spacing:2px;margin-top:-2px}
+#heroes{display:flex;gap:4px;margin-top:3px}
+.hero{width:68px;padding:2px 2px 4px;background:rgba(30,16,30,.85);border:1px solid #4a3040;box-shadow:inset 0 0 0 1px #000;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;color:inherit}
+.hero canvas{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}
+.hero b{font-weight:400;font-size:7px;color:var(--ink)}
+.hero small{font-size:5px;color:var(--dim);line-height:1.5}
+.hero.sel{border-color:var(--gold);box-shadow:inset 0 0 0 1px #000,0 0 0 1px #8a5a1a}
+.hero.sel b{color:var(--gold)}
+#netrow{margin-top:3px;text-align:center}
+button.net{font:inherit;font-size:6px;color:var(--ink);background:#3a2440;border:1px solid #7a5a8a;padding:3px 6px;margin:0 2px;cursor:pointer}
+#netmsg{font-size:5px;color:var(--dim);margin-top:3px;letter-spacing:.3px}
+#p2{position:absolute;left:120px;top:6px;font-size:6px;color:#bfe6ff;text-shadow:1px 1px 0 #000}
+#hp2box{width:60px;height:4px;background:#1a0a10;border:1px solid #000;margin-top:2px}
+#hp2{height:100%;background:#5ab0ff}
+button.big{font:inherit;font-size:8px;color:#1a0a08;background:var(--gold);border:0;padding:5px 10px;box-shadow:0 2px 0 #9a5a1a,0 3px 0 #000;cursor:pointer;animation:blink 1.1s steps(2) infinite}
+@keyframes blink{50%{opacity:.55}}
+.keys{font-size:5px;color:var(--dim);line-height:1.8}
+.keys kbd{font:inherit;color:var(--ink)}
+.ov h2{margin:0;font-size:14px;font-weight:400;color:var(--gold);text-shadow:2px 2px 0 #6a1a10}
+.ov p{margin:0;font-size:6px;color:var(--dim);line-height:1.8;max-width:300px}
+#finalscore{color:var(--ink);font-size:10px}
+#boot{position:absolute;inset:0;display:grid;place-items:center;font-size:7px;color:var(--dim)}
+/* touch pad, in real CSS pixels */
+#pad{position:fixed;left:0;right:0;bottom:0;top:0;pointer-events:none;display:none}
+body.touch.playing #pad{display:block}
+#stickzone{position:absolute;left:0;top:0;bottom:0;width:50%;pointer-events:auto;touch-action:none}
+#stickbase{position:absolute;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;border:2px solid rgba(244,230,204,.25);background:rgba(244,230,204,.06);left:22%;top:72%;opacity:.55}
+#stickbase.on{opacity:1}
+#knob{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(244,230,204,.3);border:2px solid rgba(244,230,204,.55);transform:translate(-50%,-50%)}
+#btns{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:190px;height:170px;pointer-events:none}
+#btns button{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid rgba(0,0,0,.6);font:inherit;font-size:9px;color:#1a0a08;box-shadow:0 4px 0 rgba(0,0,0,.45);opacity:.82}
+#btns button.down{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.45);opacity:1}
+#bAtk{right:6px;bottom:28px;width:78px;height:78px;background:#ff8a3a}
+#bJump{right:94px;bottom:0;width:64px;height:64px;background:#7ac8e8}
+#bMagic{right:92px;bottom:88px;width:56px;height:56px;background:#6a4a5a;color:#d8c8c0!important;font-size:7px!important}
+#bMagic.ready{background:#ffd25a;color:#1a0a08!important}
+/* landscape phone: pad floats over the game, so make it lighter */
+body:not(.portrait) #stickbase{top:auto;bottom:28px;margin:0;left:max(24px,env(safe-area-inset-left))}
+body:not(.portrait) #btns button{opacity:.55}
+body:not(.portrait) #btns{transform:scale(.85);transform-origin:100% 100%}
+body.portrait #pad{background:linear-gradient(#1a0e1c,#0c0710)}
+body.portrait #stickbase{left:26%;top:50%}
+body.portrait #btns{bottom:auto;top:50%;transform:translateY(-50%)}
+#pause{background:rgba(12,7,16,.6)}
+body.touch .keys{display:none}
+.tkeys{display:none;font-size:5px;color:var(--dim);line-height:1.8}
+body.touch .tkeys{display:block}
+</style>
+</head>
+<body>
+<div id="screen">
+  <div id="hud">
+    <div id="plate"><span id="hudname">VAEL</span><span id="lives">x2</span><div id="hpbox"><div id="hp"></div></div><div id="shards"></div></div>
+    <div id="p2" hidden><span id="p2name"></span><div id="hp2box"><div id="hp2"></div></div></div>
+    <div id="score">0000000</div>
+    <button id="pausebtn" aria-label="Pause"></button>
+    <div id="go" hidden>GO &#9658;</div>
+    <div id="msg" hidden></div>
+    <div id="tip" hidden></div>
+    <div id="bossbar" hidden><div id="bossname"></div><div id="bossbox"><div id="bosshp"></div></div></div>
+  </div>
+  <div id="title" class="ov">
+    <h1>EMBERWAKE</h1>
+    <div class="sub">A TALE OF THE ASHEN ROAD</div>
+    <div id="heroes">
+      <button class="hero sel" data-hero="vael"><canvas width="96" height="96" data-sheet="vael"></canvas><b>VAEL</b><small>Ember Blade<br>3-hit combo, lunge<br>fire rain: burns all</small></button>
+      <button class="hero" data-hero="torvin"><canvas width="96" height="96" data-sheet="torvin"></canvas><b>TORVIN</b><small>Stonehand<br>2 heavy blows, armoured charge<br>anvil drop: pulls in, launches</small></button>
+      <button class="hero" data-hero="sirra"><canvas width="96" height="96" data-sheet="sirra"></canvas><b>SIRRA</b><small>Reed Lance<br>4 fast hits, piercing thrust<br>chain lightning: stuns</small></button>
+      <button class="hero" data-hero="maelis"><canvas width="96" height="96" data-sheet="maelis"></canvas><b>MAELIS</b><small>Hedge Witch<br>hex bolts, blink<br>curse: rot, slow, drain</small></button>
+    </div>
+    <button id="start" class="big">START</button>
+    <div id="netrow"><button id="hostbtn" class="net" hidden>HOST CO-OP</button><span id="joinlist"></span><button id="leavebtn" class="net" hidden>LEAVE</button><div id="netmsg"></div></div>
+    <div class="keys"><kbd>ARROWS</kbd> move &middot; <kbd>J</kbd> attack, hold to charge &middot; <kbd>K</kbd> jump &middot; <kbd>L</kbd> magic<br>tap twice to run &middot; walk into a foe to grab &middot; <kbd>&darr;</kbd>+<kbd>J</kbd> in the air to plunge</div>
+    <div class="tkeys">HOLD ATK to charge &middot; push into a foe to grab<br>jump, then stick down + ATK to plunge</div>
+  </div>
+  <div id="over" class="ov" hidden><h2>FALLEN</h2><p>The Ashen Road claims another blade.</p><button id="cont" class="big">CONTINUE</button></div>
+  <div id="clear" class="ov" hidden><h2>STAGE CLEAR</h2><p>Mordrake's warband is broken. The road east lies open.</p><div id="finalscore"></div><button id="again" class="big">PLAY AGAIN</button></div>
+  <div id="pause" class="ov" hidden><h2>PAUSED</h2><p>Tap the pause button or press P</p></div>
+  <div id="boot">LOADING...</div>
+</div>
+<div id="pad">
+  <div id="stickzone"><div id="stickbase"><div id="knob"></div></div></div>
+  <div id="btns"><button id="bMagic">MAG</button><button id="bJump">JMP</button><button id="bAtk">ATK</button></div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

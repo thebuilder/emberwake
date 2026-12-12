@@ -1,0 +1,94 @@
+// Sound: recorded clips from src/audio/<key>.mp3 when present, tiny synthesized effects as the fallback.
+const FILES = import.meta.glob('./audio/*.mp3', { eager: true, query: '?url', import: 'default' });
+const URLS = {}; for (const k in FILES) URLS[k.split('/').pop().replace('.mp3', '')] = FILES[k];
+const MUSIC = ['stage', 'boss', 'clear', 'title'], VOL = { swing: 0.5, jump: 0.5, land: 0.6 };
+const bufs = {};
+let ctx = null, master = null, noiseBuf = null, musicGain = null, cur = null, curName = null;
+// the clips are inlined as data: URLs; decode them directly, because the artifact page's
+// content security policy refuses fetch() on data: URLs (which left every clip silently unloaded)
+async function bytes(url) {
+  if (url.startsWith('data:')) { const b = atob(url.slice(url.indexOf(',') + 1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
+  return (await fetch(url)).arrayBuffer();
+}
+async function loadAll() {
+  // music and ambience first so the theme starts quickly, then the effects, four at a time
+  const first = (k) => (MUSIC.includes(k) || k.startsWith('amb_') ? 0 : 1);
+  const keys = Object.keys(URLS).sort((a, b) => first(a) - first(b));
+  const one = async (k) => { try { bufs[k] = await ctx.decodeAudioData(await bytes(URLS[k])); if (k === curName) { curName = null; music(k); } if (k === ambName) { ambName = null; ambience(k); } } catch {} };
+  const work = async () => { while (keys.length) await one(keys.shift()); };
+  await Promise.all([work(), work(), work(), work()]);
+}
+// quiet looping background ambience under the music (null stops)
+let amb = null, ambName = null;
+export function ambience(name) {
+  if (name === ambName) return; ambName = name;
+  if (!ctx) return;
+  if (amb) { const o = amb; o.g.gain.setTargetAtTime(0, ctx.currentTime, 0.3); setTimeout(() => { try { o.s.stop(); } catch {} }, 1500); amb = null; }
+  if (!name || !bufs[name]) return;
+  const s = ctx.createBufferSource(), g = ctx.createGain();
+  s.buffer = bufs[name]; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(0.22, ctx.currentTime, 0.8); s.connect(g); g.connect(musicGain); s.start();
+  amb = { s, g };
+}
+// switch the looping track (null stops); 'clear' plays once
+export function music(name) {
+  if (name === curName) return; curName = name;
+  if (!ctx) return;
+  if (cur) { const o = cur; o.g.gain.setTargetAtTime(0, ctx.currentTime, 0.15); setTimeout(() => { try { o.s.stop(); } catch {} }, 700); cur = null; }
+  if (!name || !bufs[name]) return;
+  const s = ctx.createBufferSource(), g = ctx.createGain();
+  s.buffer = bufs[name]; s.loop = name !== 'clear'; g.gain.value = 0.5; s.connect(g); g.connect(musicGain); s.start();
+  cur = { s, g };
+}
+export function unlock() {
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = 0.35; master.connect(ctx.destination);
+    musicGain = ctx.createGain(); musicGain.gain.value = 0.6; musicGain.connect(ctx.destination); loadAll();
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch { ctx = null; }
+}
+function noise(dur, f0, f1, vol = 1, type = 'lowpass') {
+  const t = ctx.currentTime, s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = noiseBuf; fl.type = type; fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(fl); fl.connect(g); g.connect(master); s.start(t); s.stop(t + dur);
+}
+function tone(dur, f0, f1, vol = 0.5, type = 'square') {
+  const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur);
+}
+// 'hit_bone' plays a random loaded take of hit_bone, hit_bone2, ...; with none loaded it falls back to 'hit', then to the synth
+const ALIAS = { roar: 'boom', ko: 'land', throw: 'swing', grab: 'land', heal: 'pickup', dash: 'swing', warn: 'charge', over: 'die' };
+function pick(name) {
+  for (let n = name; n; n = n.includes('_') ? n.slice(0, n.lastIndexOf('_')) : ALIAS[n]) {
+    const c = Object.keys(bufs).filter((k) => !MUSIC.includes(k) && !k.startsWith('amb_') && (k === n || (k.startsWith(n) && /^\d+$/.test(k.slice(n.length)))));
+    if (c.length) return c[Math.floor(Math.random() * c.length)];
+  }
+  return null;
+}
+export function sfx(full) {
+  if (!ctx) return;
+  try {
+    const k = pick(full);
+    if (k) { const b = ctx.createBufferSource(), g = ctx.createGain(); b.buffer = bufs[k]; b.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = (VOL[k.split('_')[0]] || 1) * 2.2; b.connect(g); g.connect(master); b.start(); return; }
+    let name = full.split('_')[0]; name = ALIAS[name] || name;
+    if (name === 'swing') noise(0.09, 3000, 800, 0.25, 'bandpass');
+    else if (name === 'hit') { noise(0.12, 1800, 200, 0.9); tone(0.08, 160, 60, 0.4); }
+    else if (name === 'heavy') { noise(0.25, 1200, 80, 1); tone(0.18, 120, 40, 0.6, 'sawtooth'); }
+    else if (name === 'jump') tone(0.12, 220, 440, 0.15);
+    else if (name === 'land') noise(0.08, 400, 100, 0.4);
+    else if (name === 'pickup') { tone(0.08, 880, 1320, 0.2); setTimeout(() => ctx && tone(0.1, 1320, 1760, 0.2), 70); }
+    else if (name === 'magic') { noise(1.2, 300, 3000, 0.5, 'bandpass'); tone(1.0, 110, 55, 0.3, 'sawtooth'); }
+    else if (name === 'boom') { noise(0.5, 900, 60, 1); tone(0.3, 90, 30, 0.6, 'sawtooth'); }
+    else if (name === 'oink') { tone(0.15, 300, 140, 0.3, 'sawtooth'); }
+    else if (name === 'charge') { tone(0.65, 140, 560, 0.14, 'sawtooth'); noise(0.65, 400, 2600, 0.25, 'bandpass'); }
+    else if (name === 'ready') { tone(0.07, 1400, 1400, 0.18); setTimeout(() => ctx && tone(0.16, 2100, 2100, 0.16), 60); noise(0.2, 6000, 2000, 0.3, 'highpass'); }
+    else if (name === 'clang') { tone(0.07, 900, 700, 0.12, 'triangle'); noise(0.05, 5000, 3000, 0.2, 'highpass'); }
+    else if (name === 'die') tone(0.5, 300, 50, 0.3, 'triangle');
+    else if (name === 'go') { tone(0.1, 660, 660, 0.2); setTimeout(() => ctx && tone(0.12, 990, 990, 0.2), 120); }
+  } catch {}
+}
