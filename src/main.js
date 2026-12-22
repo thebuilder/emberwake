@@ -337,7 +337,15 @@ class Fighter {
         const dx = this.x - prevX, dy = this.y - prevY;
         const moving = dx !== 0 || dy !== 0;
         this.state = moving ? 'walk' : 'idle';
-        if (moving || this.tag !== 'land' || this.animDone) this.play(!moving ? 'idle' : run ? 'run' : 'walk', true);
+        const gait=dx ? (run?'run':'walk') : 'sidestep';
+        const stride=this.sheet.json.meta.gait?.[gait];
+        if (moving && stride) {
+          const travel=dx ? (Math.round(this.x)-Math.round(prevX))*this.face : dy;
+          this.phase=((this.phase||0)+travel/stride+1)%1;
+          this.show(gait,Math.floor(this.phase*this.sheet.anims[gait].length));
+        } else if (moving || this.tag !== 'land' || this.animDone) {
+          this.play(!moving ? 'idle' : run ? 'run' : 'walk',true);
+        }
         const g = this.grabbable(); // walking or running into a foe grabs them
         this.grabT = g ? this.grabT + dt : 0;
         if (g && this.grabT > 0.12) { this.grabT = 0; return this.startGrab(g); }
