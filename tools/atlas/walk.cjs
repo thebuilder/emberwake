@@ -1,4 +1,3 @@
-const advance=require('./advance.cjs');
 const {blank}=require('./pixels.cjs');
 
 // Horizontal hip and belt row for the four facing changes and sprint pose.
@@ -17,19 +16,13 @@ const palette=s=>s.split(' ').map(hex=>parseInt(hex,16));
 for(const [name,[hips,cloth,boot,trim]] of Object.entries(kit)) kit[name]=[hips,palette(cloth),palette(boot),
   palette(trim==='gold'?'391322 85451f bc6e24 f6bc49 fff4ae':'1a0d1e 462e41 76647a b9a5a6 fde4cd')];
 
-function gait(name,cfg,drawings,tag,index,count,hips,left=false) {
+function gait(name,cfg,drawings,tag,index,count,hips) {
   const [baseHip,fabric,leather,metal]=kit[name], hip=hips||baseHip, side=tag==='sidestep', run=tag==='run';
   const ride=tag==='ride', phase=index/count, beat=Math.floor(phase*8);
   const seat={
     vael:[29,42],torvin:[29,38],sirra:[28,39],maelis:[23,39],
     gnasher:[23,31],hollow:[31,40],ironjaw:[40,50],warlord:[48,53]
   }[name];
-  if(tag==='walk'&&cfg.walk){
-    // Maelis can swing her free arm through the stride. The
-    // other three keep their hands braced around a two-handed weapon.
-    const pose=name==='maelis'?[0,1,2,1][Math.floor(phase*4+.5)%4]:0;
-    return advance(name,cfg,drawings[1+pose],hip[pose*2],hip[pose*2+1],phase,left,pose);
-  }
   const id=run?4:[0,0,1,1,2,2,3,3][beat], src=drawings[ride?23:id+1];
   const cx=ride?seat[0]:hip[id*2],belt=ride?seat[1]:hip[id*2+1];
   const up=[0,-1,1,2,0,-1,1,2][beat];

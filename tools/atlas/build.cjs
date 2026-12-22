@@ -2,6 +2,7 @@ const {rider,saddle,poses}=require('./riding.cjs');
 const trail=require('./trails.cjs');
 const project=require('./shadow.cjs');
 const gait=require('./walk.cjs');
+const steps=require('./steps.cjs');
 // Bake keyframes, timings and gameplay slices into Aseprite JSON Hash sheets.
 const fs=require('node:fs');
 const {PNG,save,blank}=require('./pixels.cjs');
@@ -53,7 +54,9 @@ function build(name,cfg,views,facing){
     const t=tag.name, first=index;
     const stride=json.meta.gait?.[t];
     const mounted=t==='ride' && !!poses[name];
-    const ids=mounted ? [0,1,2] : stride ? Array(t==='walk'?stride:16).fill(0) : sequence(name,t,tag.to-tag.from+1);
+    const cycle=cfg.walk && (t==='walk'||t==='sidestep') ? steps(name,cfg,facing<0,t) : null;
+    const samples=cycle?.length ?? (t==='walk'?stride:16);
+    const ids=mounted ? [0,1,2] : stride ? Array(samples).fill(0) : sequence(name,t,tag.to-tag.from+1);
     ids.forEach((raw,i)=>{
       const pose=Math.abs(raw), reverse=raw<0, from=tag.from+i%(tag.to-tag.from+1);
       const duration= t==='idle' ? hog?185:108 : t==='land'?65:frames[from].duration;
@@ -61,8 +64,8 @@ function build(name,cfg,views,facing){
       const view=reverse?-facing:facing;
       const drawings=views[view]||views[1];
       const [hips,pivots]=view<0&&views[-1] ? left[name] : [];
-      const asset=mounted?rider(name,i,facing):hog?saddle(drawings[pose],pose):null;
-      let pic=asset ? asset.pic : custom ? gait(name,cfg,drawings,t,i,ids.length,rigs[view]?.hips??hips,view<0) : drawings[pose];
+      const asset=cycle?cycle[i]:mounted?rider(name,i,facing):hog?saddle(drawings[pose],pose):null;
+      let pic=asset ? asset.pic : custom ? gait(name,cfg,drawings,t,i,ids.length,rigs[view]?.hips??hips) : drawings[pose];
       if(!asset&&['idle','charge','ride','hurt'].includes(t))pic=breathe(pic,i,t);
       let anchor=({5:.48,6:.49,7:.49,8:.4,9:.46,10:.47,11:.37,12:.39,13:.49,
         14:.42,15:.52,16:.51,17:.5,18:.47,19:.46,20:.41,21:.45,22:.47,23:.47,24:.46})[pose]??cfg.hip;
@@ -105,7 +108,7 @@ function build(name,cfg,views,facing){
       slice('origin',{x:0,y:0,w:1,h:1});
       slice('hurt',rel('hurt'));
       slice('hit',rel('hit'));
-      if(asset){
+      if(asset?.seat){
         for(const landmark of ['seat','rein']){
           const [x,y]=asset[landmark];
           slice(landmark,{x:x-origin,y:y-py,w:1,h:1});

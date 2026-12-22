@@ -52,3 +52,4 @@ module.exports=function claymore(pics,facesLeft){
   pics[3]=pics[1];
   pics[22]=pics[5];
 };
+module.exports.blade=blade;

@@ -19,6 +19,9 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
   const old=require('../../sample-sheets/'+name+'.json');
   for(const tag of meta.frameTags){
     const t=tag.name;
+    const illustrated=cast[name].walk && (t==='walk'||t==='sidestep');
+    const jewels=[];
+    if(illustrated)assert.equal(tag.to-tag.from+1,t==='walk'?8:4,sheet+' '+t+' poses');
     const source=old.meta.frameTags.find(a=>a.name===t);
     for(let i=tag.from;i<=tag.to;i++){
       const {x,y,w,h}=list[i].frame, pivot=slice('origin',i);
@@ -28,7 +31,7 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
       assert.equal(masks.length,left[name]?1:2);
       for(const mask of masks){
         assert.ok(mask.x+mask.w<=png.width&&mask.y+mask.h<=png.height);
-        if(t!=='walk'&&t!=='idle')continue;
+        if(t!=='walk'&&t!=='idle'&&!illustrated)continue;
         // The darkest part of the cast must touch the actual sole pixels.
         let contact=0,cast=0;
         for(let u=0;u<w;u++){
@@ -97,20 +100,45 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
         const hit=old.meta.slices.find(s=>s.name==='hit').keys.find(k=>k.frame===frame);
         assert.equal(slice('hit',i).w,hit.bounds.w,name+' '+t);
       }
+      if(illustrated && name==='maelis'){
+        // Track the cyan jewel relative to the body, even through the loop seam.
+        let dx=0,dy=0,n=0;
+        const {data}=crop(png,x,y,w,h);
+        for(let k=0;k<data.length;k+=4){
+          if(data[k+3]&&data[k+2]>155&&data[k+1]>132&&data[k]<data[k+1]*.70){
+            dx+=k/4%w-pivot.x;dy+=Math.floor(k/4/w)-pivot.y;n++;
+          }
+        }
+        assert.ok(n,sheet+' lost staff');
+        jewels.push([dx/n,dy/n]);
+      }
       if(t==='walk'){
-        // A ground pixel travels backwards one pixel per world pixel.
         const step=i-tag.from, stride=meta.gait.walk;
-        assert.equal(tag.to-tag.from+1,stride);
-        const hero=!!cast[name].walk;
-        const ankle=Math.round(stride/4-step%(stride/2));
-        const floor=h-1-(step>=stride/2?(hero?2:1):0);
-        const idx=((y+floor)*png.width+x+pivot.x+face*ankle+(face<0?-1:0))*4;
-        // The heel lifts before toe-off. A sole pixel must stay planted.
-        const supported=hero?[0,1,2,3,4,5,6,7,8]:[0];
-        assert.ok(supported.some(dx=>png.data[idx+4*face*dx+3]),sheet+' missing support on '+step);
+        if(illustrated){
+          // At each key the supporting boot should cover the planted ankle
+          // position. The heel can land ahead of it, or be two rows farther up.
+          const ankle=stride*(.25-step%4/8);
+          let supported=false;
+          for(let u=0;u<w;u++){
+            const offset=(u+.5-pivot.x)*face-ankle;
+            if(offset < -2 || offset > 4)continue;
+            for(let v=h-3;v<h;v++)if(png.data[((y+v)*png.width+x+u)*4+3])supported=true;
+          }
+          assert.ok(supported,sheet+' missing support on '+step);
+        }else{
+          assert.equal(tag.to-tag.from+1,stride);
+          const ankle=Math.round(stride/4-step%(stride/2));
+          const floor=h-1-(step>=stride/2?1:0);
+          const idx=((y+floor)*png.width+x+pivot.x+face*ankle+(face<0?-1:0))*4;
+          assert.ok(png.data[idx+3],sheet+' missing support on '+step);
+        }
       }
       count++;
     }
+    jewels.forEach(([x,y],i)=>{
+      const [u,v]=jewels[(i+1)%jewels.length];
+      assert.ok(Math.hypot(u-x,v-y)<=3.5,sheet+' '+t+' staff jumps after '+i);
+    });
   }
 }
 console.log('Verified',count,'frames including distinct facings, attack reach, foot contacts, projected shadows, blade lengths, pivots, gem positions, seats and attack timing.');

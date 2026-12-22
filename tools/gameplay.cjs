@@ -18,7 +18,7 @@ const result=await p.evaluate(()=>{
    const hero=['vael','torvin','sirra','maelis'].includes(kind);
    g.start(hero?kind:'vael');
    const f=hero?g.player:g.spawn(kind,1);
-   for(const tag of ['walk','run','atk1','back','heavy','ride']){
+   for(const tag of ['walk','sidestep','run','atk1','back','heavy','ride']){
      if(!f.sheet.anims[tag])continue;
      f.show(tag,1);
      for(const face of [1,-1,1]){
@@ -38,16 +38,18 @@ const result=await p.evaluate(()=>{
      walker.x=240;walker.y=192;g.S.wave=1;
      for(const c of g.cargo)c.state='broken';
      const stride=walker.sheet.json.meta.gait.walk;
+     const count=walker.sheet.anims.walk.length;
+     const frameAt=distance=>Math.round(distance*count/stride)%count;
      g.sim(1,(input,keys,t)=>{
        keys.KeyD=dir===1;keys.KeyA=dir===-1;
        if(!t)return;
        const distance=(Math.round(walker.x)-240)*dir;
-       test(walker.tag==='walk'&&walker.spr.currentFrame===distance%stride,hero+' foot slip at '+distance);
+       test(walker.tag==='walk'&&walker.spr.currentFrame===frameAt(distance),hero+' foot slip at '+distance);
      })
      g.sim(.1,(_,keys)=>{keys.KeyD=keys.KeyA=false})
      const rest=Math.round(walker.x)
      g.sim(.12,(_,keys)=>{keys.KeyD=dir===1;keys.KeyA=dir===-1})
-     test(walker.spr.currentFrame===(Math.round(walker.x)-rest)*dir,hero+' stride restart')
+     test(walker.spr.currentFrame===frameAt((Math.round(walker.x)-rest)*dir),hero+' stride restart')
      g.start(hero)
      let h=g.player;h.x=264-61*dir;h.face=dir;h.y=194;g.S.wave=1;
      const e=g.spawn('ironjaw',dir);e.ai=null;e.x=264+155*dir;e.y=194;e.entered=true;e.poise=0;
