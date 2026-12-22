@@ -26,6 +26,8 @@ const result=await p.evaluate(()=>{
        const view=face===1?f.sheet:f.sheet.left;
        test(f.spr.scale.x===1&&f.spr.currentFrame===1&&f.spr.texture===view.anims[tag][1].texture,kind+' '+tag+' turn');
        test(f.frame===view.boxes[tag][1],kind+' '+tag+' landmarks');
+       test(f.shadow.visible&&f.shadow.texture===f.frame.shadows[0],kind+' '+tag+' shadow');
+       test(Math.abs(f.shadow.anchor.y*f.shadow.texture.height-3)<.001,kind+' shadow baseline');
      }
    }
  }
@@ -42,6 +44,10 @@ const result=await p.evaluate(()=>{
        const distance=(Math.round(walker.x)-240)*dir;
        test(walker.tag==='walk'&&walker.spr.currentFrame===distance%stride,hero+' foot slip at '+distance);
      })
+     g.sim(.1,(_,keys)=>{keys.KeyD=keys.KeyA=false})
+     const rest=Math.round(walker.x)
+     g.sim(.12,(_,keys)=>{keys.KeyD=dir===1;keys.KeyA=dir===-1})
+     test(walker.spr.currentFrame===(Math.round(walker.x)-rest)*dir,hero+' stride restart')
      g.start(hero)
      let h=g.player;h.x=264-61*dir;h.face=dir;h.y=194;g.S.wave=1;
      const e=g.spawn('ironjaw',dir);e.ai=null;e.x=264+155*dir;e.y=194;e.entered=true;e.poise=0;

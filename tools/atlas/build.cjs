@@ -62,7 +62,7 @@ function build(name,cfg,views,facing){
       const drawings=views[view]||views[1];
       const [hips,pivots]=view<0&&views[-1] ? left[name] : [];
       const asset=mounted?rider(name,i,facing):hog?saddle(drawings[pose],pose):null;
-      let pic=asset ? asset.pic : custom ? gait(name,cfg,drawings,t,i,ids.length,rigs[view]?.hips??hips) : drawings[pose];
+      let pic=asset ? asset.pic : custom ? gait(name,cfg,drawings,t,i,ids.length,rigs[view]?.hips??hips,view<0) : drawings[pose];
       if(!asset&&['idle','charge','ride','hurt'].includes(t))pic=breathe(pic,i,t);
       let anchor=({5:.48,6:.49,7:.49,8:.4,9:.46,10:.47,11:.37,12:.39,13:.49,
         14:.42,15:.52,16:.51,17:.5,18:.47,19:.46,20:.41,21:.45,22:.47,23:.47,24:.46})[pose]??cfg.hip;

@@ -360,6 +360,9 @@ class Fighter {
         const gait=dx ? (run?'run':'walk') : 'sidestep';
         const stride=this.sheet.json.meta.gait?.[gait];
         if (moving && stride) {
+          // Start a fresh stride from the wide guard after stopping.
+          // Preserve phase when changing direction or pace in motion.
+          if(this.tag==='idle')this.phase=0;
           const travel=dx ? (Math.round(this.x)-Math.round(prevX))*this.face : dy;
           this.phase=((this.phase||0)+travel/stride+1)%1;
           // Walk frames are one world pixel apart. Round to the nearest
