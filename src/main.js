@@ -1,3 +1,4 @@
+import {containers, blockStep, barrelInReach, startLift, lift, fly, packCargo, readCargo} from './road-cargo.js';
 import { hexBolt, advanceBolt } from './hex-bolt.js';
 import 'pixi.js/unsafe-eval';
 import { AnimatedSprite, Application, Container, Graphics, Sprite, Texture, TextureSource, TilingSprite } from 'pixi.js';
@@ -280,9 +281,13 @@ class Fighter {
     if (!h.dead) { h.state = 'flee'; h.t = 0; h.fleeDir = -this.face; }
   }
   move(dt) {
+    const oldX=this.x, oldY=this.y;
     this.x += this.vx * dt; this.y = clamp(this.y + this.vy * dt, TOP, BOT);
     if (this.entered) this.x = clamp(this.x, S.camX + 18, S.camX + VW - 18);
     else if (this.x > S.camX + 18 && this.x < S.camX + VW - 18) { this.entered = true; const cry = { gnasher: 'goblin_taunt', hollow: 'bone_rattle', ironjaw: 'brute_growl' }[this.kind]; if (cry && this.team === 1 && Math.random() < 0.5) sfx(cry); }
+    if (!this.entered || this.z > 0) return;
+    if (this.state === 'dash' || this.def.boss) smashNear(this,this.x,this.y,10,9);
+    else if (this.free || this.state === 'atk') return blockStep(cargo,this,oldX,oldY);
   }
   grabbable() {
     if (this.team !== 0 || this.intent.mx !== this.face) return null;
@@ -309,18 +314,40 @@ class Fighter {
         this.step = 0; this.atkTag = null;
         if (I.magic && this.team === 0 && S.shards > 0) return this.startMagic();
         if (I.jump) return this.startJump();
+        if (I.atk && this.hero) {
+          const dir = Math.sign(I.mx) || this.face;
+          const barrel = barrelInReach(cargo,this,dir);
+          if (barrel) {
+            this.face=dir; this.t=this.vx=this.vy=this.grabT=0;
+            this.state='toss'; this.show('getup',0);
+            startLift(barrel,this,dir); sfx('grab'); break;
+          }
+        }
         if (I.atk) { if (I.run && I.mx && this.sheet.anims.dash && this.dashCd <= 0) { this.face = Math.sign(I.mx); return this.startDash(); } return this.startAtk(1); }
         const run = I.run && I.mx;
         this.vx = I.mx * (run ? this.def.run : this.def.speed[0]); this.vy = I.my * this.def.speed[1];
         if (I.face) this.face = I.face; else if (I.mx) this.face = Math.sign(I.mx);
-        const moving = Math.abs(this.vx) + Math.abs(this.vy) > 1;
+        const prevX = this.x, prevY = this.y;
+        const obstacle = this.move(dt);
+        if (obstacle && this.ai) {
+          this.face = Math.sign(obstacle.x - this.x) || this.face;
+          this.comboLimit = 1;
+          return this.startAtk(1);
+        }
+        const dx = this.x - prevX, dy = this.y - prevY;
+        const moving = dx !== 0 || dy !== 0;
         this.state = moving ? 'walk' : 'idle';
         this.play(!moving ? 'idle' : run ? 'run' : 'walk', true);
-        this.move(dt);
         const g = this.grabbable(); // walking or running into a foe grabs them
         this.grabT = g ? this.grabT + dt : 0;
         if (g && this.grabT > 0.12) { this.grabT = 0; return this.startGrab(g); }
         if (this.def.ride) for (const h of hogs) if (!h.rider && h.cd <= 0 && !h.dead && Math.abs(h.x - this.x) < 29 && Math.abs(h.y - this.y) < 9) { this.mountOn(h); break; }
+        break;
+      }
+      case 'toss': {
+        if (this.t >= .36) { this.state = 'idle'; this.play('idle',true); }
+        else if (this.t >= .17) this.show('grab',0);
+        else if (this.t >= .09) this.show('idle',0);
         break;
       }
       case 'atk': {
@@ -440,6 +467,7 @@ class Fighter {
         }
         if (!this.jatk) this.play(this.vz > 0 ? 'jump' : 'fall');
         if (this.z <= 0) {
+          smashNear(this,this.x,this.y,this.atkTag === 'plunge' ? 42 : 9,10);
           this.z = 0; fx('dust', this.x, this.y, { front: false }); sfx('land');
           if (this.atkTag === 'plunge') { shake(5); groundBurst(this.x, this.y); this.state = 'atk'; this.atkTag = null; this.play('getup'); this.animDone = false; this.vx = 0; }
           else { this.state = 'idle'; this.atkTag = null; }
@@ -628,6 +656,9 @@ function spark(x, y, vx, vy, color, life = 0.4, size = 1, g = 0, floor = null) {
   parts.push({ p, vx, vy, life, max: life, g, floor });
 }
 const MAT = {
+  barrel: [0xff7831,0x9c2026,0xc0a4a8],
+  jar: [0x57b8bd,0x11819e,0xffd25a],
+  crate: [0xce7429,0x894722,0xffcb76],
   flesh: [0xb8232a, 0x7a1418, 0xe0473a],
   bone: [0xe8e0c8, 0xb8ae94, 0xfff6dc],
   metal: [0xffd25a, 0xfff2b0, 0xff8a2a],
@@ -657,6 +688,7 @@ function impact(target, att, cx, cy, dir, heavy, big) {
 }
 // everything on the ground inside an ellipse gets hit (boss slam, flame line)
 function areaHit(att, x, y, rx, ry, data) {
+  smashNear(att,x,y,rx,ry);
   for (const t of fighters) {
     if (t.team === att.team || !t.hittable || t.z > 14) continue;
     const dx = (t.x - x) / rx, dy = (t.y - y) / ry;
@@ -724,6 +756,7 @@ class Hog {
     if (r && r.entered) this.x = clamp(this.x, S.camX + 22, S.camX + VW - 22);
     else if (r && this.x > S.camX + 20 && this.x < S.camX + VW - 20) r.entered = true;
     if (!r && (this.x < S.camX - 200 || this.x > S.camX + VW + 300) && this.state === 'idle' && S.mode === 'play') this.x = clamp(this.x, S.camX - 60, S.camX + VW + 60);
+    if (this.rider && (this.tag === 'run' || this.state === 'gore')) smashNear(this.rider,this.x,this.y,36,12);
     this.syncRider();
   }
   dismountJump() { const r = this.rider; r.dismount(); r.state = 'idle'; r.intent.jump = true; r.startJump(); this.state = 'idle'; this.cd = 0.9; }
@@ -740,6 +773,72 @@ class Hog {
 }
 
 // ------------------------------------------------------------------ items + magic
+let cargo = containers();
+const cargoArt = cargo.map(({kind}) => {
+  const sprite = actors.addChild(new Sprite(BG.prop(kind)));
+  const shadow = shadows.addChild(new Sprite(SH));
+  sprite.anchor.set(.5);
+  shadow.anchor.set(.5);
+  return {sprite, shadow};
+});
+function drawCargo() {
+  for (const p of cargo) {
+    const {sprite, shadow} = cargoArt[p.id];
+    const visible = S.mode !== 'title' && Math.abs(p.x - S.camX - VW/2) < VW/2 + 60;
+    const broken = p.state === 'broken';
+    sprite.visible = visible;
+    shadow.visible = visible && !broken;
+    if (!visible) continue;
+    sprite.texture = BG.prop(broken ? p.kind + 'Bits' : p.kind);
+    sprite.alpha = broken ? .68 : 1;
+    sprite.tint = broken ? 0xb497a9 : 0xffffff;
+    sprite.rotation = Math.round(p.turn) * Math.PI / 8;
+    sprite.x = Math.round(p.x);
+    sprite.y = Math.round(p.y - p.z - sprite.height / 2 + (broken ? 4 : 0));
+    sprite.zIndex = broken ? 0 : p.y + (p.state === 'solid' ? -.5 : 1);
+    shadow.position.set(sprite.x,Math.round(p.y));
+    shadow.scale.set(p.radius/12,.76);
+    shadow.alpha = 1 - p.z/80;
+  }
+}
+function smash(p, by) {
+  if (p.state === 'broken') return;
+  const height = p.z + p.height/2;
+  p.state = 'broken'; p.z = p.turn = 0; p.by = null;
+  const {x,y,kind} = p;
+  const ceramic = kind === 'jar';
+  debris(x,y,7,ceramic ? 0x57b8bd : 0xc07b41);
+  burst(x,y-height,by.face,0,0,kind,y);
+  fx('dust',x,y,{front:false});
+  fx('spark',x,y-height,{scale:.72});
+  sfx(ceramic ? 'clang' : 'hit_bone');
+  shake(2);
+  if (p.loot) dropItem(p.loot,x,y);
+  if (by.team === 0) S.score += 25;
+}
+function smashNear(by,x,y,rx,ry) {
+  for (const p of cargo) {
+    if (p.state === 'solid' && Math.abs(x-p.x) <= rx + p.radius && Math.abs(y-p.y) <= ry) smash(p,by);
+  }
+}
+function updateCargo(dt) {
+  for (const p of cargo) {
+    if (p.state === 'lift') {
+      if (lift(p)) sfx('throw');
+    } else if (p.state === 'flight' && fly(p,dt,cargo,fighters)) {
+      const by = p.by;
+      const x = p.x, y = p.y, top = p.z + p.height;
+      const source = {team:by.team,face:p.dir,x:x-p.dir*48,y};
+      smash(p,source);
+      smashNear(source,x,y,27,13);
+      for (const t of fighters) {
+        if (t.team !== by.team && t.hittable && Math.abs(t.x-x)<=43 && Math.abs(t.y-y)<=14 && t.z<top)
+          t.takeHit(source,{dmg:28,down:1},t.x,t.y-t.z-23);
+      }
+    }
+  }
+}
+
 function dropItem(kind, x, y) {
   const s = new AnimatedSprite(SHEETS.fx.anims[kind]); s.updateAnchor = true; s.autoUpdate = false; s.play();
   actors.addChild(s);
@@ -756,7 +855,8 @@ const bolts = [];
 function updateBolts(dt) {
   for (let i = bolts.length - 1; i >= 0; i--) {
     const b = bolts[i], x0 = b.x;
-    advanceBolt(b,dt,fighters);
+    const start=advanceBolt(b,dt,fighters);
+    smashNear(b.by,(start+b.x)/2,b.y,Math.abs(b.x-start)/2,11);
     zap(x0, b.y - b.h, b.x, b.y - b.h, b.big ? 0xb776ff : 0x54dfff);
     spark(b.x,b.y-b.h,0,0,0xeaffff,.055,b.big ? 6 : 4);
     if (b.life <= 0 || !b.left) bolts.splice(i,1);
@@ -1048,6 +1148,7 @@ function drawCards(dt) {
 }
 
 function clearWorld() {
+  cargo = containers();
   for (const f of fighters) f.destroy(); fighters.length = 0;
   for (const h of hogs) { h.spr.destroy(); h.shadow.destroy(); } hogs.length = 0;
   for (const it of items) it.spr.destroy(); items.length = 0;
@@ -1112,10 +1213,11 @@ function update(dt) {
   }
   for (const h of hogs) if (!(frozen && h.team === 1)) h.update(dt);
   updateBolts(dt);
+  updateCargo(dt);
   // an action started: the buffered press is used up
   for (const h of heroes) {
     const b = h.buf;
-    if (h.state !== h.pState || h.tag !== h.pTag) { if (h.state === 'magic') b.magic = 0; if (['atk', 'dash', 'knee', 'throw', 'charge'].includes(h.state) || ['jatk', 'jkick', 'plunge'].includes(h.tag)) b.atk = 0; if (h.state === 'jump') b.jump = 0; }
+    if (h.state !== h.pState || h.tag !== h.pTag) { if (h.state === 'magic') b.magic = 0; if (['atk', 'dash', 'knee', 'throw', 'toss', 'charge'].includes(h.state) || ['jatk', 'jkick', 'plunge'].includes(h.tag)) b.atk = 0; if (h.state === 'jump') b.jump = 0; }
     if (h.mount && h.mount.state === 'gore') b.atk = 0;
   }
 
@@ -1123,6 +1225,11 @@ function update(dt) {
   const attackers = [...fighters, ...hogs];
   for (const a of attackers) {
     const hb = a.hitBox(); if (!hb) continue;
+    if (a.z < 24) {
+      // Include the gap between the fighter and weapon on adjacent lane entries.
+      const left = Math.min(a.x,hb.x), right = Math.max(a.x,hb.x+hb.w);
+      smashNear(a,(left+right)/2,a.y,(right-left)/2,12);
+    }
     let data = a instanceof Hog ? { dmg: 15, down: 1 } : a.def.atk[a.atkTag] || { dmg: 5 };
     // a heavy released before full charge is weaker, a full one hits much harder
     if (a.atkTag === 'heavy' && a.team === 0) data = { ...data, dmg: Math.round(data.dmg * (a.charged ? 1.6 : 0.7)), big: a.charged ? 1 : 0 };
@@ -1147,6 +1254,7 @@ function update(dt) {
   // a thrown body bowls over whoever it hits
   for (const a of fighters) {
     if (!a.thrown || a.z <= 2) continue;
+    if (a.z < 35) smashNear(a.thrown,a.x,a.y,14,12);
     const hb = a.hurtBox();
     for (const t of fighters) {
       if (t === a || t.team !== a.team || !t.hittable || a.thrownHits.has(t) || Math.abs(t.y - a.y) > DEPTH) continue;
@@ -1263,6 +1371,7 @@ function drawMark(dt) {
 }
 let showBoxes = false;
 function render(dt) {
+  drawCargo();
   for (const f of fighters) f.sync();
   for (const h of hogs) h.sync();
   const cam = Math.round(S.camX);
@@ -1381,6 +1490,7 @@ function hostSend(dt) {
   sendT = S.mode === 'play' ? 0.05 : 0.25;
   const m = S.mark;
   netSend({ s: {
+    cargo: packCargo(cargo),
     n: ++snapN, c: r1(S.camX), m: MODES.indexOf(S.mode), sc: S.score, l: S.lives, sh: S.shards, go: S.goT > 0 ? 1 : 0, pz: S.paused ? 1 : 0, w: VW,
     b: S.boss ? S.boss.id : 0,
     mk: m ? [m.kind === 'ring' ? 0 : 1, r1(m.follow ? m.follow.x : m.x), r1(m.follow ? m.follow.y : m.y), m.rx || 0, m.dir || 0] : 0,
@@ -1425,6 +1535,7 @@ function guestApply(s) {
     refreshNetUi();
   }
   S.camT = s.c + (s.w - VW) / 2; S.score = s.sc; S.lives = s.l; S.shards = s.sh; S.goT = s.go ? 1 : 0; S.paused = !!s.pz;
+  if (s.cargo) readCargo(cargo,s.cargo);
   S.mark = s.mk ? { kind: s.mk[0] ? 'lane' : 'ring', x: s.mk[1], y: s.mk[2], rx: s.mk[3], dir: s.mk[4], t: S.mark ? S.mark.t : 0 } : null;
   const seen = new Set();
   for (const a of s.f || []) {
@@ -1520,7 +1631,7 @@ function downloadSheet(name) {
   b.href = URL.createObjectURL(new Blob([JSON.stringify(sh.json, null, 1)], { type: 'application/json' })); b.download = `${name}.json`; b.click();
 }
 window.__game = {
-  S, fighters, hogs, items, SHEETS, heroes, bolts, net, get player() { return player; }, get mate() { return mate; },
+  S, fighters, hogs, items, get cargo(){ return cargo; }, SHEETS, heroes, bolts, net, get player() { return player; }, get mate() { return mate; },
   start: (h = 'vael') => { S.hero = h; startGame(); },
   sim(sec, inputFn) { for (let t = 0; t < sec; t += 1 / 120) { if (inputFn) inputFn(input, keys, t); update(1 / 120); } render(0); },
   spawn, boxes: (v = true) => (showBoxes = v), exportSheet: downloadSheet,
