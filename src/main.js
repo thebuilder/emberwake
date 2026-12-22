@@ -1,3 +1,4 @@
+import { hexBolt, advanceBolt } from './hex-bolt.js';
 import 'pixi.js/unsafe-eval';
 import { AnimatedSprite, Application, Container, Graphics, Sprite, Texture, TextureSource, TilingSprite } from 'pixi.js';
 import { loadSheet } from './sprites.js';
@@ -8,7 +9,7 @@ import { net, initNet, hostGame, joinGame, leaveGame, netSend, netPeers, setLobb
 TextureSource.defaultOptions.scaleMode = 'nearest';
 const VH = BG.VH;
 let VW = BG.VW; // view width in game pixels: grows to fill wide phone screens (see fit())
-const TOP = 156, BOT = 210; // walkable depth band (feet y)
+const TOP = 156, BOT = 232; // walkable depth band (feet y)
 const STAGE = 2700;
 const G = 620; // gravity px/s^2
 const DEPTH = 14; // how far apart in depth two fighters can be and still connect
@@ -37,7 +38,7 @@ const DEFS = {
     kit: { dash: { kind: 'pierce', act: 0.46, rec: 0.14, cd: 0.8, speed: 1.2 }, quick: 1.4 } },
   maelis: { name: 'Maelis', title: 'Hedge Witch', hp: 85, speed: [118, 70], run: 245, jump: 305, combo: HERO_COMBO, ride: 1, magic: 'hex', magicPower: 1.5, startShards: 2, shadow: 1, mat: 'flesh',
     atk: HERO_ATK(0.85, { atk1: { dmg: 4 }, atk2: { dmg: 5 }, atk3: { dmg: 6 } }),
-    // caster: weak staff, but every swing throws a hex bolt; she blinks instead of dashing and slows what she passes through
+    // caster: two staff hits, then a hex bolt; she blinks instead of dashing and slows what she passes through
     kit: { dash: { kind: 'blink', act: 0.16, rec: 0.12, cd: 1.1, speed: 0 }, bolt: 1 } },
   gnasher: { hp: 26, speed: [88, 56], run: 180, jump: 290, combo: ['atk1', 'atk2'], ride: 1, score: 100, shadow: 0.8, mat: 'flesh', drop: { shard: 0.45 },
     atk: { atk1: { dmg: 5 }, atk2: { dmg: 6 }, jatk: { dmg: 8, down: 1 }, dash: { dmg: 6 } },
@@ -170,12 +171,13 @@ class Fighter {
   show(tag, fr) { if (this.tag !== tag && this.sheet.anims[tag]) { this.tag = tag; this.spr.textures = this.sheet.anims[tag]; this.spr.gotoAndStop(0); } fr = Math.min(fr, this.spr.totalFrames - 1); if (this.spr.currentFrame !== fr) this.spr.gotoAndStop(fr); }
   get frame() { return this.sheet.boxes[this.tag][this.spr.currentFrame]; }
   wbox(b) { if (!b) return null; return { x: this.face > 0 ? this.x + b.x : this.x - b.x - b.w, y: this.y - this.z + b.y, w: b.w, h: b.h }; }
-  hitBox() { return ['atk', 'dash', 'jump', 'bdash'].includes(this.state) && this.atkTag ? this.wbox(this.frame.hit) : null; }
+  get castingBolt() { return this.def.kit?.bolt && ['heavy','atk3'].includes(this.atkTag); }
+  hitBox() { return !this.castingBolt && ['atk', 'dash', 'jump', 'bdash'].includes(this.state) && this.atkTag ? this.wbox(this.frame.hit) : null; }
   hurtBox() { return this.wbox(this.frame.hurt); }
   get alive() { return this.state !== 'dead' && this.hp > 0; }
   get free() { return FREE.includes(this.state); }
   get hittable() { return this.alive && this.inv <= 0 && ((this.juggle > 0 && this.state === 'down' && this.z > 6) || !['down', 'getup', 'magic', 'throw', 'roar'].includes(this.state)); }
-  newAttack(tag) { this.atkTag = tag; this.hitSet.clear(); this.atkId = ++atkSerial; }
+  newAttack(tag) { this.shot = false; this.atkTag = tag; this.hitSet.clear(); this.atkId = ++atkSerial; }
   foes() { return fighters.filter((f) => f.team !== this.team && f.alive && f.state !== 'down'); }
 
   startAtk(n) {
@@ -190,7 +192,7 @@ class Fighter {
     }
     this.state = 'atk'; this.step = n; this.buffer = false; this.t = 0;
     this.newAttack(tag); this.play(tag, false, this.team === 0 ? this.def.kit?.quick || 1 : 1); this.vx = this.face * (tag === 'back' ? 0 : 40); this.vy = 0;
-    this.swing(); this.shot = false;
+    if (!this.castingBolt) this.swing();
   }
   startJump() {
     this.state = 'jump'; this.vz = this.def.jump; this.z = Math.max(this.z, 0.1); this.atkTag = null; this.jatk = false;
@@ -320,14 +322,18 @@ class Fighter {
       case 'atk': {
         if (I.magic && this.team === 0 && S.shards > 0) return this.startMagic();
         this.vx *= Math.pow(0.02, dt); this.move(dt);
-        if (this.atkTag === 'heavy' && entered && fr === 1) {
+        if (!this.castingBolt && this.atkTag === 'heavy' && entered && fr === 1) {
           if (this.sheet.anims.heavy.length === 4) slamQuake(this, this.team === 0 && this.charged); else this.swing();
         }
-        if (this.atkTag === 'heavy' && entered && fr >= 2 && fr <= 3 && this.sheet.anims.heavy.length > 4) { this.swing(); this.hitSet.clear(); }
+        if (!this.castingBolt && this.atkTag === 'heavy' && entered && fr >= 2 && fr <= 3 && this.sheet.anims.heavy.length > 4) { this.swing(); this.hitSet.clear(); }
         if (this.team === 0 && this.def.kit && entered) {
           const kit = this.def.kit, fin = this.atkTag === 'atk3';
-          // Maelis: each swing throws a hex bolt, and the finisher throws a big one that runs through the line
-          if (kit.bolt && fr === 1 && !this.shot && ['atk1', 'atk2', 'atk3'].includes(this.atkTag)) { this.shot = true; shootBolt(this, fin); }
+          if (this.castingBolt && fr === 1 && !this.shot) {
+            this.shot = true;
+            const gem = this.frame.gem;
+            bolts.push(hexBolt(this, fin ? 'combo' : this.charged ? 'charged' : 'early', gem));
+            sfx('magic_hex');
+          }
           if (this.atkTag === 'heavy' && this.charged && fr === 1 && !this.shot) {
             this.shot = true;
             if (kit.wave) flameLine(this, 3, 14);
@@ -399,7 +405,7 @@ class Fighter {
           fx('dust', this.x - 8, this.y, { front: false }); fx('dust', this.x + 8, this.y, { front: false });
         }
         if (!I.hold || this.t > 2.4) {
-          if (this.t > 0.1) { this.state = 'atk'; this.step = 3; this.newAttack('heavy'); this.play('heavy'); this.swing(); if (this.charged) shake(3); }
+          if (this.t > 0.1) { this.state = 'atk'; this.step = 3; this.newAttack('heavy'); this.play('heavy'); if (!this.castingBolt) this.swing(); if (this.charged) shake(3); }
           else this.state = 'idle';
         }
         break;
@@ -743,23 +749,13 @@ function zap(x0, y0, x1, y1, color) {
 }
 // Maelis's hex bolt: flies along the ground line and hits the first foe (the big one runs through three)
 const bolts = [];
-function shootBolt(f, big) {
-  bolts.push({ by: f, x: f.x + f.face * 22, y: f.y, h: 22, vx: f.face * (big ? 300 : 260), life: big ? 0.6 : 0.36, big, left: big ? 3 : 1, seen: f.hitSet, first: true, dmg: Math.round((big ? 16 : 9) * (f.def.magicPower || 1) / 1.5) });
-  sfx('magic_hex');
-}
 function updateBolts(dt) {
   for (let i = bolts.length - 1; i >= 0; i--) {
-    const b = bolts[i]; b.life -= dt; const x0 = b.x; b.x += b.vx * dt;
-    zap(x0, b.y - b.h, b.x, b.y - b.h, b.big ? 0xd8a0ff : 0xb070ff);
-    for (const t of fighters) {
-      if (b.left <= 0) break;
-      if (t.team === b.by.team || !t.hittable || b.seen.has(t) || Math.abs(t.y - b.y) > DEPTH + 2 || t.z > 26) continue;
-      if ((t.x - x0) * (t.x - b.x) > 0 && Math.abs(t.x - b.x) > 12) continue;
-      b.seen.add(t); b.left--;
-      t.takeHit(b.by, { dmg: b.dmg, down: b.big && b.first ? 1 : 0, push: 60 }, t.x, t.y - b.h);
-      t.slowT = Math.max(t.slowT, b.big ? 2 : 1); b.first = false;
-    }
-    if (b.life <= 0 || b.left <= 0) bolts.splice(i, 1);
+    const b = bolts[i], x0 = b.x;
+    advanceBolt(b,dt,fighters);
+    zap(x0, b.y - b.h, b.x, b.y - b.h, b.big ? 0xb776ff : 0x54dfff);
+    spark(b.x,b.y-b.h,0,0,0xeaffff,.055,b.big ? 6 : 4);
+    if (b.life <= 0 || !b.left) bolts.splice(i,1);
   }
 }
 // lingering effects: hex (damage over time that feeds the witch), slow, paralysis, stone skin
@@ -1293,13 +1289,11 @@ function render(dt) {
     $('hp').style.width = clamp((100 * player.hp) / player.def.hp, 0, 100) + '%';
     $('p2').hidden = !mate;
     if (mate) { $('hp2').style.width = clamp((100 * mate.hp) / mate.def.hp, 0, 100) + '%'; if ($('p2name').textContent !== mate.def.name) $('p2name').textContent = mate.def.name; }
-    $('lives').textContent = 'x' + S.lives;
+    $('lives').textContent = String(S.lives);
     $('score').textContent = S.score.toString().padStart(7, '0');
     const sh = $('shards'); if (sh.dataset.n != S.shards) { sh.dataset.n = S.shards; sh.innerHTML = '<i class="on"></i>'.repeat(S.shards) + '<i></i>'.repeat(4 - S.shards); }
     $('bMagic').classList.toggle('ready', S.shards > 0);
     $('go').hidden = !(S.goT > 0 && Math.floor(S.time * 3) % 2 === 0);
-    const tip = ['grab', 'knee'].includes(player.state) ? 'GRABBED!  ATK: KNEE    DIRECTION + ATK: THROW' : player.state === 'charge' && !player.charged ? 'HOLD...' : player.state === 'charge' ? 'RELEASE!' : '';
-    const te = $('tip'); if (te.textContent !== tip) { te.textContent = tip; te.hidden = !tip; }
   }
   if (S.boss) $('bosshp').style.width = (100 * S.boss.hp) / S.boss.def.hp + '%';
   else if (S.mode === 'play' || S.mode === 'clear') $('bossbar').hidden = true;
@@ -1330,7 +1324,7 @@ function fit() {
   // (narrower) view in portrait so the fighters are not tiny
   const availH = portrait ? vh * (touch ? 0.58 : 0.95) : vh;
   const want = Math.round((VH * vw) / availH / 2) * 2;
-  const nw = portrait ? clamp(want, 300, BG.VW) : clamp(want, BG.VW, 520);
+  const nw = portrait ? clamp(want, 450, BG.VW) : clamp(want, BG.VW, BG.MAXW);
   const s = Math.min(vw / nw, availH / VH);
   const left = (vw - nw * s) / 2;
   const top = portrait ? (touch ? Math.max(0, Math.min(vh * 0.12, (availH - VH * s) / 2)) : (vh - VH * s) / 2) : (vh - VH * s) / 2;
@@ -1522,7 +1516,7 @@ function downloadSheet(name) {
   b.href = URL.createObjectURL(new Blob([JSON.stringify(sh.json, null, 1)], { type: 'application/json' })); b.download = `${name}.json`; b.click();
 }
 window.__game = {
-  S, fighters, hogs, items, SHEETS, heroes, net, get player() { return player; }, get mate() { return mate; },
+  S, fighters, hogs, items, SHEETS, heroes, bolts, net, get player() { return player; }, get mate() { return mate; },
   start: (h = 'vael') => { S.hero = h; startGame(); },
   sim(sec, inputFn) { for (let t = 0; t < sec; t += 1 / 120) { if (inputFn) inputFn(input, keys, t); update(1 / 120); } render(0); },
   spawn, boxes: (v = true) => (showBoxes = v), exportSheet: downloadSheet,

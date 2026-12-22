@@ -1,8 +1,8 @@
 // Procedural backdrop layers for the Ashen Road (dusk). All drawn into canvases once.
 import { Texture } from 'pixi.js';
 
-export const VW = 384, VH = 216, HORIZON = 146;
-export const MAXW = 560; // the view can widen up to this on long phone screens
+export const VW = 576, VH = 324, HORIZON = 146;
+export const MAXW = 780; // the view can widen up to this on long phone screens
 const BG_ROAD_TOP = 146;
 
 function cv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
