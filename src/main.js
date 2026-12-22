@@ -277,7 +277,8 @@ class Fighter {
     this.state = 'hurt'; this.t = 0; this.atkTag = null; this.vx = dir * (data.push || 80); this.vy = 0; this.play('hurt');
   }
   mountOn(h) {
-    this.mount = h; h.rider = this; h.face = this.face; this.state = 'ride'; this.atkTag = null; this.play('ride', true); sfx('oink');
+    this.mount = h; h.rider = this; h.face = this.face; this.state = 'ride'; this.atkTag = null;
+    h.syncRider(); sfx('oink');
   }
   dismount() {
     const h = this.mount; if (!h) return;
@@ -563,7 +564,7 @@ class Fighter {
         if (this.t > 1.25) { this.state = 'idle'; this.inv = 0.4; }
         break;
       }
-      case 'ride': this.play('ride', true); break;
+      case 'ride': break; // The mount advances the rider after updating its own pose.
       case 'dead': {
         this.spr.visible = this.t < 0.6 || Math.floor(this.t * 14) % 2 === 0;
         if (this.t > 1.4) this.gone = true;
@@ -731,7 +732,8 @@ class Hog {
   constructor(x, y) {
     this.id = uid++; this.sheet = SHEETS.hog; this.spr = new AnimatedSprite(this.sheet.anims.idle); this.spr.updateAnchor = true; this.spr.autoUpdate = false;
     this.shadow = new Sprite(SH); this.shadow.anchor.set(0.5); this.shadow.scale.set(4.4, 2.6);
-    actors.addChild(this.spr); shadows.addChild(this.shadow);
+    this.reins = new Graphics();
+    actors.addChild(this.spr,this.reins); shadows.addChild(this.shadow);
     this.x = x; this.y = y; this.z = 0; this.face = -1; this.state = 'idle'; this.t = 0; this.cd = 0; this.hs = 0; this.rider = null;
     this.hitSet = new Set(); this.tag = null; this.play('idle', true);
   }
@@ -774,13 +776,35 @@ class Hog {
   dismountJump() { const r = this.rider; r.dismount(); r.state = 'idle'; r.intent.jump = true; r.startJump(); this.state = 'idle'; this.cd = 0.9; }
   syncRider() {
     const r = this.rider; if (!r) return;
-    const s = this.frame.seat, rs = r.sheet.boxes.ride[0].seat;
+    // Let the hog drive the pair. A separate animation clock can move the
+    // rider during hit-stop, or put a sitting rider on a charging animal.
+    const pose = this.tag === 'gore' ? [1,2,0,0][this.spr.currentFrame] : this.tag === 'run' ? 1 : 0;
+    r.show('ride',pose);
+    const s = this.frame.seat, rs = r.frame.seat;
     r.face = this.face; r.y = this.y; r.x = this.x + this.face * ((s?.x ?? -4) - (rs?.x ?? 0));
     r.z = (rs?.y ?? -16) - (s?.y ?? -26);
   }
+  destroy() { this.spr.destroy(); this.shadow.destroy(); this.reins.destroy(); }
   sync() {
     this.spr.x = Math.round(this.x); this.spr.y = Math.round(this.y); this.spr.scale.x = this.face; this.spr.zIndex = this.y;
     this.shadow.x = Math.round(this.x); this.shadow.y = Math.round(this.y);
+    // Draw between the boar and the rider so the fist closes over the strap.
+    const hand = this.rider?.frame.rein, bit = this.frame.rein, line = this.reins;
+    line.visible = !!(hand && bit && this.rider.spr.visible);
+    if (!line.visible) return;
+    line.position.copyFrom(this.spr.position);
+    line.scale.x = this.face;
+    line.zIndex = this.y + .25;
+    if (this.lastHand === hand && this.lastBit === bit) return;
+    this.lastHand = hand; this.lastBit = bit;
+    const x = hand.x + this.frame.seat.x - this.rider.frame.seat.x;
+    const y = hand.y + this.frame.seat.y - this.rider.frame.seat.y;
+    const slack = this.tag === 'idle' ? 6 : 2;
+    line.clear().moveTo(x,y).quadraticCurveTo((x+bit.x)/2,bit.y+slack,bit.x,bit.y)
+      .stroke({color:0x200f1c,width:2});
+    line.moveTo(x,y).quadraticCurveTo((x+bit.x)/2,bit.y+slack,bit.x,bit.y)
+      .stroke({color:0xaa5631,width:1});
+    line.circle(bit.x,bit.y,1.5).fill(0xffc258);
   }
 }
 
@@ -1169,7 +1193,7 @@ function drawCards(dt) {
 function clearWorld() {
   cargo = containers();
   for (const f of fighters) f.destroy(); fighters.length = 0;
-  for (const h of hogs) { h.spr.destroy(); h.shadow.destroy(); } hogs.length = 0;
+  for (const h of hogs) { h.destroy(); } hogs.length = 0;
   for (const it of items) it.spr.destroy(); items.length = 0;
   for (const s of fxs) s.destroy(); fxs.length = 0; timers.length = 0;
   for (const b of bolts) b.spr && b.spr.destroy(); bolts.length = 0;
@@ -1319,7 +1343,7 @@ function update(dt) {
     if (f === S.boss) { S.boss = null; S.mark = null; }
     f.destroy(); fighters.splice(i, 1);
   }
-  for (let i = hogs.length - 1; i >= 0; i--) { const h = hogs[i]; if (!h.rider && (h.x < S.camX - 220 || h.x > S.camX + VW + 320)) { h.spr.destroy(); h.shadow.destroy(); hogs.splice(i, 1); } }
+  for (let i = hogs.length - 1; i >= 0; i--) { const h = hogs[i]; if (!h.rider && (h.x < S.camX - 220 || h.x > S.camX + VW + 320)) { h.destroy(); hogs.splice(i, 1); } }
 
   // camera + waves
   const up = heroes.filter((h) => h.alive && !h.out);
@@ -1515,7 +1539,7 @@ function hostSend(dt) {
     b: S.boss ? S.boss.id : 0,
     mk: m ? [m.kind === 'ring' ? 0 : 1, r1(m.follow ? m.follow.x : m.x), r1(m.follow ? m.follow.y : m.y), m.rx || 0, m.dir || 0] : 0,
     f: S.mode === 'title' ? [] : fighters.map((f) => [f.id, KINDS.indexOf(f.kind), r1(f.x), r1(f.y), r1(f.z), f.face, TAGS.indexOf(f.tag), f.spr.currentFrame, clamp(r1((100 * f.hp) / f.def.hp), 0, 100), fl(f), f.state === 'charge' ? r1(f.t * 20) : 0]),
-    h: hogs.map((h) => [h.id, r1(h.x), r1(h.y), h.face, HTAGS.indexOf(h.tag), h.spr.currentFrame]),
+    h: hogs.map((h) => [h.id, r1(h.x), r1(h.y), h.face, HTAGS.indexOf(h.tag), h.spr.currentFrame, h.rider?.id ?? 0]),
     it: items.map((i) => [i.id, i.kind === 'shard' ? 0 : 1, r1(i.x), r1(i.y), r1(i.z), i.t > 14 ? 1 : 0]),
     e: evq, p: [player ? player.id : 0, mate ? mate.id : 0],
   } });
@@ -1540,7 +1564,7 @@ function playEv(e) {
 function guestReset() {
   cargo = containers();
   for (const f of mir.values()) f.destroy(); mir.clear(); fighters.length = 0;
-  for (const h of mirH.values()) { h.spr.destroy(); h.shadow.destroy(); } mirH.clear(); hogs.length = 0;
+  for (const h of mirH.values()) { h.destroy(); } mirH.clear(); hogs.length = 0;
   for (const it of mirI.values()) it.spr.destroy(); mirI.clear();
   player = null; mate = null; S.boss = null; S.mark = null;
 }
@@ -1575,13 +1599,14 @@ function guestApply(s) {
   }
   for (const [id, f] of mir) if (!seen.has(id)) { f.destroy(); mir.delete(id); fighters.splice(fighters.indexOf(f), 1); }
   const seenH = new Set();
-  for (const [id, x, y, face, tg, fr] of s.h || []) {
+  for (const [id, x, y, face, tg, fr, riderId] of s.h || []) {
     let h = mirH.get(id);
     if (!h) { h = new Hog(x, y); h.id = id; mirH.set(id, h); hogs.push(h); }
     seenH.add(id); h.tx = x; h.ty = y; if (Math.abs(h.x - x) > 48) { h.x = x; h.y = y; } h.face = face;
+    h.rider = mir.get(riderId) || null;
     const tag = HTAGS[tg] || 'idle'; if (h.tag !== tag) { h.tag = tag; h.spr.textures = h.sheet.anims[tag]; } h.spr.gotoAndStop(Math.min(fr, h.spr.totalFrames - 1));
   }
-  for (const [id, h] of mirH) if (!seenH.has(id)) { h.spr.destroy(); h.shadow.destroy(); mirH.delete(id); hogs.splice(hogs.indexOf(h), 1); }
+  for (const [id, h] of mirH) if (!seenH.has(id)) { h.destroy(); mirH.delete(id); hogs.splice(hogs.indexOf(h), 1); }
   const seenI = new Set();
   for (const [id, k, x, y, z, blink] of s.it || []) {
     let it = mirI.get(id);
@@ -1609,7 +1634,10 @@ function guestFrame(dt) {
   else if (gHostSeen && S.time - gHostSeen > 4) { quitNet('THE HOST LEFT THE GAME'); return; }
   const k = Math.min(1, dt * 22);
   for (const f of mir.values()) { f.x += (f.tx - f.x) * k; f.y += (f.ty - f.y) * k; f.z += (f.tz - f.z) * k; }
-  for (const h of mirH.values()) { h.x += (h.tx - h.x) * k; h.y += (h.ty - h.y) * k; h.spr.zIndex = h.y; }
+  for (const h of mirH.values()) {
+    h.x += (h.tx - h.x) * k; h.y += (h.ty - h.y) * k;
+    h.syncRider();
+  }
   for (const it of mirI.values()) it.spr.update({ deltaTime: dt * 60, deltaMS: dt * 1000 });
   if (S.camT !== undefined) S.camX += (clamp(S.camT, 0, STAGE - VW) - S.camX) * Math.min(1, dt * 14);
   updateFx(dt);

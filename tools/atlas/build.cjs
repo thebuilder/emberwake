@@ -1,3 +1,4 @@
+const {rider,saddle,poses}=require('./riding.cjs');
 const trail=require('./trails.cjs');
 const gait=require('./walk.cjs');
 // Bake keyframes, timings and gameplay slices into Aseprite JSON Hash sheets.
@@ -44,25 +45,27 @@ function build(name,cfg){
   if(!hog)tags.push({name:'land',from:0,to:1},{...tags.find(t=>t.name==='walk'),name:'sidestep'});
   const json={frames:{},meta:{image:name+'.png',format:'RGBA8888',scale:'1',frameTags:[],slices:[],gems:{}}};
   const get=(key,i)=>base.meta.slices.find(s=>s.name===key).keys.findLast(v=>v.frame<=i)?.bounds;
-  const slices={origin:[],hurt:[],hit:[],seat:[]};
+  const slices={origin:[],hurt:[],hit:[],seat:[],rein:[]};
   let index=0, x=0,y=0,rowHeight=0;
   const packed=[], cache=new Map();
   if(!hog) json.meta.gait={walk:cfg.stride,run:Math.round(cfg.stride*1.52),sidestep:cfg.stride/2};
   for(const tag of tags){
     const t=tag.name, first=index;
     const stride=json.meta.gait?.[t];
-    const ids=stride ? Array(t==='walk'?stride:16).fill(0) : sequence(name,t,tag.to-tag.from+1);
+    const mounted=t==='ride' && !!poses[name];
+    const ids=mounted ? [0,1,2] : stride ? Array(t==='walk'?stride:16).fill(0) : sequence(name,t,tag.to-tag.from+1);
     ids.forEach((raw,i)=>{
       const pose=Math.abs(raw), reverse=raw<0, from=tag.from+i%(tag.to-tag.from+1);
       const duration= t==='idle' ? hog?185:108 : t==='land'?65:frames[from].duration;
-      const mounted=t==='ride', custom=!!stride||mounted;
-      let pic=custom ? gait(name,cfg,drawings,t,i,ids.length) : drawings[pose];
-      if(!hog&&['idle','charge','ride','hurt'].includes(t))pic=breathe(pic,i,t);
+      const custom=!!stride || t==='ride';
+      const asset=mounted?rider(name,i):hog?saddle(drawings[pose],pose):null;
+      let pic=asset ? asset.pic : custom ? gait(name,cfg,drawings,t,i,ids.length) : drawings[pose];
+      if(!asset&&['idle','charge','ride','hurt'].includes(t))pic=breathe(pic,i,t);
       let anchor=({5:.48,6:.49,7:.49,8:.4,9:.46,10:.47,11:.37,12:.39,13:.49,
         14:.42,15:.52,16:.51,17:.5,18:.47,19:.46,20:.41,21:.45,22:.47,23:.47,24:.46})[pose]??cfg.hip;
       if(hog)anchor=.5;
       if(reverse){pic=mirror(pic);anchor=1-anchor;}
-      const w=pic.width,h=pic.height,px=custom?Math.floor(w/2):Math.round(w*anchor),py=h;
+      const w=pic.width,h=pic.height,px=asset?asset.px:custom?Math.floor(w/2):Math.round(w*anchor),py=asset?.py ?? h;
       // Several combat frames intentionally hold the same drawing.
       const accent=trail(name,t,pose,i,pic);
       if(accent)pic=accent;
@@ -81,10 +84,11 @@ function build(name,cfg){
       slice('origin',{x:0,y:0,w:1,h:1});
       slice('hurt',rel('hurt'));
       slice('hit',rel('hit'));
-      if(hog){
-        const sx=[.36,.37,.38,.37,.46,.41,.42,.45,.36,.41,.38,.41][pose];
-        const rise=[.74,.72,.71,.76,.72,.73,.68,.71,.72,.73,.66,.72][pose];
-        slice('seat',{x:Math.round(w*sx)-px,y:-Math.round(h*rise),w:1,h:1});
+      if(asset){
+        for(const landmark of ['seat','rein']){
+          const [x,y]=asset[landmark];
+          slice(landmark,{x:x-px,y:y-py,w:1,h:1});
+        }
       }else if(t==='ride')slice('seat',{x:2,y:-25,w:1,h:1});
       if(name==='maelis'&&pose===11)json.meta.gems[index]=gem(pic,px,py);
       index++;
@@ -94,7 +98,7 @@ function build(name,cfg){
   const sheet=blank(1536,y+rowHeight);
   for(const {pic,x,y} of packed)PNG.bitblt(pic,sheet,0,0,pic.width,pic.height,x,y);
   json.meta.size={w:sheet.width,h:sheet.height};
-  for(const [name,keys] of Object.entries(slices))json.meta.slices.push({name,keys});
+  for(const [name,keys] of Object.entries(slices))if(keys.length)json.meta.slices.push({name,keys});
   save(sheet,output+name+'.png');
   fs.writeFileSync(output+name+'.json',JSON.stringify(json)+'\n');
   console.log(name,index,'frames');

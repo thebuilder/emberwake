@@ -63,9 +63,32 @@ const result=await p.evaluate(()=>{
  g.player.mountOn(hog);
  g.sim(.8,(i,k)=>{k.KeyD=true});
  test(g.cargo[1].state==='broken'&&g.player.x>265,'mounted obstacles');
+ // Check both facings, every saddle frame and the transition out of a charge.
+ for (const kind of [...out,'gnasher']) {
+   g.start(kind==='gnasher'?'vael':kind); g.S.wave=1;
+   const goblin=g.spawn('rider',1), mount=g.hogs[0];
+   goblin.ai=null;
+   if(kind!=='gnasher') { goblin.dismount(); g.player.mountOn(mount); }
+   const f=mount.rider;
+   Object.assign(mount,{x:180,y:188,state:'idle'});
+   for(const face of [-1,1]) for(const tag of ['idle','run','gore']) {
+     mount.face=face;
+     mount.play(tag);
+     for(let frame=0;frame<mount.spr.totalFrames;frame++){
+       mount.spr.gotoAndStop(frame);
+       mount.syncRider(); f.sync(); mount.sync();
+       const a=f.frame.seat, b=mount.frame.seat;
+       test(f.x+face*a.x===mount.x+face*b.x && f.y-f.z+a.y===mount.y+b.y,'seat drift '+kind+tag);
+       test(mount.reins.visible && f.face===face,'reins '+kind+tag);
+       test(f.spr.currentFrame===(tag==='run'?1:tag==='gore'?[1,2,0,0][frame]:0),'pose '+kind+tag);
+     }
+   }
+   mount.dismountJump(); mount.sync();
+   test(!mount.reins.visible && !f.mount && f.state==='jump','dismount '+kind);
+ }
  return out
 })
-console.log(result,'throws, smash, jump, AI, combo and charged bolts passed')
+console.log(result,'throws, smash, jump, AI, bolts and mounted poses passed')
 if(errors.length) throw Error('runtime exceptions')
 }finally{await browser.close()}
 })()

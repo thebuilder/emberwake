@@ -1,0 +1,89 @@
+const {read, key, crop, scale, blank, PNG} = require('./pixels.cjs');
+
+const riders = key(read(__dirname+'/source/riders.png'));
+// Each row has a constant scale and three drawings: seated, cantering, braced.
+// Coordinates are hip, rein hand and stirrup in the artist's sheet.
+const poses = {
+  vael: [.273, [
+    [149,211,247,177,183,300],
+    [460,211,571,178,489,300],
+    [787,211,915,195,818,300],
+  ]],
+  torvin: [.252, [
+    [140,522,251,487,174,607],
+    [451,522,584,489,484,607],
+    [779,522,924,501,810,607],
+  ]],
+  maelis: [.266, [
+    [148,827,246,787,181,924],
+    [461,827,568,787,490,924],
+    [787,835,913,808,810,924],
+  ]],
+  sirra: [.265, [
+    [149,1152,230,1121,177,1248],
+    [456,1152,543,1121,478,1248],
+    [779,1154,867,1137,794,1248],
+  ]],
+  gnasher: [.213, [
+    [124,1457,232,1426,166,1555],
+    [445,1457,565,1432,485,1555],
+    [763,1461,912,1452,805,1555],
+  ]],
+};
+
+// Draw the boot iron on the rider so it can move with the heel.
+function rider(name,i) {
+  const [k,frames]=poses[name];
+  const [x,y,handX,handY,bootX,bootY]=frames[i];
+  const left=i*323, top=Math.floor(y/323)*323;
+  const src=scale(crop(riders,left,top,323,323),Math.round(323*k));
+  const map=v=>Math.round(v*src.width/323);
+  const sx=map(x-left), sy=map(y-top);
+  const w=src.width,h=sy+30;
+  const pic=blank(w,h);
+  PNG.bitblt(src,pic,0,0,w,Math.min(src.height,h),0,0);
+  // A one-pixel contact shadow separates the leg and trailing weapon from
+  // the similarly coloured hide. Leave the bright upper silhouette alone.
+  for(let y=sy-7;y<h;y++)for(let x=1;x<w-1;x++){
+    const p=(y*w+x)*4;
+    if(!pic.data[p+3] && [p-4,p+4,p-w*4].some(q=>src.data[q+3])){
+      pic.data.set([22,11,26,255],p);
+    }
+  }
+  const bx=map(bootX-left),by=map(bootY-top);
+  const iron=['  #$#  ','  #+#  ',' #$#   ',' #+#  +',' #$++++','  #####'];
+  const colors={'#':0x271323,'+':0xc27a28,'$':0xffdb70};
+  for(let row=0;row<iron.length;row++)for(let col=0;col<iron[row].length;col++){
+    const c=colors[iron[row][col]];
+    if(!c)continue;
+    const pos=((by+row-4)*w+bx+col-2)*4;
+    pic.data.set([c>>16,(c>>8)&255,c&255,255],pos);
+  }
+  return {pic,px:sx+2,py:sy+27,seat:[sx,sy+2],rein:[map(handX-left),map(handY-top)]};
+}
+
+// These are actual pixel landmarks on each boar drawing at gameplay scale.
+// Saddle, bridle, stirrup center and bottom, then clearance under the hooves.
+const tack=[
+  [34,18,77,32,37,47,0], [35,19,77,30,37,48,0], [35,19,78,27,37,49,0],
+  [35,16,76,30,37,45,0], [45,15,84,29,48,41,6], [38,15,74,30,39,40,0],
+  [38,17,75,30,39,40,3], [41,16,79,31,44,40,1], [33,16,70,37,33,40,0],
+  [42,15,86,33,42,39,5], [33,25,71,22,42,54,0], [34,19,70,34,35,45,0],
+];
+function saddle(src,id){
+  const [sx,sy,mx,my,bx,by,air]=tack[id];
+  const pic=blank(src.width,src.height+air);
+  PNG.bitblt(src,pic,0,0,src.width,src.height,0,0);
+  // Replace the loose hanging iron with a leather girth. Its matching
+  // stirrup is now part of the rider art, including during a charge.
+  const girth=[0x160d17,0x3c1b19,0x613123,0x402022,0x31171a,0x210f19,0x321720,0x542522,0x1d0d18];
+  for(let y=by-10;y<=by+2;y++)for(let x=bx-5;x<=bx+5;x++){
+    const pos=(y*src.width+x)*4;
+    if(!pic.data[pos+3])continue;
+    const c=girth[Math.min(8,Math.max(0,x-bx+4))];
+    pic.data.set([c>>16,(c>>8)&255,c&255,255],pos);
+  }
+  return {pic,px:sx+12,seat:[sx,sy],rein:[mx,my]};
+}
+
+module.exports={rider,saddle,poses};

@@ -154,7 +154,7 @@ export async function loadSheet(name) {
       tex.defaultAnchor = { x: px / fr.sourceSize.w, y: py / fr.sourceSize.h };
       anims[tag.name].push({ texture: tex, time: fr.duration || 100 });
       const rel = (k) => (k ? { x: k.bounds.x - px, y: k.bounds.y - py, w: k.bounds.w, h: k.bounds.h } : null);
-      boxes[tag.name].push({ hurt: rel(sliceAt('hurt', i)), hit: rel(sliceAt('hit', i)), seat: rel(sliceAt('seat', i)), gem: json.meta.gems?.[i] });
+      boxes[tag.name].push({ hurt: rel(sliceAt('hurt', i)), hit: rel(sliceAt('hit', i)), seat: rel(sliceAt('seat', i)), rein: rel(sliceAt('rein', i)), gem: json.meta.gems?.[i] });
     }
   }
   return { name, anims, boxes, json, canvas };
