@@ -3,6 +3,7 @@ const trail=require('./trails.cjs');
 const project=require('./shadow.cjs');
 const gait=require('./walk.cjs');
 const steps=require('./steps.cjs');
+const sabaton=require('./sabaton.cjs');
 // Bake keyframes, timings and gameplay slices into Aseprite JSON Hash sheets.
 const fs=require('node:fs');
 const {PNG,save,blank}=require('./pixels.cjs');
@@ -71,10 +72,12 @@ function build(name,cfg,views,facing){
         14:.42,15:.52,16:.51,17:.5,18:.47,19:.46,20:.41,21:.45,22:.47,23:.47,24:.46})[pose]??cfg.hip;
       if(hog)anchor=.5;
 
+      const originalWidth=pic.width;
+      if(name==='sirra'&&view<0)pic=sabaton(pic,t,pose,i);
       const w=pic.width,h=pic.height,py=asset?.py ?? h;
       const pivotIndex=[0,11,12,14].indexOf(pose);
-      const hip=rigs[view]?.anchors[pose]??pivots?.[pivotIndex] ?? Math.round(w*anchor);
-      const origin=asset?asset.px:custom?Math.floor(w/2):hip;
+      const hip=rigs[view]?.anchors[pose]??pivots?.[pivotIndex] ?? Math.round(originalWidth*anchor);
+      const origin=(asset?asset.px:custom?Math.floor(originalWidth/2):hip)+(w-originalWidth);
       const px=view<0?w-origin:origin;
       // Several combat frames intentionally hold the same drawing.
       const maskKey=custom?t+i:raw+':'+h;

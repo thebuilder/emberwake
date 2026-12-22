@@ -100,6 +100,16 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
         const hit=old.meta.slices.find(s=>s.name==='hit').keys.find(k=>k.frame===frame);
         assert.equal(slice('hit',i).w,hit.bounds.w,name+' '+t);
       }
+      if(sheet==='sirra-left'&&['idle','charge','atk1','atk2','atk3','sidestep'].includes(t)){
+        // In the last sidestep the rear boot has already left the road.
+        if(t!=='sidestep'||i!==tag.to){
+          const rearEdge=rise=>{
+            for(let u=w-1;u>=0;u--)if(png.data[((y+h-rise)*png.width+x+u)*4+3])return u;
+          };
+          const toe=rearEdge(3),ankle=rearEdge(9);
+          assert.ok(toe-ankle>=5,sheet+' '+t+' rear foot turned in at '+i);
+        }
+      }
       if(illustrated && name==='maelis'){
         // Track the cyan jewel relative to the body, even through the loop seam.
         let dx=0,dy=0,n=0;
@@ -119,10 +129,19 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
           // position. The heel can land ahead of it, or be two rows farther up.
           const ankle=stride*(.25-step%4/8);
           let supported=false;
+          let heel=Infinity;
           for(let u=0;u<w;u++){
             const offset=(u+.5-pivot.x)*face-ankle;
-            if(offset < -2 || offset > 4)continue;
-            for(let v=h-3;v<h;v++)if(png.data[((y+v)*png.width+x+u)*4+3])supported=true;
+            for(let v=h-3;v<h;v++){
+              if(!png.data[((y+v)*png.width+x+u)*4+3])continue;
+              if(offset>=-2&&offset<=4)supported=true;
+              const forward=(u+.5-pivot.x)*face;
+              if(forward>0)heel=Math.min(heel,forward);
+            }
+          }
+          // Check both contacts. Vael should step beneath his weight.
+          if(name==='vael'&&step%4===0){
+            assert.ok(heel<=18,sheet+' overextended heel at '+step);
           }
           assert.ok(supported,sheet+' missing support on '+step);
         }else{
