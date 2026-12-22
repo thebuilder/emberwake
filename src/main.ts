@@ -96,8 +96,8 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 12 }, atk2: { dmg: 12 }, atk3: { dmg: 20, down: 1 }, heavy: { dmg: 22, down: 1, big: 1 }, jatk: { dmg: 16, down: 1 }, dash: { dmg: 16, down: 1 } },
     ai: { range: 76, combo: 2, heavy: 0.3, spin: 0.25, dash: 0.5, cd: [0.8, 1.6] } },
 };
-const WAVES:{at:number; boss?:number; spawn:[string,number,number][]}[] = [
-  { at: 200, spawn: [['gnasher', 1, 0], ['gnasher', 1, 0.6], ['gnasher', -1, 2.2]] },
+const WAVES:{at:number; maxActive?:number; boss?:number; spawn:[string,number,number][]}[] = [
+  { at: 200, maxActive: 1, spawn: [['gnasher', 1, 0], ['gnasher', 1, 1.5]] },
   { at: 720, spawn: [['rider', 1, 0], ['hollow', 1, 1.2], ['gnasher', -1, 2.5], ['gnasher', 1, 4]] },
   { at: 1280, spawn: [['ironjaw', 1, 0], ['gnasher', -1, 0.8], ['hollow', 1, 2.5], ['gnasher', 1, 4]] },
   { at: 1820, spawn: [['ironjaw', -1, 0], ['hollow', 1, 0.5], ['ironjaw', 1, 3], ['gnasher', 1, 4], ['gnasher', -1, 5]] },
@@ -1263,10 +1263,12 @@ const HEROES = ['vael', 'torvin', 'sirra', 'maelis'];
 function pickHero(h: string) {
   playSfx('ui_select');
   cardT = 0;
-  const desc=document.querySelector('.hero[data-hero="'+h+'"] small');
-  $('specialty').textContent=Array.from(desc!.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join(' · ');
-
-  setLobbyHero(h); S.hero = h; document.querySelectorAll<HTMLElement>('.hero').forEach((c) => c.classList.toggle('sel', c.dataset.hero === h)); }
+  setLobbyHero(h);
+  S.hero = h;
+  document.querySelectorAll<HTMLElement>('#title [data-hero]').forEach((c) => {
+    c.classList.toggle('sel', c.dataset.hero === h);
+  });
+}
 document.querySelectorAll<HTMLElement>('.hero').forEach((c) => c.addEventListener('click', () => { unlock(); if (S.hero === c.dataset.hero && net.role !== 'guest') startGame(); else pickHero(c.dataset.hero!); }));
 $('start').addEventListener('click', () => { unlock(); if (net.role !== 'guest') startGame(); });
 $('again').addEventListener('click', () => { unlock(); if (net.role === 'guest') gIn[7]++; else toTitle(); });
@@ -1454,16 +1456,25 @@ function update(dt: number) {
   const up = heroes.filter((h) => h.alive && !h.out);
   if (player && S.mode === 'play') {
     const w = WAVES[S.wave];
-    if (!S.lock && w && up.some((h) => h.x >= w.at)) {
+    // Zero is a valid camera lock on the opening stretch.
+    if (S.lock === null && w && up.some((h) => h.x >= w.at)) {
       S.lock = Math.min(S.camX, STAGE - VW); S.queue = w.spawn.map(([k, side, t]) => ({ k, side, t }));
       if (w.boss) banner('MORDRAKE ARRIVES', 2);
     }
     if (S.lock !== null) {
-      for (const q of S.queue) { q.t -= dt; if (q.t <= 0 && !q.done && fighters.filter((f) => f.team === 1 && f.alive).length < 4) { q.done = true; spawn(q.k, q.side); } }
-      const left = S.queue.some((q) => !q.done) || fighters.some((f) => f.team === 1 && f.alive);
+      let active = fighters.filter((f) => f.team === 1 && f.alive).length;
+      for (const q of S.queue) {
+        if (q.done) continue;
+        q.t -= dt;
+        if (q.t > 0 || active >= (w.maxActive ?? 4)) continue;
+        q.done = true;
+        spawn(q.k, q.side);
+        active++;
+      }
+      const left = active > 0 || S.queue.some((q) => !q.done);
       if (!left) {
         S.lock = null;
-        if (WAVES[S.wave].boss) { S.mode = 'clear'; S.clearT = 0; banner('STAGE CLEAR', 99); }
+        if (w.boss) { S.mode = 'clear'; S.clearT = 0; banner('STAGE CLEAR', 99); }
         else { S.goT = 3; sfx('go'); }
         S.wave++;
       }

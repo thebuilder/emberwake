@@ -41,7 +41,6 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hi
 .hero{width:68px;padding:2px 2px 4px;background:rgba(30,16,30,.85);border:1px solid #4a3040;box-shadow:inset 0 0 0 1px #000;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;color:inherit}
 .hero canvas{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}
 .hero b{font-weight:400;font-size:7px;color:var(--ink)}
-.hero small{font-size:5px;color:var(--dim);line-height:1.5}
 .hero.sel{border-color:var(--gold);box-shadow:inset 0 0 0 1px #000,0 0 0 1px #8a5a1a}
 .hero.sel b{color:var(--gold)}
 #netrow{margin-top:3px;text-align:center}
@@ -95,8 +94,10 @@ body.touch .tkeys{display:block}
 .hero.sel{background:linear-gradient(#51223f,#b04d27 70%,#38152a 71%);box-shadow:0 0 0 1px #fc9536,0 0 0 2px #350d1f,0 0 9px #ff912a66}
 .hero canvas{width:62px;height:53px;object-fit:fill;filter:drop-shadow(1px 1px #1f0f26)}
 .hero b{font-size:7px;text-shadow:1px 1px #190e22}
-.hero small{display:none}
-#specialty{color:#ffdc95;font-size:5px;max-width:286px;line-height:1.6;text-shadow:1px 1px #130a1a}
+/* Stack descriptions so the longest always reserves its space. */
+#specialty{display:grid;width:286px;color:#ffdc95;font-size:5px;line-height:1.6;text-shadow:1px 1px #130a1a}
+#specialty span{grid-area:1/1;visibility:hidden}
+#specialty .sel{visibility:visible}
 #start{padding:6px 15px;background:linear-gradient(#ffe49c 0 12%,#ffc855 12% 86%,#f89d35 86%);border:1px solid #ffda78;box-shadow:0 2px #a5401e,0 0 0 1px #1c0c18}
 #start:hover{filter:brightness(1.14)}
 .keys,.tkeys,#netmsg{color:#d9bab2;line-height:1.65}
@@ -122,12 +123,17 @@ body.portrait .keys{max-width:300px}
     <h1>EMBERWAKE</h1>
     <div class="sub">A TALE OF THE ASHEN ROAD</div>
     <div id="heroes">
-      <button class="hero sel" data-hero="vael"><canvas width="124" height="106" data-sheet="vael"></canvas><b>VAEL</b><small>Barbarian<br>3-hit claymore, lunge<br>fire rain</small></button>
-      <button class="hero" data-hero="torvin"><canvas width="112" height="96" data-sheet="torvin"></canvas><b>TORVIN</b><small>Stonehand<br>2 axe blows, armoured charge<br>anvil drop: pulls in, launches</small></button>
-      <button class="hero" data-hero="sirra"><canvas width="112" height="96" data-sheet="sirra"></canvas><b>SIRRA</b><small>Reed Lance<br>4 fast hits, piercing thrust<br>chain lightning: stuns</small></button>
-      <button class="hero" data-hero="maelis"><canvas width="112" height="96" data-sheet="maelis"></canvas><b>MAELIS</b><small>Hedge Witch<br>staff combo, hex bolt<br>curse: rot, slow, drain</small></button>
+      <button class="hero sel" data-hero="vael"><canvas width="124" height="106" data-sheet="vael"></canvas><b>VAEL</b></button>
+      <button class="hero" data-hero="torvin"><canvas width="112" height="96" data-sheet="torvin"></canvas><b>TORVIN</b></button>
+      <button class="hero" data-hero="sirra"><canvas width="112" height="96" data-sheet="sirra"></canvas><b>SIRRA</b></button>
+      <button class="hero" data-hero="maelis"><canvas width="112" height="96" data-sheet="maelis"></canvas><b>MAELIS</b></button>
     </div>
-    <div id="specialty"></div>
+    <div id="specialty" aria-live="polite">
+      <span data-hero="vael" class="sel">Barbarian · 3-hit claymore combo and lunge<br>Fire rain knocks enemies down</span>
+      <span data-hero="torvin">Stonehand · 2 axe blows and an armoured charge<br>Anvil drop pulls enemies in and launches them</span>
+      <span data-hero="sirra">Reed Lance · 4 fast hits and a piercing thrust<br>Chain lightning stuns enemies</span>
+      <span data-hero="maelis">Hedge Witch · 2 staff strikes and a hex bolt<br>Her curse slows enemies and drains their health</span>
+    </div>
     <button id="start" class="big">START GAME</button>
     <div id="netrow"><button id="hostbtn" class="net" hidden>HOST CO-OP</button><span id="joinlist"></span><button id="leavebtn" class="net" hidden>LEAVE</button><div id="netmsg"></div></div>
     <div class="keys"><kbd>ARROWS</kbd> move &middot; <kbd>J</kbd> attack &middot; <kbd>K</kbd> jump &middot; <kbd>L</kbd> magic<br>Double-tap to run &middot; <kbd>J</kbd> near a red barrel to throw</div>

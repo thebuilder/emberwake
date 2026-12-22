@@ -1,4 +1,5 @@
 const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
 (async()=>{
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']});
 try {
@@ -9,6 +10,25 @@ await p.route('https://**',route=>route.abort())
 await p.route('http://localhost:4173/**',r=>r.fulfill({contentType:'text/html',path:'dist/emberwake.html'}))
 await p.goto('http://localhost:4173/')
 await p.waitForFunction(()=>window.__game,null,{timeout:10000})
+await p.evaluate(()=>document.fonts.ready)
+for(const [width,height] of [[390,844],[1152,648]]){
+  await p.setViewportSize({width,height})
+  await p.waitForFunction(portrait=>document.body.classList.contains('portrait')===portrait,height>width)
+  let origin
+  for(const hero of ['torvin','sirra','maelis','vael']){
+    await p.keyboard.press('ArrowRight')
+    const {selected,layout}=await p.evaluate(()=>({
+      selected:[...document.querySelectorAll('#specialty span')].filter(el=>getComputedStyle(el).visibility==='visible').map(el=>el.dataset.hero),
+      layout:[...document.querySelectorAll('#title h1,.hero,#specialty,#start')].map(el=>{
+        const {x,y,width,height}=el.getBoundingClientRect()
+        return [x,y,width,height]
+      }),
+    }))
+    assert.deepEqual(selected,[hero])
+    origin??=layout
+    assert.deepEqual(layout,origin,'Title moved for '+hero+' at '+width)
+  }
+}
 const result=await p.evaluate(()=>{
  const g=__game,out=[]
  let seed=547; Math.random=()=> (seed=seed*16807%2147483647)/2147483647
@@ -151,9 +171,28 @@ const result=await p.evaluate(()=>{
    mount.dismountJump(); mount.sync();
    test(!mount.reins.visible && !f.mount && f.state==='jump','dismount '+kind);
  }
+ // Stay near the first barrel and tap attack without moving the camera.
+ // A lock of zero used to requeue the entire encounter every tick.
+ for(const hero of out){
+   g.start(hero)
+   const enemies=new Set()
+   let nextTap=0
+   g.sim(23,(input,keys,t)=>{
+     keys.KeyD=g.S.wave===0&&g.player.x<235
+     if(g.S.wave!==0)return
+     if(!keys.KeyD&&t>=nextTap){input.atk=true;nextTap=t+.22}
+     const live=g.fighters.filter(f=>f.team===1&&f.alive)
+     test(live.length<=1,'opening swarm for '+hero)
+     for(const f of live){
+       if(!enemies.has(f))test(g.S.lock===0&&f.kind==='gnasher'&&f.x>g.player.x,'unexpected opening spawn')
+       enemies.add(f)
+     }
+   })
+   test(enemies.size===2&&g.S.wave===1&&g.S.lock===null&&g.S.lives===2,'opening clear for '+hero)
+ }
  return out
 })
-console.log(result,'throws, smash, jump, AI, bolts and mounted poses passed')
+console.log(result,'title layout, opening wave, throws, smash, jump, AI, bolts and mounted poses passed')
 if(errors.length) throw Error('runtime exceptions')
 }finally{await browser.close()}
 })()
