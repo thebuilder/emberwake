@@ -22,7 +22,8 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
     const illustrated=cast[name].walk && ['walk','run','sidestep'].includes(t);
     const jewels=[];
     if(illustrated)assert.equal(tag.to-tag.from+1,t==='sidestep'?4:8,sheet+' '+t+' poses');
-    const source=old.meta.frameTags.find(a=>a.name===t);
+    const alias={death:'down',brace:'getup',slam:'getup'}[t];
+    const source=old.meta.frameTags.find(a=>a.name===(alias||t));
     const beats=meta.beats?.[t];
     const air=t==='jatk'||t==='jkick'||t==='plunge';
     const ground=['atk1','atk2','atk3','back','heavy'].includes(t);
@@ -34,11 +35,14 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
     if(air&&(rides||(['hollow','warlord'].includes(name)&&t!=='jkick'))){
       assert.ok(beats,sheet+' '+t+' missing aerial attack beats');
     }
-    if(ground||beats){
+    const reaction=name!=='hog'&&{hurt:3,down:6,death:3,getup:4,slam:4}[t];
+    if(ground||beats||reaction){
       assert.deepEqual(beats,primary.meta.beats[t]);
       assert.equal(beats.length,tag.to-tag.from+1);
       const poses=new Set(list.slice(tag.from,tag.to+1).map(f=>f.frame.x+','+f.frame.y));
-      assert.ok(poses.size>=(air?(t==='plunge'?3:4):6),sheet+' '+t+' needs distinct attack poses');
+      assert.ok(poses.size>=(reaction||(air?(t==='plunge'?3:4):6)),sheet+' '+t+' needs distinct poses');
+    }
+    if(beats&&!['down','death','slam'].includes(t)){
       let offset=0;
       for(let j=source.from;j<=source.to;j++){
         let time=0;
@@ -97,7 +101,7 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
         }
         // Regressions such as accidentally sourcing both views from one file.
         const r=normal[i].frame;
-        if((name!=='ironjaw'||illustrated)&&w===r.w&&h===r.h)assert.ok(!crop(png,x,y,w,h).data.equals(flip(crop(right,r.x,r.y,w,h)).data),sheet+' mirrored '+t);
+        if((name!=='ironjaw'||illustrated||reaction)&&w===r.w&&h===r.h)assert.ok(!crop(png,x,y,w,h).data.equals(flip(crop(right,r.x,r.y,w,h)).data),sheet+' mirrored '+t);
       }
       if(t==='ride'||name==='hog') assert.ok(slice('seat',i).w);
       if((rides && t==='ride') || name==='hog'){
@@ -124,7 +128,7 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
         for(const [a,b] of blade)for(const [u,v] of blade)
           squared=Math.max(squared,(u-a)**2+(v-b)**2);
         const length=Math.sqrt(squared);
-        const planted=(t==='getup'&&i===tag.from)||(t==='magic'&&i===tag.to)||(t==='throw'&&i===tag.from+1);
+        const planted=(t==='brace'&&i===tag.from)||(t==='magic'&&i===tag.to)||(t==='throw'&&i===tag.from+1);
         if(t==='ride')assert.ok(silver<25&&length<5,sheet+' exposed blade while riding');
         else if(planted)assert.ok(length>=30&&length<=35,sheet+' planted blade');
         else assert.ok(length>=47&&length<=49,sheet+' '+t+' blade length '+length+' at '+i);

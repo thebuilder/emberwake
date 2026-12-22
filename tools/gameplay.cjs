@@ -38,7 +38,7 @@ const result=await p.evaluate(()=>{
    const hero=['vael','torvin','sirra','maelis'].includes(kind);
    g.start(hero?kind:'vael');
    const f=hero?g.player:g.spawn(kind,1);
-   for(const tag of ['walk','sidestep','run','atk1','atk2','atk3','back','heavy','jatk','jkick','plunge','ride']){
+   for(const tag of ['walk','sidestep','run','atk1','atk2','atk3','back','heavy','jatk','jkick','plunge','ride','hurt','down','getup','death','brace','slam']){
      if(!f.sheet.anims[tag])continue;
      const pose=Math.min(1,f.sheet.anims[tag].length-1);
      f.show(tag,pose);
@@ -50,6 +50,40 @@ const result=await p.evaluate(()=>{
        test(f.shadow.visible&&f.shadow.texture===f.frame.shadows[0],kind+' '+tag+' shadow');
        test(Math.abs(f.shadow.anchor.y*f.shadow.texture.height-3)<.001,kind+' shadow baseline');
      }
+   }
+   // Follow each reaction through the actual physics, including hit-stop.
+   for(const face of [-1,1]){
+     const enemy=hero?g.spawn('gnasher',1):g.player;
+     Object.assign(enemy,{x:270+face*48,y:210,ai:null})
+     Object.assign(f,{ai:null,x:270,y:210,face,poise:0,open:2,stun:0,inv:0})
+     const tap=()=>f.takeHit(enemy,{dmg:1},f.x,f.y-32)
+     tap()
+     for(let k=0;k<34;k++)f.update(1/120)
+     test(f.state==='hurt'&&f.spr.currentFrame>0,kind+' no recoil')
+     tap()
+     test(f.tag==='hurt'&&f.spr.currentFrame===0,kind+' repeat hit did not restart')
+     for(let k=0;k<60;k++)f.update(1/120)
+     test(f.state==='idle',kind+' hit stun')
+     for(const lethal of [false,true]){
+       f.hp=lethal?0:f.def.hp
+       f.knockdown(-face,lethal?1.25:.6)
+       const seen=new Set()
+       for(let k=0;k<360;k++){
+         f.sync()
+         seen.add(f.tag+f.spr.currentFrame)
+         if(f.state==='dead'||f.state==='idle')break
+         if(f.tag==='death'||f.tag==='getup')test(f.z===0,kind+' early landing')
+         if(f.tag==='down'&&f.spr.currentFrame===3)test(f.bounce,kind+' early impact')
+         f.update(1/120)
+       }
+       const finish=lethal?'death':'getup'
+       test(f.state===(lethal?'dead':'idle')&&f.z===0,kind+' '+finish+' state')
+       test(f.shadow.visible&&f.spr.visible,kind+' detached body')
+       for(let k=0;k<5;k++)test(seen.has('down'+k),kind+' missing fall '+k)
+       for(let k=0;k<4;k++)test(seen.has(finish+k),kind+' missing '+finish+k)
+       test(!seen.has(lethal?'getup0':'death0'),kind+' wrong recovery')
+     }
+     Object.assign(f,{hp:f.def.hp,state:'idle',vx:0,vy:0,stagger:0})
    }
  }
  // Exercise real jump inputs, including the early plunge that can finish
@@ -100,17 +134,41 @@ const result=await p.evaluate(()=>{
      test(f.step===2&&f.tag===f.def.combo[1],hero+' missed chain')
    }
  }
+ // A body thrown from shoulder height must stay airborne until its own bounce.
+ for(const dir of [-1,1]){
+   g.start('vael')
+   const h=g.player,foe=g.spawn('hollow',1)
+   Object.assign(h,{x:270,y:200,face:1})
+   Object.assign(foe,{x:290,y:200,ai:null})
+   h.startGrab(foe)
+   h.startThrow(dir)
+   let thrown=false
+   for(let i=0;i<240&&!foe.bounce;i++){
+     h.update(1/120)
+     foe.update(1/120)
+     if(foe.thrown){
+       thrown=true
+       test(foe.tag==='down'&&foe.spr.currentFrame<3&&foe.face===-dir,'early thrown impact')
+     }
+   }
+   test(thrown&&foe.bounce&&foe.spr.currentFrame===3,'throw landing')
+ }
  g.start('vael')
  const boss=g.spawn('warlord',1)
  Object.assign(boss,{ai:null,state:'bleap',z:0.1,vz:254,x:400,y:220})
+ Object.assign(g.player,{x:363,y:220,inv:0})
+ const before=g.player.hp
  const chop=new Set()
  while(boss.state==='bleap'&&boss.t<1){
    boss.update(1/120)
    if(boss.tag==='jatk')chop.add(boss.spr.currentFrame)
-   test(!boss.hitBox(),'boss hit before landing')
+   test(!boss.hitBox()&&(!boss.z||g.player.hp===before),'boss hit before landing')
  }
  test(chop.size===4,'incomplete boss jump')
- test(boss.state==='bskid'&&boss.tag==='atk3'&&boss.spr.currentFrame===boss.sheet.json.meta.beats.atk3.indexOf(2),'boss landing')
+ test(boss.state==='bskid'&&boss.tag==='slam'&&boss.spr.currentFrame===0,'boss landing')
+ test(g.player.hp===before-20&&g.player.state==='down','missing jump impact')
+ for(let i=0;i<160;i++)boss.update(1/120)
+ test(boss.tag==='slam'&&boss.spr.currentFrame===4&&boss.open>0,'boss swing recovery')
  for(const hero of ['vael','torvin','sirra','maelis']){
    for(let dir of [1,-1]){
      g.start(hero)
@@ -314,7 +372,7 @@ const result=await p.evaluate(()=>{
  test(!g.items.length&&dish.shadow.destroyed&&g.player.hp===85,'turkey collected')
  return out
 })
-console.log(result,'title layout, encounter progression, turkey, throws, smash, jump, AI, bolts and mounted poses passed')
+console.log(result,'title layout, progression, turkey, throws, smash, jump, AI, bolts, mounts, hit reactions, deaths and boss slam passed')
 if(errors.length) throw Error('runtime exceptions')
 }finally{await browser.close()}
 })()

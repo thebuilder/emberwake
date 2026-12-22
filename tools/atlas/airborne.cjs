@@ -1,5 +1,5 @@
 const extract=require('./extract.cjs');
-const {scale}=require('./pixels.cjs');
+const {scale,PNG,blank}=require('./pixels.cjs');
 const {flip}=require('./views.cjs');
 const {blade}=require('./claymore.cjs');
 
@@ -46,5 +46,23 @@ function airborne(name,views){
     // Attack recovery and idle must return to the same two-handed guard.
     if(cell===4&&['hollow','warlord'].includes(name))view[0]=view[24]=asset;
   });
+  if(name==='warlord'){
+    // Keep his feet on the leap trajectory as the axe passes overhead.
+    extract('warlord-slam',4,2).forEach((src,i)=>{
+      const cell=i%4, h=[104,141,104,89][cell];
+      const pic=scale(src,Math.round(src.width*h/src.height),h);
+      views[i<4?1:-1][60+cell]={pic:i<4?pic:flip(pic),px:[68,55,50,54][cell]};
+    });
+    // Space above the raised blade for the arc. Move the origin with it.
+    for(const view of Object.values(views)){
+      view[41].px=50;
+      for(const id of [41,62]){
+        const asset=view[id],src=asset.pic, pad=140-src.height;
+        asset.pic=blank(src.width,140);
+        PNG.bitblt(src,asset.pic,0,0,src.width,src.height,0,pad);
+        asset.py=(asset.py??src.height)+pad;
+      }
+    }
+  }
 }
 module.exports={airborne};

@@ -228,7 +228,7 @@ function shake(a: number) { S.shake = Math.max(S.shake, a); ev('k', a); }
 function syncShadow(actor: Fighter|Hog) {
   const {shadow,frame,face,z}=actor;
   const mask=frame.shadows?.[face<0 && frame.shadows.length>1 ? 1 : 0];
-  shadow.visible=!!mask && actor.spr.visible && actor.state!=='dead';
+  shadow.visible=!!mask && actor.spr.visible;
   if(!shadow.visible||!mask)return;
   shadow.texture=mask;
   shadow.anchor.copyFrom(mask.defaultAnchor!);
@@ -284,13 +284,13 @@ export class Fighter {
   }
   play(tag: string, loop = false, speed = 1) {
     this.spr.animationSpeed = speed;
-    if (this.tag === tag) return;
+    if (this.tag === tag && tag !== 'hurt') return;
     this.tag = tag; this.animDone = false; this.lastFrame = -1;
     this.spr.textures = this.sheet.anims[tag]; this.spr.loop = loop;
     this.spr.onComplete = () => (this.animDone = true);
     this.spr.gotoAndPlay(0);
   }
-  // guest side: just show a given frame
+  // Select a frame directly for physics-driven motion and guest snapshots.
   show(tag: string, fr: number) { if (this.tag !== tag && this.sheet.anims[tag]) { this.tag = tag; this.spr.textures = this.sheet.anims[tag]; this.spr.gotoAndStop(0); } fr = Math.min(fr, this.spr.totalFrames - 1); if (this.spr.currentFrame !== fr) this.spr.gotoAndStop(fr); }
   get view() { return this.face < 0 && this.sheet.left ? this.sheet.left : this.sheet; }
   get frame() { return this.view.boxes[this.tag][this.spr.currentFrame]; }
@@ -343,7 +343,7 @@ export class Fighter {
     if (this.def.boss) { S.mark = null; this.warn = 0; this.open = 0; this.stagger = 0; }
     this.state = 'down'; this.t = 0; this.bounce = 0; this.atkTag = null; this.heldBy = null;
     this.vz = 190 * power; this.z = Math.max(this.z, 1); this.vx = dir * 150 * power; this.vy = 0; this.stun = 0;
-    this.play('down'); this.spr.gotoAndStop(0);
+    this.show('down',this.z>6 ? 1 : 0);
   }
   releaseGrab(push = 0) {
     const e = this.held; if (!e) return;
@@ -377,7 +377,7 @@ export class Fighter {
     }
     impact(this, att, cx, cy, dir, heavy, big);
     // launched by the anvil drop: every hit in the air pops the foe back up, a few times
-    if (this.juggle > 0 && this.state === 'down' && this.z > 0) { this.juggle--; this.vz = 175; this.vx = dir * 30; this.bounce = 0; this.t = 0; this.face = -dir; return; }
+    if (this.juggle > 0 && this.state === 'down' && this.z > 0) { this.juggle--; this.vz = 175; this.vx = dir * 30; this.bounce = 0; this.t = 0; this.face = -dir; this.show('down',1); return; }
     if (this.heldBy && this.heldBy !== att) this.heldBy.releaseGrab();
     if (this.held) this.releaseGrab();
     this.face = -dir;
@@ -524,17 +524,23 @@ export class Fighter {
       // ---- boss moves: warn, then leap / charge / whirl, then stand open for a moment
       case 'btele': {
         this.vx = this.vy = 0; this.warn = 1;
-        if (this.next === 'leap' && this.t > this.teleT - 0.25) this.play('getup');
+        if (this.next === 'leap' && this.t > this.teleT - 0.25) this.play('brace');
         if (this.t > this.teleT) this.bossGo();
         break;
       }
       case 'bleap': {
         this.vz -= G * dt; this.z += this.vz * dt; this.x = clamp(this.x + this.vx * dt, S.camX + 20, S.camX + VW - 20); this.y = clamp(this.y + this.vy * dt, TOP, BOT);
-        // Start the full overhead chop at the apex. Only landing deals damage.
-        this.play(this.vz > 0 ? 'jump' : 'jatk');
+        // Cock the axe before the apex, then accelerate it through the last
+        // quarter second. Use velocity so hit-stop also freezes the swing.
+        if (this.vz > 100) this.play('jump');
+        else {
+          const chop = this.vz > -100 ? 0 : this.vz > -166 ? 1 : this.vz > -215 ? 2 : 3;
+          if (chop === 1 && this.spr.currentFrame === 0) this.swing();
+          this.show('jatk',chop);
+        }
         if (this.z <= 0) {
           this.z = 0; S.mark = null; this.warn = 0;
-          this.play('atk3'); this.spr.gotoAndStop(this.sheet.json.meta.beats?.atk3.indexOf(2) ?? 2);
+          this.play('slam');
           slamQuake(this, true); areaHit(this, this.x + this.face * 12, this.y, 54, 13, { dmg: 20, down: 1, big: 1 });
           if (this.enraged) flameLine(this);
           this.state = 'bskid'; this.t = 0; this.skidT = this.enraged ? 1.1 : 1.35; this.open = this.skidT; this.vx = 0;
@@ -608,7 +614,7 @@ export class Fighter {
         if (this.z <= 0) {
           smashNear(this,this.x,this.y,this.atkTag === 'plunge' ? 42 : 9,10);
           this.z = 0; fx('dust', this.x, this.y, { front: false }); sfx('land');
-          if (this.atkTag === 'plunge') { shake(5); groundBurst(this.x, this.y); this.state = 'atk'; this.atkTag = null; this.play('getup'); this.animDone = false; this.vx = 0; }
+          if (this.atkTag === 'plunge') { shake(5); groundBurst(this.x, this.y); this.state = 'atk'; this.atkTag = null; this.play('brace'); this.animDone = false; this.vx = 0; }
           else { this.state = 'idle'; this.atkTag = null; this.play('land'); }
         }
         break;
@@ -669,14 +675,24 @@ export class Fighter {
       case 'down': {
         if (this.z > 0 || this.vz > 0) {
           this.vz -= G * dt; this.z += this.vz * dt; this.move(dt);
+          // A throw, juggle and light knockdown all have different airtime.
+          // Roll onto the back at the apex and fold the legs on the bounce.
+          if (this.bounce) this.show('down',this.vz > 0 ? 3 : 4);
+          else if (this.vz <= 0) this.show('down',2);
+          else if (this.t >= .075) this.show('down',1);
           if (this.z <= 0) {
             this.z = 0;
             if (!this.bounce) {
+              this.show('down',3);
               this.bounce = 1; this.juggle = 0; this.vz = 85; this.z = 0.1; this.vx *= 0.4;
               shake(this.thrown ? 7 : this.def.boss ? 6 : 4); fx('dust', this.x, this.y, { front: false }); sfx('land');
               debris(this.x, this.y, 6, 0x8a6a56);
               if (this.thrown) { const d = this.thrown.def.atk.thrown; this.hp = Math.max(0, this.hp - d.dmg * 0.5); this.thrown = null; groundBurst(this.x, this.y); }
-            } else { this.vx = 0; this.t = 0; this.spr.gotoAndStop(1); }
+            } else {
+              this.vx = 0; this.t = 0;
+              if (this.hp <= 0) this.play('death');
+              else this.show('down',5);
+            }
           }
         } else if (this.t > (this.team === 0 ? 0.55 : 0.75)) {
           if (this.hp <= 0) { this.die(); break; }
@@ -730,7 +746,7 @@ export class Fighter {
   }
   startThrow(dir: number) {
     this.state = 'throw'; this.throwDir = dir; this.t = 0; this.play('throw'); sfx('throw');
-    if (this.held) this.held.play('down'), this.held.spr.gotoAndStop(0), this.held.tag = 'down';
+    if (this.held) this.held.show('down',1);
   }
   startMagic() {
     this.releaseGrab();
@@ -739,7 +755,7 @@ export class Fighter {
     S.magicT = 1.4;
   }
   die() {
-    this.state = 'dead'; this.t = 0; this.spr.gotoAndStop(1);
+    this.state = 'dead'; this.t = 0;
     sfx(this.team === 1 ? 'die_' + ({ gnasher: 'goblin', hollow: 'bone', ironjaw: 'brute', warlord: 'boss' }[this.kind] || 'goblin') : 'ko');
     if (this.team === 1) {
       S.score += this.def.score || 0;
@@ -1697,7 +1713,9 @@ $('boot').hidden = true;
 pickHero('vael');
 
 // ------------------------------------------------------------------ online co-op (see net.ts)
-const KINDS = Object.keys(DEFS), TAGS = Object.keys(SHEETS.vael.anims), HTAGS = Object.keys(SHEETS.hog.anims);
+const KINDS = Object.keys(DEFS), HTAGS = Object.keys(SHEETS.hog.anims);
+// Include boss-only animations after the common fighter tags.
+const TAGS = [...new Set(KINDS.flatMap(kind => Object.keys(SHEETS[kind].anims)))];
 const MODES = ['title', 'play', 'over', 'clear'];
 let gLast:number[]|null = null; // host: last controller counters seen from the guest
 // host, every tick: the guest drops in, plays, or leaves
