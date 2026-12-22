@@ -7,8 +7,8 @@ const {scale}=require('./pixels.cjs');
 const weapons={
   vael:{
     source:'vael-claymore', row:0,
-    right:{hips:[33,35,34,35,49,34],pivots:[33,48,38,34],windup:37,high:37},
-    left: {hips:[31,39,34,39,41,37],pivots:[31,52,36,39],windup:37,high:35},
+    right:{dash:49,pivots:[33,48,38,34],windup:37,high:37},
+    left: {dash:41,pivots:[31,52,36,39],windup:37,high:35},
     // Anchor to the body when the blade extends beyond the source frame.
     reactions:[
       {7:40,8:31,9:43,15:41,16:52,17:52,20:39,21:51},
@@ -18,14 +18,14 @@ const weapons={
   },
   torvin:{
     source:'torvin-axe',row:1,
-    right:{hips:[32,40,38,39,40,35],pivots:[32,33,32,31],windup:38,high:34},
-    left: {hips:[32,39,33,38,39,36],pivots:[32,39,33,34],windup:37,high:33},
+    right:{dash:40,pivots:[32,33,32,31],windup:38,high:34},
+    left: {dash:39,pivots:[32,39,33,34],windup:37,high:33},
     heights:[69,69,65,61,62],
   },
   sirra:{
     source:'sirra-pike',row:2,
-    right:{hips:[34,39,34,39,53,33],pivots:[34,31,34,36],windup:42,high:41},
-    left: {hips:[34,38,32,38,46,34],pivots:[34,47,38,37],windup:41,high:41},
+    right:{dash:53,pivots:[34,31,34,36],windup:42,high:41},
+    left: {dash:46,pivots:[34,47,38,37],windup:41,high:41},
     heights:[80,80,71,69,69],
   }
 };
@@ -51,9 +51,6 @@ function twoHand(name,cfg,left,pics){
       pics[id]=fit(pic,spec.heights[i]);
     });
   }
-  // Alternate a braced guard and a step with the same grip. The foot
-  // cycle and bob are driven by world distance in walk.cjs.
-  pics[2]=pics[0]; pics[3]=pics[1]; pics[4]=pics[0];
   pics[22]=pics[5]; pics[24]=pics[0];
   if(name==='vael'){
     const heights=[64,74,82,66,71,53,23,56];
@@ -72,10 +69,10 @@ function twoHand(name,cfg,left,pics){
 function registration(name,facesLeft) {
   const view=weapons[name]?.[facesLeft?'left':'right'];
   if(!view)return;
-  const {hips:[a,b,c,d,e,f],pivots:[idle,strike,cut,slam],windup,high}=view;
-  return {hips:[c,d,a,b,c,d,a,b,e,f],anchors:{
+  const {dash,pivots:[idle,strike,cut,slam],windup,high}=view;
+  return {anchors:{
     ...weapons[name].reactions?.[Number(facesLeft)],
-    0:idle,10:windup,11:strike,12:cut,13:high,14:slam,22:e,24:idle,
+    0:idle,10:windup,11:strike,12:cut,13:high,14:slam,22:dash,24:idle,
   }};
 }
 module.exports={registration,twoHand};

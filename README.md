@@ -1,6 +1,6 @@
 # Emberwake
 
-A side-scrolling fantasy brawler built with PixiJS. Fight through four waves on the Ashen Road, steal a bramblehog and face Warlord Mordrake at the gate.
+A side-scrolling fantasy brawler built with PixiJS. Fight through five waves on the Ashen Road, steal a bramblehog and face Warlord Mordrake at the gate.
 
 ## Play
 
@@ -29,7 +29,9 @@ Vael, Torvin and Sirra use two hands in their ground attacks. Maelis holds her s
 
 Walk into a foe to grab them, then attack to knee them. Hold a direction and attack to throw them into other enemies. Walk into a riderless bramblehog to mount it and attack to gore.
 
-Face a nearby red barrel and tap attack to throw it down the lane. This takes priority over a dash at close range. Break crates for a chance at food and jars for magic shards. You can steer around them, jump over them, or ride through them. Enemies can break obstacles too.
+Face a nearby red barrel and tap attack to throw it down the lane. This takes priority over a dash at close range. Break crates for roast turkey, which restores up to 45 HP, and jars for magic shards. You can steer around them, jump over them, or ride through them. Enemies can break obstacles too.
+
+The first two fights introduce goblins individually and then as a pair. The third brings a spear fighter and a goblin, followed by a lone rider. Ironjaw introduces flanking in the fourth fight. The fifth lets three enemies onto the road at once before you reach the boss at the gate.
 
 ## Build and test
 
@@ -46,7 +48,7 @@ The checked-in sheets are ready to use. Run the sprite step when changing the ar
 
 Run `npm run dev` for the development server. Open `/tools/preview.html?n=vael,sirra&t=idle,walk,run,atk1,ride&z=2` for contact sheets or `/tools/sheets.html#boxes` for collision slices. In the console, `__game.boxes()` shows hit and hurt boxes, `__game.warp(940)` skips ahead, and `__game.god()` grants extra health.
 
-For the optional browser smoke test, install Playwright in the development environment, set `CHROMIUM_PATH` if using a system Chromium and run `node tools/gameplay.cjs` after building. The test loads the bundled HTML in memory and checks both directions of every hero’s walk and sprint, throws, magic, mounts and enemy approaches.
+For the optional browser smoke test, install Playwright in the development environment, set `CHROMIUM_PATH` if using a system Chromium and run `node tools/gameplay.cjs` after building. The test loads the bundled HTML in memory and checks both directions of every hero’s walk and sprint, throws, magic, mounts, enemy approaches, health pickups and the wave sequence.
 
 ## Artwork and animation
 
@@ -55,12 +57,12 @@ This version reconstructs the lost arcade build from the prototype, conversation
 - The original five-by-five sheets in `tools/atlas/source/` provide single-handed poses, reactions and enemy moves. The `-left.png` suffix denotes the opposite profile. The two-handed guard, travel and strike poses use five-by-four sheets with two rows per facing. `two-hand.cjs` registers the hips and combines these with the alternate grip and airborne drawings.
 - `claymore.cjs` registers the crossguard independently in both profiles. It draws the same 51-pixel blade along each pose's axis and preserves the illustrated hands and hilt. The tip enters the ground during the kneeling poses.
 - `vael-riding.png` contains both riding profiles. `scabbard.cjs` builds the sheathed claymore along one axis as the rider leans. The other riders use `riders-new.png`, `riders.png` and `riders-left.png`. The boar uses four columns and three rows. Keep silhouettes separated on green for the connected-component extractor.
-- `tools/atlas/cast.cjs` sets fighter heights and stride lengths. Each hero’s `walk` and `run` values set the world distance for a full two-step cycle at each pace. Sidesteps cover half of `stride`. `motion.cjs` assigns drawing IDs to attack and reaction sequences. `walk.cjs` builds enemy gaits. `riding.cjs` registers the illustrated riders to the saddle and connects the reins to each hand and bridle. The two views share a clock and combat windows. `views.cjs` registers the art and selects grips. A negative pose ID selects the opposite view for a backstrike or spin. Signed travel selects planted feet, including reverse steps.
-- `steps.cjs` registers complete hero poses by the hips and planted boot. Each `*-walk.png` contains eight frames facing right in the first two rows and eight facing left in the last two. The four columns show contact, weight transfer, passing and push-off. Each `*-run.png` follows the same layout with flight, landing, passing and toe-off poses. Both flight poses have nine transparent rows beneath the boots so the shadow separates while the origin stays on the road. A sprint from rest begins on landing. The lane changes use four poses per hero in `depth.png` and `depth-left.png`. The game selects the pose by distance traveled and keeps the same phase through turns.
+- `tools/atlas/cast.cjs` sets fighter heights and stride lengths. Each fighter’s `walk` and `run` values set the world distance for a full two-step cycle at each pace. Sidesteps cover half of `stride`. `motion.cjs` assigns drawing IDs to attack and reaction sequences. `riding.cjs` registers the illustrated riders to the saddle and connects the reins to each hand and bridle. The two views share a clock and combat windows. `views.cjs` registers the art and selects grips. A negative pose ID selects the opposite view for a backstrike or spin. Signed travel selects planted feet, including reverse steps.
+- `steps.cjs` registers complete hero and enemy poses by the hips and planted boot. Each `*-walk.png` contains eight frames facing right in the first two rows and eight facing left in the last two. The four columns show contact, weight transfer, passing and push-off. Each `*-run.png` follows the same layout with flight, landing, passing and toe-off poses. Both flight poses have nine transparent rows beneath the boots so the shadow separates while the origin stays on the road. A sprint from rest begins on landing. Heroes change lanes with four poses each in `depth.png` and `depth-left.png`. Enemies use four compact poses from the walk cycle for lane changes. The game selects the pose by distance traveled and keeps the same phase through turns.
 - `sabaton.cjs` draws Sirra’s rear boot in the left profile. It turns out in guard and rises onto the toe during push-off. The atlas builder adds canvas space behind her when needed and keeps the original hip and spear positions.
-- `shadow.cjs` projects each pose onto the road before the attack effects are added. The masks share an atlas with the fighters. The two profiles cast in the same direction. The bramblehog and Ironjaw have separate left and right masks for their mirrored poses.
+- `shadow.cjs` projects each pose onto the road before the attack effects are added. The masks share an atlas with the fighters. The two profiles cast in the same direction. The bramblehog uses two masks per frame. Ironjaw has independent left and right locomotion drawings and shares his unarmed combat poses between facings.
 - `tools/atlas/build.cjs` packs PNGs and Aseprite JSON Hash sheets into `src/art/arcade/`. Attack windows and relative hit boxes come from `sample-sheets/*.json`. Origins register the feet. Seat slices match the saddle to the rider. The mage's gem pixels set the bolt origin.
-- `tools/atlas/scenery.cjs` bakes the four images in `tools/atlas/scenery/` into the sky, road and props in `src/art/road/`. The stage uses 576 × 324 world pixels at 16∶9, with widths from 450 to 780 on other screens.
+- `tools/atlas/scenery.cjs` bakes the images in `tools/atlas/scenery/` into the sky, road and props in `src/art/road/`. `verge.cjs` builds the pine ridges and rocky roadside that overlap the back of the lane. The stage uses 576 × 324 world pixels at 16∶9, with widths from 450 to 780 on other screens.
 - `src/main.ts` runs the game at 120 simulation steps per second. `src/road-cargo.ts` stores the 20 obstacle locations, collision rules, barrel physics and compact co-op state. `src/hex-bolt.ts` handles projectile travel and target ordering. `src/sprites.ts` loads the illustrated sheets and draws impact effects. Earlier prototype drawings and puppet tools remain in the repository for reference.
 
 ## Co-op

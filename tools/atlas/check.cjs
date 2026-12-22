@@ -72,7 +72,7 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
         }
         // Regressions such as accidentally sourcing both views from one file.
         const r=normal[i].frame;
-        if(w===r.w&&h===r.h)assert.ok(!crop(png,x,y,w,h).data.equals(flip(crop(right,r.x,r.y,w,h)).data),sheet+' mirrored '+t);
+        if((name!=='ironjaw'||illustrated)&&w===r.w&&h===r.h)assert.ok(!crop(png,x,y,w,h).data.equals(flip(crop(right,r.x,r.y,w,h)).data),sheet+' mirrored '+t);
       }
       if(t==='ride'||name==='hog') assert.ok(slice('seat',i).w);
       if((rides && t==='ride') || name==='hog'){
@@ -140,33 +140,25 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
       }
       if(t==='walk'){
         const step=i-tag.from, stride=meta.gait.walk;
-        if(illustrated){
-          // At each key the supporting boot should cover the planted ankle
-          // position. The heel can land ahead of it, or be two rows farther up.
-          const ankle=stride*(.25-step%4/8);
-          let supported=false;
-          let heel=Infinity;
-          for(let u=0;u<w;u++){
-            const offset=(u+.5-pivot.x)*face-ankle;
-            for(let v=h-3;v<h;v++){
-              if(!png.data[((y+v)*png.width+x+u)*4+3])continue;
-              if(offset>=-2&&offset<=4)supported=true;
-              const forward=(u+.5-pivot.x)*face;
-              if(forward>0)heel=Math.min(heel,forward);
-            }
+        // At each key the supporting boot should cover the planted ankle
+        // position. The heel can land ahead of it, or be two rows farther up.
+        const ankle=stride*(.25-step%4/8);
+        let supported=false;
+        let heel=Infinity;
+        for(let u=0;u<w;u++){
+          const offset=(u+.5-pivot.x)*face-ankle;
+          for(let v=h-3;v<h;v++){
+            if(!png.data[((y+v)*png.width+x+u)*4+3])continue;
+            if(offset>=-2&&offset<=4)supported=true;
+            const forward=(u+.5-pivot.x)*face;
+            if(forward>0)heel=Math.min(heel,forward);
           }
-          // Check both contacts. Vael should step beneath his weight.
-          if(name==='vael'&&step%4===0){
-            assert.ok(heel<=18,sheet+' overextended heel at '+step);
-          }
-          assert.ok(supported,sheet+' missing support on '+step);
-        }else{
-          assert.equal(tag.to-tag.from+1,stride);
-          const ankle=Math.round(stride/4-step%(stride/2));
-          const floor=h-1-(step>=stride/2?1:0);
-          const idx=((y+floor)*png.width+x+pivot.x+face*ankle+(face<0?-1:0))*4;
-          assert.ok(png.data[idx+3],sheet+' missing support on '+step);
         }
+        // Check both contacts. Vael should step beneath his weight.
+        if(name==='vael'&&step%4===0){
+          assert.ok(heel<=18,sheet+' overextended heel at '+step);
+        }
+        assert.ok(supported,sheet+' missing support on '+step);
       }
       count++;
     }

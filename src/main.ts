@@ -35,14 +35,15 @@ interface Brain {
 }
 interface GameState {
   mode:string; hero:string; camX:number; camT:number; lock:number|null; wave:number;
-  queue:{k:string;side:number;t:number;done?:boolean}[];
+  queue:{k:string;side:number;t:number;solo?:boolean;done?:boolean}[];
   score:number; lives:number; shards:number; shake:number; time:number; boss:Fighter|null;
   goT:number; clearT:number; magicT:number; paused:boolean; flashA:number; kick:number;
   zoom:number; zoomAt:[number,number]; slow:number;
   mark:(Point & {kind:'lane'|'ring';t:number;rx?:number;dir?:number;follow?:Fighter})|null;
 }
 type Particle = {p:Sprite;vx:number;vy:number;life:number;max:number;g:number;floor:number|null};
-type Pickup = Point & {id:number;kind:string;spr:AnimatedSprite;z:number;vz:number;t:number};
+type PickupArt = {spr:AnimatedSprite; shadow:Sprite};
+type Pickup = Point & PickupArt & {id:number;kind:string;z:number;vz:number;t:number};
 type FxSprite = AnimatedSprite & {dead?:boolean};
 type Ember = Sprite & {vx:number;vy:number};
 
@@ -96,12 +97,21 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 12 }, atk2: { dmg: 12 }, atk3: { dmg: 20, down: 1 }, heavy: { dmg: 22, down: 1, big: 1 }, jatk: { dmg: 16, down: 1 }, dash: { dmg: 16, down: 1 } },
     ai: { range: 76, combo: 2, heavy: 0.3, spin: 0.25, dash: 0.5, cd: [0.8, 1.6] } },
 };
-const WAVES:{at:number; maxActive?:number; boss?:number; spawn:[string,number,number][]}[] = [
+interface Wave {
+  at:number;
+  maxActive:number;
+  flank?:boolean;
+  boss?:boolean;
+  spawn:[kind:string,side:number,delay:number,solo?:boolean][];
+}
+const WAVES:Wave[] = [
   { at: 200, maxActive: 1, spawn: [['gnasher', 1, 0], ['gnasher', 1, 1.5]] },
-  { at: 720, spawn: [['rider', 1, 0], ['hollow', 1, 1.2], ['gnasher', -1, 2.5], ['gnasher', 1, 4]] },
-  { at: 1280, spawn: [['ironjaw', 1, 0], ['gnasher', -1, 0.8], ['hollow', 1, 2.5], ['gnasher', 1, 4]] },
-  { at: 1820, spawn: [['ironjaw', -1, 0], ['hollow', 1, 0.5], ['ironjaw', 1, 3], ['gnasher', 1, 4], ['gnasher', -1, 5]] },
-  { at: STAGE - 330, boss: 1, spawn: [['warlord', 1, 0.4]] },
+  { at: 650, maxActive: 2, spawn: [['gnasher', 1, 0], ['gnasher', 1, 2.8]] },
+  // Learn the spear's reach before taking on a mounted opponent alone.
+  { at: 1070, maxActive: 2, spawn: [['hollow', 1, 0], ['gnasher', 1, 3], ['rider', 1, 4, true]] },
+  { at: 1500, maxActive: 2, flank: true, spawn: [['ironjaw', 1, 0], ['gnasher', -1, 3], ['hollow', 1, 5], ['gnasher', 1, 8]] },
+  { at: 1910, maxActive: 3, flank: true, spawn: [['ironjaw', -1, 0], ['hollow', 1, 1.5], ['ironjaw', 1, 4], ['gnasher', 1, 6], ['gnasher', -1, 8]] },
+  { at: STAGE - 330, maxActive: 4, flank: true, boss: true, spawn: [['warlord', 1, 0]] },
 ];
 
 // ------------------------------------------------------------------ pixi
@@ -127,11 +137,13 @@ const roadT = BG.road();
 const road = new TilingSprite({ texture: roadT, width: STAGE + 200, height: VH - BG.HORIZON - BG.OFFSET + 32 });
 road.x = -100;
 road.y = BG.HORIZON;
+const bank = new TilingSprite({texture:BG.roadside(), width:STAGE+200, height:BG.roadside().height});
+bank.position.set(-100,96);
 const embers = new Container<Ember>();
 const world = new Container();
 const props = new Container(), shadows = new Container(), actors = new Container(), fxl = new Container();
 actors.sortableChildren = true;
-world.addChild(road, props, shadows, actors, fxl);
+world.addChild(road, bank, props, shadows, actors, fxl);
 const flash = new Graphics().rect(0, 0, BG.MAXW, VH).fill(0xffffff);
 flash.alpha = 0;
 root.addChild(skyS, embers, world, flash);
@@ -145,16 +157,39 @@ function place(layer:Container,kind:Parameters<typeof BG.prop>[0],x:number,y:num
   s.tint=layer === props ? 0xb69aa8 : 0x9a828f;
   return s;
 }
-for (const [kind,x,size] of [
-  ['hut',53,.94],['cart',344,.92],['tree',621],['ruin',824],['wall',1038,.72],
-  ['cart',1193],['tree',1410,1.1],['ruin',1610,.88],['wall',1840],
-  ['tree',2015],['cart',2197,.84],['wall',2364],['gate',2550],['wall',2740],
-] as const) place(props,kind,x,152,size);
+const SH = BG.shadowTex();
+for (const [kind,x,y,size] of [
+  ['hut',53,153,.94],['cart',344,158,.92],['tree',621,151,1],['ruin',824,155,1],['wall',1038,149,.72],
+  ['cart',1193,156,1],['tree',1410,159,1.1],['ruin',1610,151,.88],['wall',1840,149,1],
+  ['tree',2015,155,1],['cart',2197,159,.84],['wall',2364,150,1],['gate',2550,155,1],['wall',2740,150,1],
+] as const) {
+  const width=BG.prop(kind).width*size;
+  const cart=kind==='cart';
+  const base=x+(cart?width*.13:0);
+  const shade=props.addChild(new Sprite(SH));
+  shade.anchor.set(.5);
+  shade.position.set(Math.round(base),y-1);
+  shade.width=Math.round(width*(cart ? .98 : 1.04));
+  shade.height=cart?9:13;
+  shade.alpha=.76;
+  if(cart){
+    for(const offset of [-.16,.33]){
+      const contact=props.addChild(new Sprite(SH));
+      contact.anchor.set(.5);
+      contact.position.set(Math.round(x+width*offset),y);
+      contact.width=22;
+      contact.height=5;
+    }
+  }
+  place(props,kind,x,y,size);
+  // Overlap one end of the silhouette with a small clump on the near side.
+  const grass=place(props,'grass',Math.round(base+width*(x%2 ? -.31 : .32)),y+2,cart ? .42 : .57);
+  grass.tint=0x9d6d66;
+}
 const verge=world.addChild(new Container());
 for(let x=30;x<STAGE;x+=117) place(verge,'grass',x,270+(x%11),.8+(x%3)*.1);
 for(const x of [193,692,1055,1522,1942,2401]) place(verge,'wheel',x,282);
 for(const x of [512,876,1320,1740,2240,2650]) place(verge,'flag',x,283);
-const SH = BG.shadowTex();
 for (let i = 0; i < 26; i++) { const e = new Sprite(Texture.WHITE) as Ember; e.width = e.height = i % 4 ? 1 : 2; e.tint = i % 3 ? 0xff8a3a : 0xffd25a; e.x = rand(0, VW); e.y = rand(0, VH); e.vy = rand(8, 22); e.vx = rand(-10, 2); embers.addChild(e); }
 
 // ------------------------------------------------------------------ game state
@@ -426,7 +461,7 @@ export class Fighter {
         const stride=this.sheet.json.meta.gait?.[gait];
         if (moving && stride) {
           const count=this.sheet.anims[gait].length;
-          const sprint=gait==='run'&&this.hero;
+          const sprint=gait==='run';
           // Start on a planted foot. Sprint frame zero is airborne.
           // Preserve phase when changing direction or pace in motion.
           if(this.tag==='idle')this.phase=sprint ? 1/count : 0;
@@ -974,10 +1009,31 @@ function updateCargo(dt: number) {
   }
 }
 
+function pickupArt(meat:boolean):PickupArt {
+  const spr = new AnimatedSprite(meat ? [BG.prop('turkey')] : SHEETS.fx.anims.shard);
+  if (meat) spr.anchor.set(.5, .93);
+  else spr.updateAnchor = true;
+  spr.autoUpdate = false;
+  spr.play();
+  actors.addChild(spr);
+  const shadow = shadows.addChild(new Sprite(SH));
+  shadow.anchor.set(.5);
+  shadow.scale.set(meat ? 1.15 : .52, meat ? .8 : .42);
+  return {spr, shadow};
+}
+function placePickup({spr,shadow}:PickupArt, x:number, y:number, z:number, visible:boolean) {
+  spr.position.set(Math.round(x), Math.round(y-z));
+  spr.zIndex = y-1;
+  shadow.position.set(Math.round(x), Math.round(y));
+  shadow.alpha = 1-Math.max(0,z)/32;
+  shadow.visible = spr.visible = visible;
+}
+function removePickup(it:PickupArt) {
+  it.spr.destroy();
+  it.shadow.destroy();
+}
 function dropItem(kind: string, x: number, y: number) {
-  const s = new AnimatedSprite(SHEETS.fx.anims[kind]); s.updateAnchor = true; s.autoUpdate = false; s.play();
-  actors.addChild(s);
-  items.push({ id: uid++, kind, spr: s, x, y, z: 6, vz: 110, t: 0 });
+  items.push({ id: uid++, kind, ...pickupArt(kind==='meat'), x, y, z: 6, vz: 110, t: 0 });
 }
 // a jagged line of sparks between two points (lightning, blink trail)
 function zap(x0: number, y0: number, x1: number, y1: number, color: number) {
@@ -1105,16 +1161,24 @@ function think(f: Fighter, dt: number) {
   }
   if (!f.free) return;
   if (!f.entered) { I.mx = Math.sign(S.camX + VW / 2 - f.x); return; }
-  // keep sides balanced so the hero gets surrounded, arcade style
-  if (!ai.side || ai.reside <= 0) {
+  // Let early groups approach from the same side. Pincers start with Ironjaw.
+  const flank = S.lock === null || WAVES[S.wave].flank;
+  if (!flank) {
+    ai.side = Math.sign(f.x - p.x) || ai.side || 1;
+  } else if (!ai.side || ai.reside <= 0) {
     const left = fighters.filter((o) => o.team === 1 && o.alive && o !== f && o.ai?.side === -1).length;
     const right = fighters.filter((o) => o.team === 1 && o.alive && o !== f && o.ai?.side === 1).length;
     ai.side = left < right ? -1 : right < left ? 1 : Math.sign(f.x - p.x) || 1;
     ai.reside = rand(3, 6);
   }
   ai.reside -= dt;
-  const attackers = fighters.filter((o) => o.team === 1 && o !== f && (o.state === 'atk' || o.state === 'dash' || (o.state === 'jump' && o.ai?.jatk))).length;
-  const mayAttack = attackers < (f.def.boss ? 3 : 2) && !['down', 'getup', 'dead'].includes(p.state);
+  // Intent is set before animation updates. Reserve the attack slot even
+  // if two enemies reach striking distance on the same simulation tick.
+  const attackers = fighters.filter((o) => o.team===1 && o!==f && o.alive && (
+    o.state==='atk' || o.state==='dash' || (o.state==='jump' && o.ai?.jatk) ||
+    (o.free && (o.intent.atk || o.intent.jump))
+  )).length;
+  const mayAttack = attackers < (flank ? 2 : 1) && !['down', 'getup', 'dead'].includes(p.state);
   const range = f.def.ai.range;
   const hang = mayAttack && ai.cd <= 0.4 ? 0 : 48 + ai.hang;
   const tx = p.x + ai.side * (range + hang);
@@ -1125,6 +1189,12 @@ function think(f: Fighter, dt: number) {
   I.face = Math.sign(dxp) || f.face;
   if (ai.back > 0) { ai.back -= dt; I.mx = -Math.sign(dxp) * 0.7; return; }
   const cfg = f.def.ai;
+  // Run only across a long gap, then return to walking speed before combat.
+  // Never speed up the first two encounters or a retreat.
+  if (S.lock !== null && flank && Math.abs(dxp)>210 && I.mx===I.face) {
+    I.run = true;
+    I.mx *= .77;
+  }
   // boss charge from range
   if (cfg.dash && mayAttack && ai.cd <= 0 && Math.abs(dxp) > 125 && Math.abs(dxp) < 290 && Math.abs(dyp) < 5 && Math.random() < cfg.dash * dt * 3) {
     I.atk = true; I.run = true; I.mx = Math.sign(dxp); ai.cd = rand(...cfg.cd) + 0.6; return;
@@ -1165,6 +1235,7 @@ function thinkBoss(f: Fighter, dt: number) {
     // circle: hold about 110 px away and drift toward the hero's depth line
     const want = 110, tx = p.x - Math.sign(dxp || 1) * want;
     if (Math.abs(tx - f.x) > 8) I.mx = Math.sign(tx - f.x) * 0.8;
+    if (d>220 && I.mx*dxp>0) I.run = true;
     if (Math.abs(dyp) > 4) I.my = Math.sign(dyp) * 0.6;
     return;
   }
@@ -1301,7 +1372,7 @@ function clearWorld() {
   cargo = containers();
   for (const f of fighters) f.destroy(); fighters.length = 0;
   for (const h of hogs) { h.destroy(); } hogs.length = 0;
-  for (const it of items) it.spr.destroy(); items.length = 0;
+  for (const it of items) removePickup(it); items.length = 0;
   for (const s of fxs) s.destroy(); fxs.length = 0; timers.length = 0;
   bolts.length = 0;
 }
@@ -1427,12 +1498,13 @@ function update(dt: number) {
     const it = items[i]; it.t += dt;
     tickSprite(it.spr, dt);
     if (it.z > 0 || it.vz > 0) { it.vz -= G * dt; it.z = Math.max(0, it.z + it.vz * dt); if (it.z === 0) it.vz = 0; }
-    it.spr.x = Math.round(it.x); it.spr.y = Math.round(it.y - it.z - (it.z === 0 ? Math.round(Math.sin(it.t * 4)) : 0)); it.spr.zIndex = it.y - 1;
+    const bob = it.kind==='shard' && it.z===0 ? Math.round(Math.sin(it.t*4)) : 0;
+    placePickup(it, it.x, it.y, it.z+bob, it.t<=14 || Math.floor(it.t*10)%2===0);
     const taker = it.t > 0.4 && heroes.find((h) => h.alive && !h.out && Math.abs(h.x - it.x) < (h.mount ? 34 : 24) && Math.abs(h.y - it.y) < 10 && (h.mount || h.z < 20));
     if (taker) {
       if (it.kind === 'shard') S.shards = Math.min(4, S.shards + 1); else taker.hp = Math.min(taker.def.hp, taker.hp + 45);
-      S.score += 50; sfx(it.kind === 'shard' ? 'pickup' : 'heal'); it.spr.destroy(); items.splice(i, 1);
-    } else if (it.t > 14) { it.spr.visible = Math.floor(it.t * 10) % 2 === 0; if (it.t > 17) { it.spr.destroy(); items.splice(i, 1); } }
+      S.score += 50; sfx(it.kind === 'shard' ? 'pickup' : 'heal'); removePickup(it); items.splice(i, 1);
+    } else if (it.t > 17) { removePickup(it); items.splice(i, 1); }
   }
 
   // removals and player death
@@ -1458,7 +1530,7 @@ function update(dt: number) {
     const w = WAVES[S.wave];
     // Zero is a valid camera lock on the opening stretch.
     if (S.lock === null && w && up.some((h) => h.x >= w.at)) {
-      S.lock = Math.min(S.camX, STAGE - VW); S.queue = w.spawn.map(([k, side, t]) => ({ k, side, t }));
+      S.lock = Math.min(S.camX, STAGE - VW); S.queue = w.spawn.map(([k, side, t, solo]) => ({ k, side, t, solo }));
       if (w.boss) banner('MORDRAKE ARRIVES', 2);
     }
     if (S.lock !== null) {
@@ -1466,7 +1538,8 @@ function update(dt: number) {
       for (const q of S.queue) {
         if (q.done) continue;
         q.t -= dt;
-        if (q.t > 0 || active >= (w.maxActive ?? 4)) continue;
+        if (q.t > 0 || active >= w.maxActive) continue;
+        if (q.solo && active) break;
         q.done = true;
         spawn(q.k, q.side);
         active++;
@@ -1663,7 +1736,7 @@ function hostSend(dt: number) {
 
 // guest: no simulation. Send the controller, mirror the host's snapshot, replay its effects.
 const gIn = [0, 0, 0, 0, 0, 0, 0, 0];
-const mir = new Map<number,Fighter>(), mirH = new Map<number,Hog>(), mirI = new Map<number,{spr:AnimatedSprite}>();
+const mir = new Map<number,Fighter>(), mirH = new Map<number,Hog>(), mirI = new Map<number,PickupArt>();
 let gSeq = 0, gN = -1, gHostSeen = 0, gMode = -1;
 function playEv(e: ReplayEvent) {
   if (e[1] === 's') playSfx(e[2]);
@@ -1680,7 +1753,7 @@ function guestReset() {
   cargo = containers();
   for (const f of mir.values()) f.destroy(); mir.clear(); fighters.length = 0;
   for (const h of mirH.values()) { h.destroy(); } mirH.clear(); hogs.length = 0;
-  for (const it of mirI.values()) it.spr.destroy(); mirI.clear();
+  for (const it of mirI.values()) removePickup(it); mirI.clear();
   player = null; mate = null; S.boss = null; S.mark = null;
 }
 function guestApply(s: Snapshot) {
@@ -1726,10 +1799,11 @@ function guestApply(s: Snapshot) {
   const seenI = new Set();
   for (const [id, k, x, y, z, blink] of s.it || []) {
     let it = mirI.get(id);
-    if (!it) { const sp = new AnimatedSprite(SHEETS.fx.anims[k ? 'meat' : 'shard']); sp.updateAnchor = true; sp.autoUpdate = false; sp.play(); actors.addChild(sp); it = { spr: sp }; mirI.set(id, it); }
-    seenI.add(id); it.spr.x = x; it.spr.y = y - z; it.spr.zIndex = y - 1; it.spr.visible = !blink || Math.floor(S.time * 10) % 2 === 0;
+    if (!it) { it = pickupArt(!!k); mirI.set(id, it); }
+    seenI.add(id);
+    placePickup(it, x, y, z, !blink || Math.floor(S.time*10)%2===0);
   }
-  for (const [id, it] of mirI) if (!seenI.has(id)) { it.spr.destroy(); mirI.delete(id); }
+  for (const [id, it] of mirI) if (!seenI.has(id)) { removePickup(it); mirI.delete(id); }
   player = mir.get(s.p[1]) || null; mate = mir.get(s.p[0]) || null;
   if (player && $('hudname').textContent !== player.def.name) $('hudname').textContent = player.def.name ?? '';
   const boss = s.b ? mir.get(s.b) : null;

@@ -34,7 +34,7 @@ const result=await p.evaluate(()=>{
  let seed=547; Math.random=()=> (seed=seed*16807%2147483647)/2147483647
  const test=(cond,s)=>{if(!cond)throw Error(s)}
  // Turns mid-step, during a strike and on a mount keep the current frame.
- for(const kind of ['vael','torvin','sirra','maelis','gnasher','hollow','warlord']){
+ for(const kind of ['vael','torvin','sirra','maelis','gnasher','hollow','ironjaw','warlord']){
    const hero=['vael','torvin','sirra','maelis'].includes(kind);
    g.start(hero?kind:'vael');
    const f=hero?g.player:g.spawn(kind,1);
@@ -190,9 +190,71 @@ const result=await p.evaluate(()=>{
    })
    test(enemies.size===2&&g.S.wave===1&&g.S.lock===null&&g.S.lives===2,'opening clear for '+hero)
  }
+ // Second encounter overlaps two familiar opponents without a rear ambush.
+ for(const hero of out){
+   g.start(hero);g.warp(650)
+   let nextTap=0
+   const arrivals=new Map()
+   g.sim(22,(input,keys,t)=>{
+     keys.KeyD=g.S.wave===1&&g.player.x<695
+     if(g.S.wave!==1)return
+     if(!keys.KeyD&&t>=nextTap){input.atk=true;nextTap=t+.26}
+     for(const f of g.fighters.filter(f=>f.team===1&&f.alive)){
+       if(arrivals.has(f))continue
+       test(f.kind==='gnasher'&&!f.mount&&f.x>g.player.x,'unexpected early flanker or rider')
+       arrivals.set(f,t)
+     }
+   })
+   const [first,second]=arrivals.values()
+   test(arrivals.size===2&&second-first>2.7&&g.S.wave===2&&g.S.lives===2,hero+' second wave')
+ }
+ // Delay clearing the infantry to ensure the rider actually waits.
+ const live=()=>g.fighters.filter(f=>f.team===1&&f.alive)
+ const defeat=f=>f.takeHit(g.player,{dmg:999,down:true},f.x,f.y-25)
+ g.start();g.warp(1070);g.sim(5)
+ test(live().map(f=>f.kind).join()==='hollow,gnasher'&&!g.hogs.length,'infantry first')
+ defeat(live()[0]);g.sim(.25)
+ test(!g.hogs.length&&live().length===1,'early rider')
+ defeat(live()[0]);g.sim(.25)
+ test(live().length===1&&live()[0].mount===g.hogs[0]&&g.hogs.length===1,'solo rider')
+ defeat(live()[0]);g.sim(.1)
+ test(g.S.wave===3&&g.S.lock===null,'rider clear')
+ // Fill the later fights to the cap, then clear each group and reach the gate.
+ for(const [x,cap,total] of [[1500,2,4],[1910,3,5]]){
+   g.start();g.warp(x);g.god();g.sim(9)
+   test(live().length===cap,'enemy cap at '+x)
+   live().forEach(defeat);g.sim(.1)
+   test(live().length===total-cap,'reinforcements at '+x)
+   live().forEach(defeat);g.sim(.1)
+   test(g.S.lock===null,'camera unlock at '+x)
+ }
+ g.warp(2370);g.sim(.6)
+ test(g.S.boss?.kind==='warlord','boss at gate')
+ // Exercise AI-driven approaches instead of forcing the animation tag.
+ for(const kind of ['gnasher','hollow','ironjaw','warlord']){
+   g.start();g.S.wave=3;g.S.lock=0
+   for(const c of g.cargo)c.state='broken'
+   const enemy=g.spawn(kind,1)
+   Object.assign(enemy,{entered:true,x:525,y:186})
+   Object.assign(enemy.ai,{cd:4,side:1,reside:5})
+   const runFrames=new Set()
+   let walking=false
+   g.sim(2.4,()=>{
+     if(enemy.tag==='run')runFrames.add(enemy.spr.currentFrame)
+     if(enemy.tag==='walk'&&runFrames.size)walking=true
+   })
+   test(runFrames.size===8&&walking,kind+' run into walk '+runFrames.size)
+ }
+ // The roast settles on its platter, heals once and takes its shadow with it.
+ g.start();g.S.wave=1;g.player.x=360;g.player.y=226;g.player.hp=40
+ g.sim(.8,(i,k,t)=>{i.atk=t===0})
+ const dish=g.items[0]
+ test(dish.kind==='meat'&&dish.spr.width===36&&dish.z===0&&dish.shadow.visible,'turkey plate')
+ g.player.x=dish.x;g.sim(.1)
+ test(!g.items.length&&dish.shadow.destroyed&&g.player.hp===85,'turkey collected')
  return out
 })
-console.log(result,'title layout, opening wave, throws, smash, jump, AI, bolts and mounted poses passed')
+console.log(result,'title layout, encounter progression, turkey, throws, smash, jump, AI, bolts and mounted poses passed')
 if(errors.length) throw Error('runtime exceptions')
 }finally{await browser.close()}
 })()

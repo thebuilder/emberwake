@@ -43,11 +43,6 @@ function fxFrames() {
     for (let j = 0; j < 14; j++) { const hw = Math.round(w * (j < 5 ? j / 5 : (14 - j) / 9)); for (let q = -hw; q <= hw; q++) g.set(16 + q, y0 + j, q < 0 ? '#ff7a2a' : j < 6 ? '#ffe08a' : '#ffaa3a'); }
     g.outline('#3a1408');
   }, { x: 16, y: 29 });
-  put('meat', 200, (g) => {
-    g.ellipse(14, 22, 7, 5, (i, j) => (j < -2 ? '#e2894e' : '#b45a32'));
-    g.line([20, 22], [26, 18], 1.2, '#f2ead6'); g.disc([26, 18], 1.6, '#f2ead6');
-    g.outline('#2a1208');
-  }, { x: 16, y: 29 });
   for (let i = 0; i < 3; i++) put('flame', 110, (g) => {
     for (let k = 0; k < 3; k++) { const x = 12 + k * 4 + (i === k ? 1 : 0), h = [10, 15, 9][(k + i) % 3]; g.line([x, 30], [x + (i - 1), 30 - h], 2.6 - k * 0.3, '#ff6a1a', 0.5); g.line([x, 30], [x + (i - 1) * 0.5, 30 - h * 0.6], 1.2, '#ffd25a', 0.3); }
   }, { x: 16, y: 30 });

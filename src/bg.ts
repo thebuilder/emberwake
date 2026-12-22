@@ -1,5 +1,6 @@
 import { Texture, Rectangle } from 'pixi.js';
 import sunset from './art/road/vista.png';
+import verge from './art/road/verge.png';
 import cobbles from './art/road/road.png';
 import objects from './art/road/props.png';
 import rects from './art/road/props.json';
@@ -14,7 +15,7 @@ async function load(url:string) {
   t.source.scaleMode='nearest';
   return t;
 }
-const [vista,ground,atlas]=await Promise.all([sunset,cobbles,objects].map(load));
+const [vista,ground,atlas,bank]=await Promise.all([sunset,cobbles,objects,verge].map(load));
 const props = new Map<string,Texture>();
 export function prop(name:keyof typeof rects) {
   if(!props.has(name)) props.set(name,new Texture({
@@ -24,6 +25,7 @@ export function prop(name:keyof typeof rects) {
 }
 export const sky=()=>vista;
 export const road=()=>ground;
+export const roadside=()=>bank;
 
 export function shadowTex() {
   const c=document.createElement('canvas');

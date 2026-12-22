@@ -11,14 +11,12 @@ function flip(pic){
   return dst;
 }
 
-// Coordinates in the scaled left view, measured from the trailing edge.
-// Four walk drawings and one sprint, then idle / thrust / low cut / slam pivots.
+// Left-facing idle, thrust, low cut and slam pivots, from the rear edge.
+// An empty array uses the fighter's standard registration for those attacks.
 const left={
-  vael:[], torvin:[], sirra:[],
-  maelis:  [[31,36,30,36,31,35,27,36,37,33], [27,32,31,32]],
-  gnasher: [[19,31,20,30,20,30,19,30,24,26], [21,21,21,21]],
-  hollow:  [[29,36,26,36,30,36,26,36,35,31], [26,26,27,27]],
-  warlord: [[57,49,56,48,54,48,49,48,56,46], [54,51,48,51]],
+  vael:[], torvin:[], sirra:[], ironjaw:[],
+  maelis:[27,32,31,32], gnasher:[21,21,21,21],
+  hollow:[26,26,27,27], warlord:[54,51,48,51],
 };
 
 const grips=extract('left-grips',3,3);
