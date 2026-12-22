@@ -30,31 +30,31 @@ const HERO_ATK = (k, o = {}) => ({
   jkick: { dmg: 11 * k, down: 1 }, plunge: { dmg: 15 * k, down: 1, big: 1 }, knee: { dmg: 6 * k }, throw: { dmg: 14 * k }, thrown: { dmg: 10 * k, down: 1 }, ...o,
 });
 const DEFS = {
-  vael: { name: 'Vael', title: 'Barbarian', hp: 100, speed: [124, 74], run: 255, jump: 315, combo: HERO_COMBO, ride: 1, magic: 'fire', shadow: 1, mat: 'flesh', atk: HERO_ATK(1),
+  vael: { name: 'Vael', title: 'Barbarian', hp: 100, speed: [124, 74], run: 255, jump: 315, combo: HERO_COMBO, ride: 1, magic: 'fire', mat: 'flesh', atk: HERO_ATK(1),
     // all-rounder: three-hit combo, a lunge that floors the first foe it meets, a full charge throws a wave of fire
     kit: { dash: { kind: 'lunge', act: 0.42, rec: 0.2, cd: 0.9, speed: 1 }, wave: 1 } },
-  torvin: { name: 'Torvin', title: 'Stonehand', hp: 125, speed: [108, 66], run: 225, jump: 290, combo: ['atk1', 'atk3'], ride: 1, magic: 'rock', shadow: 1.15, mat: 'metal', poise: 1,
+  torvin: { name: 'Torvin', title: 'Stonehand', hp: 125, speed: [108, 66], run: 225, jump: 290, combo: ['atk1', 'atk3'], ride: 1, magic: 'rock', mat: 'metal', poise: 1,
     atk: HERO_ATK(1.25, { atk1: { dmg: 12 }, atk3: { dmg: 21, down: 1, big: 1 }, dash: { dmg: 16, down: 1, big: 1 } }),
     // bruiser: two slow, heavy blows, shrugs off the first hit, an armoured shoulder charge, a full charge quakes the ground around him
     kit: { dash: { kind: 'charge', act: 0.36, rec: 0.34, cd: 1.5, speed: 0.82, armor: 1 }, quake: 1 } },
-  sirra: { name: 'Sirra', title: 'Reed Lance', hp: 95, speed: [136, 80], run: 275, jump: 330, combo: ['atk1', 'atk2', 'atk1', 'atk3'], ride: 1, magic: 'bolt', shadow: 1, mat: 'flesh',
+  sirra: { name: 'Sirra', title: 'Reed Lance', hp: 95, speed: [136, 80], run: 275, jump: 330, combo: ['atk1', 'atk2', 'atk1', 'atk3'], ride: 1, magic: 'bolt', mat: 'flesh',
     atk: HERO_ATK(0.9, { atk1: { dmg: 6 }, atk2: { dmg: 7 }, atk3: { dmg: 12, down: 1 }, dash: { dmg: 9 } }),
     // skirmisher: quick four-hit combo, a thrust that runs through the whole line but floors nobody
     kit: { dash: { kind: 'pierce', act: 0.46, rec: 0.14, cd: 0.8, speed: 1.2 }, quick: 1.4 } },
-  maelis: { name: 'Maelis', title: 'Hedge Witch', hp: 85, speed: [118, 70], run: 245, jump: 305, combo: HERO_COMBO, ride: 1, magic: 'hex', magicPower: 1.5, startShards: 2, shadow: 1, mat: 'flesh',
+  maelis: { name: 'Maelis', title: 'Hedge Witch', hp: 85, speed: [118, 70], run: 245, jump: 305, combo: HERO_COMBO, ride: 1, magic: 'hex', magicPower: 1.5, startShards: 2, mat: 'flesh',
     atk: HERO_ATK(0.85, { atk1: { dmg: 4 }, atk2: { dmg: 5 }, atk3: { dmg: 6 } }),
     // caster: two staff hits, then a hex bolt; she blinks instead of dashing and slows what she passes through
     kit: { dash: { kind: 'blink', act: 0.16, rec: 0.12, cd: 1.1, speed: 0 }, bolt: 1 } },
-  gnasher: { hp: 26, speed: [88, 56], run: 180, jump: 290, combo: ['atk1', 'atk2'], ride: 1, score: 100, shadow: 0.8, mat: 'flesh', drop: { shard: 0.45 },
+  gnasher: { hp: 26, speed: [88, 56], run: 180, jump: 290, combo: ['atk1', 'atk2'], ride: 1, score: 100, mat: 'flesh', drop: { shard: 0.45 },
     atk: { atk1: { dmg: 5 }, atk2: { dmg: 6 }, jatk: { dmg: 8, down: 1 }, dash: { dmg: 6 } },
     ai: { range: 37, combo: 2, cd: [0.9, 1.9], jumpy: 0.35 } },
-  hollow: { hp: 38, speed: [74, 46], run: 170, jump: 280, combo: ['atk1'], score: 200, shadow: 0.9, mat: 'bone', drop: { shard: 0.25 },
+  hollow: { hp: 38, speed: [74, 46], run: 170, jump: 280, combo: ['atk1'], score: 200, mat: 'bone', drop: { shard: 0.25 },
     atk: { atk1: { dmg: 9 }, atk2: { dmg: 7 }, jatk: { dmg: 8, down: 1 }, dash: { dmg: 8 } },
     ai: { range: 68, combo: 1, cd: [1.1, 2.1] } },
-  ironjaw: { hp: 95, speed: [64, 42], run: 170, jump: 255, combo: ['atk1'], score: 400, shadow: 1.5, poise: 1, mat: 'metal', heavyGrab: 1, drop: { meat: 1 },
+  ironjaw: { hp: 95, speed: [64, 42], run: 170, jump: 255, combo: ['atk1'], score: 400, poise: 1, mat: 'metal', heavyGrab: 1, drop: { meat: 1 },
     atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 14, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 52, combo: 1, heavy: 0.45, cd: [1.3, 2.3] } },
-  warlord: { name: 'Warlord Mordrake', hp: 420, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 5000, shadow: 2, poise: 2, boss: 1, mat: 'metal',
+  warlord: { name: 'Warlord Mordrake', hp: 420, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 5000, poise: 2, boss: 1, mat: 'metal',
     atk: { atk1: { dmg: 12 }, atk2: { dmg: 12 }, atk3: { dmg: 20, down: 1 }, heavy: { dmg: 22, down: 1, big: 1 }, jatk: { dmg: 16, down: 1 }, dash: { dmg: 16, down: 1 } },
     ai: { range: 76, combo: 2, heavy: 0.3, spin: 0.25, dash: 0.5, cd: [0.8, 1.6] } },
 };
@@ -143,6 +143,20 @@ function fx(tag, x, y, { sheet = 'fx', front = true, scale = 1, onFrame = null }
 }
 function shake(a) { S.shake = Math.max(S.shake, a); ev('k', a); }
 
+// Ground masks are baked from the same frame and pivot as the actor.
+// Airborne actors lose contact, but the shadow still marks their lane.
+function syncShadow(actor) {
+  const {shadow,frame,face,z}=actor;
+  const mask=frame.shadows?.[face<0 && frame.shadows.length>1 ? 1 : 0];
+  shadow.visible=!!mask && actor.spr.visible && actor.state!=='dead';
+  if(!shadow.visible)return;
+  shadow.texture=mask;
+  shadow.anchor.copyFrom(mask.defaultAnchor);
+  const lift=actor.mount?z:Math.min(z,22);
+  shadow.position.set(Math.round(actor.x+lift*.42),Math.round(actor.y+lift*.31));
+  shadow.alpha=actor.mount ? .65 : clamp(1-z/100,.42,1);
+}
+
 // ------------------------------------------------------------------ fighters
 let atkSerial = 0;
 const CHARGE_FULL = 0.55; // seconds of holding for a full-power heavy
@@ -154,7 +168,7 @@ class Fighter {
     this.spr.updateAnchor = true; this.spr.autoUpdate = false;
     // additive copy of the sprite: drawn over it for a white hit flash
     this.glow = new Sprite(this.spr.texture); this.glow.blendMode = 'add'; this.glow.visible = false;
-    this.shadow = new Sprite(SH); this.shadow.anchor.set(0.5); this.shadow.scale.set((this.def.shadow || 1) * 2);
+    this.shadow = new Sprite();
     // charge ring on the ground under a hero holding attack
     this.ring = new Graphics(); this.ring.visible = false;
     actors.addChild(this.spr, this.glow); shadows.addChild(this.shadow, this.ring);
@@ -664,9 +678,7 @@ class Fighter {
       if (this.charged) rg.ellipse(0, 0, R + 5, (R + 5) * 0.36).stroke({ width: 1, color: 0xffa030, alpha: 0.5 });
       rg.x = Math.round(this.x); rg.y = Math.round(this.y);
     }
-    this.shadow.x = Math.round(this.x); this.shadow.y = Math.round(this.y);
-    this.shadow.visible = !this.mount && this.state !== 'dead';
-    this.shadow.alpha = clamp(1 - this.z / 110, 0.3, 1);
+    syncShadow(this);
   }
   destroy() { this.spr.destroy(); this.glow.destroy(); this.shadow.destroy(); this.ring.destroy(); }
 }
@@ -742,7 +754,7 @@ function slamQuake(f, full) {
 class Hog {
   constructor(x, y) {
     this.id = uid++; this.sheet = SHEETS.hog; this.spr = new AnimatedSprite(this.sheet.anims.idle); this.spr.updateAnchor = true; this.spr.autoUpdate = false;
-    this.shadow = new Sprite(SH); this.shadow.anchor.set(0.5); this.shadow.scale.set(4.4, 2.6);
+    this.shadow = new Sprite();
     this.reins = new Graphics();
     actors.addChild(this.spr,this.reins); shadows.addChild(this.shadow);
     this.x = x; this.y = y; this.z = 0; this.face = -1; this.state = 'idle'; this.t = 0; this.cd = 0; this.hs = 0; this.rider = null;
@@ -799,7 +811,7 @@ class Hog {
   destroy() { this.spr.destroy(); this.shadow.destroy(); this.reins.destroy(); }
   sync() {
     this.spr.x = Math.round(this.x); this.spr.y = Math.round(this.y); this.spr.scale.x = this.face; this.spr.zIndex = this.y;
-    this.shadow.x = Math.round(this.x); this.shadow.y = Math.round(this.y);
+    syncShadow(this);
     // Draw between the boar and the rider so the fist closes over the strap.
     const hand = this.rider?.frame.rein, bit = this.frame.rein, line = this.reins;
     line.visible = !!(hand && bit && this.rider.spr.visible);

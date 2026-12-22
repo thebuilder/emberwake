@@ -1,4 +1,4 @@
-import { Assets, Spritesheet, Texture } from 'pixi.js';
+import { Assets, Rectangle, Spritesheet, Texture } from 'pixi.js';
 
 import { Grid, K, M, add, box, dn, kb, kp, ramp, shade } from './grid.js';
 // ------------------------------------------------------------------------- effects
@@ -143,7 +143,7 @@ export async function loadSheet(name, includeCanvas = true) {
     for (const key of s.keys) if (key.frame <= i) k = key; // Aseprite keys persist until the next key
     return k && k.bounds.w > 0 && k.bounds.h > 0 ? k : null;
   };
-  const anims = {}, boxes = {};
+  const anims = {}, boxes = {}, masks=new Map();
   for (const tag of json.meta.frameTags) {
     anims[tag.name] = []; boxes[tag.name] = [];
     for (let i = tag.from; i <= tag.to; i++) {
@@ -160,7 +160,15 @@ export async function loadSheet(name, includeCanvas = true) {
         const {x,y,w,h} = k.bounds;
         return { x: json.meta.facing === -1 ? px-x-(point?0:w) : x-px, y: y-py, w, h };
       };
-      boxes[tag.name].push({ hurt: rel(sliceAt('hurt', i)), hit: rel(sliceAt('hit', i)), seat: rel(sliceAt('seat', i), true), rein: rel(sliceAt('rein', i), true), gem: json.meta.gems?.[i] });
+      const shadows=json.meta.shadows?.[i].map(({x,y,w,h},side)=>{
+        const id=y*texture.width+x;
+        if(!masks.has(id))masks.set(id,new Texture({
+          source:texture.source,frame:new Rectangle(x,y,w,h),
+          defaultAnchor:{x:((side?fr.sourceSize.w-px:px)+3)/w,y:3/h},
+        }));
+        return masks.get(id);
+      });
+      boxes[tag.name].push({ shadows, hurt: rel(sliceAt('hurt', i)), hit: rel(sliceAt('hit', i)), seat: rel(sliceAt('seat', i), true), rein: rel(sliceAt('rein', i), true), gem: json.meta.gems?.[i] });
     }
   }
   const left = ART[name+'-left'] ? await loadSheet(name+'-left', false) : null;

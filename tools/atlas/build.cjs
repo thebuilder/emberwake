@@ -1,5 +1,6 @@
 const {rider,saddle,poses}=require('./riding.cjs');
 const trail=require('./trails.cjs');
+const project=require('./shadow.cjs');
 const gait=require('./walk.cjs');
 // Bake keyframes, timings and gameplay slices into Aseprite JSON Hash sheets.
 const fs=require('node:fs');
@@ -41,8 +42,12 @@ function build(name,cfg,views,facing){
   const json={frames:{},meta:{image:sheetName+'.png',facing,format:'RGBA8888',scale:'1',frameTags:[],slices:[],gems:{}}};
   const get=(key,i)=>base.meta.slices.find(s=>s.name===key).keys.findLast(v=>v.frame<=i)?.bounds;
   const slices={origin:[],hurt:[],hit:[],seat:[],rein:[]};
-  let index=0, x=0,y=0,rowHeight=0;
+  let index=0;
   const packed=[], cache=new Map();
+  // Pack shadow masks last to keep the actor rows compact. Identical
+  // poses share the same mask, including frames with a painted trail.
+  const masks=new Map();
+  json.meta.shadows=[];
   if(!hog) json.meta.gait={walk:cfg.walk??cfg.stride,run:Math.round(cfg.stride*1.52),sidestep:cfg.stride/2};
   for(const tag of tags){
     const t=tag.name, first=index;
@@ -69,16 +74,22 @@ function build(name,cfg,views,facing){
       const origin=asset?asset.px:custom?Math.floor(w/2):hip;
       const px=view<0?w-origin:origin;
       // Several combat frames intentionally hold the same drawing.
+      const maskKey=custom?t+i:raw+':'+h;
+      if(!masks.has(maskKey)){
+        const clean=view<0?flip(pic):pic;
+        const bake=mirror=>({pic:project(clean,py,mirror),rect:{}});
+        masks.set(maskKey,views[-1]?[bake(false)]:[bake(false),bake(true)]);
+      }
+      json.meta.shadows.push(masks.get(maskKey).map(m=>m.rect));
       const accent=trail(name,t,pose,i,pic);
       if(accent)pic=accent;
       if(name==='maelis'&&pose===11)json.meta.gems[index]=gem(pic,origin,py);
       if(view<0)pic=flip(pic);
       const key=custom||accent?t+i:raw+':'+h;
       if(!cache.has(key)){
-        if(x+w>1536){x=0;y+=rowHeight+2;rowHeight=0;}
-        packed.push({pic,x,y});
-        cache.set(key,{x,y,w,h});
-        x+=w+2; rowHeight=Math.max(rowHeight,h);
+        const rect={};
+        packed.push({pic,rect});
+        cache.set(key,rect);
       }
       const rect={x:0,y:0,w,h};
       json.frames[sheetName+' '+index+'.aseprite']={frame:cache.get(key),rotated:false,trimmed:false,spriteSourceSize:rect,sourceSize:{w,h},duration};
@@ -104,8 +115,16 @@ function build(name,cfg,views,facing){
     });
     json.meta.frameTags.push({name:t,from:first,to:index-1,direction:'forward'});
   }
+  let x=0,y=0,rowHeight=0;
+  for(const list of masks.values())packed.push(...list);
+  for(const {pic,rect} of packed){
+    const {width:w,height:h}=pic;
+    if(x+w>1536){x=0;y+=rowHeight+2;rowHeight=0;}
+    Object.assign(rect,{x,y,w,h});
+    x+=w+2; rowHeight=Math.max(rowHeight,h);
+  }
   const sheet=blank(1536,y+rowHeight);
-  for(const {pic,x,y} of packed)PNG.bitblt(pic,sheet,0,0,pic.width,pic.height,x,y);
+  for(const {pic,rect} of packed)PNG.bitblt(pic,sheet,0,0,pic.width,pic.height,rect.x,rect.y);
   json.meta.size={w:sheet.width,h:sheet.height};
   for(const [name,keys] of Object.entries(slices))if(keys.length)json.meta.slices.push({name,keys});
   save(sheet,output+sheetName+'.png');

@@ -24,6 +24,22 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
       const {x,y,w,h}=list[i].frame, pivot=slice('origin',i);
       assert.ok(x>=0&&y>=0&&x+w<=png.width&&y+h<=png.height,t);
       assert.ok(pivot.x>=0&&pivot.x<w&&(rides&&t==='ride'?pivot.y===h-3:pivot.y===h),name+' feet');
+      const masks=meta.shadows[i];
+      assert.equal(masks.length,left[name]?1:2);
+      for(const mask of masks){
+        assert.ok(mask.x+mask.w<=png.width&&mask.y+mask.h<=png.height);
+        if(t!=='walk'&&t!=='idle')continue;
+        // The darkest part of the cast must touch the actual sole pixels.
+        let contact=0,cast=0;
+        for(let u=0;u<w;u++){
+          const sole=((y+h-1)*png.width+x+u)*4+3;
+          const sx=mask.x+3+(mask===masks[0]?u:w-1-u);
+          const base=((mask.y+3)*png.width+sx)*4+3;
+          if((png.data[sole]||png.data[sole-png.width*4]||png.data[sole-png.width*8])&&png.data[base]>=90)contact++;
+          if(png.data[base+png.width*4*10])cast++;
+        }
+        assert.ok(contact&&cast,sheet+' '+t+' detached shadow '+i);
+      }
       assert.equal(list[i].duration,normal[i].duration,sheet+' '+t+' timing');
       if(face<0){
         const origin=primary.meta.slices.find(s=>s.name==='origin').keys[i].bounds;
@@ -97,4 +113,4 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
     }
   }
 }
-console.log('Verified',count,'frames including distinct facings, attack reach, foot contacts, blade lengths, pivots, gem positions, seats and attack timing.');
+console.log('Verified',count,'frames including distinct facings, attack reach, foot contacts, projected shadows, blade lengths, pivots, gem positions, seats and attack timing.');
