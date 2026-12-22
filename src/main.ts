@@ -427,7 +427,11 @@ export class Fighter {
     tickSprite(this.spr, dt);
     const I = this.intent;
     this.holdT = I.hold ? this.holdT + dt : 0;
-    const fr = this.spr.currentFrame, entered = fr !== this.lastFrame;
+    // Extra attack drawings share a combat beat. Fire events and open
+    // combo windows on the beat, while co-op sync sends the exact drawing.
+    const beats = this.sheet.json.meta.beats?.[this.tag];
+    const fr = beats?.[this.spr.currentFrame] ?? this.spr.currentFrame;
+    const entered = fr !== this.lastFrame;
     this.lastFrame = fr;
     switch (this.state) {
       case 'idle': case 'walk': {
@@ -485,12 +489,13 @@ export class Fighter {
         break;
       }
       case 'atk': {
+        const last = beats?.at(-1) ?? this.spr.totalFrames - 1;
         if (I.magic && this.team === 0 && S.shards > 0) return this.startMagic();
         this.vx *= Math.pow(0.02, dt); this.move(dt);
         if (!this.castingBolt && this.atkTag === 'heavy' && entered && fr === 1) {
-          if (this.sheet.anims.heavy.length === 4) slamQuake(this, this.team === 0 && this.charged); else this.swing();
+          if (last === 3) slamQuake(this, this.team === 0 && this.charged); else this.swing();
         }
-        if (!this.castingBolt && this.atkTag === 'heavy' && entered && fr >= 2 && fr <= 3 && this.sheet.anims.heavy.length > 4) { this.swing(); this.hitSet.clear(); }
+        if (!this.castingBolt && this.atkTag === 'heavy' && entered && fr >= 2 && fr <= 3 && last > 3) { this.swing(); this.hitSet.clear(); }
         if (this.team === 0 && this.def.kit && entered) {
           const kit = this.def.kit, fin = this.atkTag === 'atk3';
           if (this.castingBolt && fr === 1 && !this.shot) {
@@ -505,8 +510,7 @@ export class Fighter {
             if (kit.quake) { areaHit(this, this.x, this.y, 74, 26, { dmg: 16, down: 1 }); for (let k = 1; k <= 3; k++) for (const s of [-1, 1]) setTimeoutGame(k * 0.05, () => fx('rock', this.x + s * k * 24, this.y + 1, { sheet: 'pillar', front: false, scale: 0.8 })); }
           }
         }
-        if (I.atk && this.spr.currentFrame >= 1) this.buffer = true;
-        const last = this.spr.totalFrames - 1;
+        if (I.atk && fr >= 1) this.buffer = true;
         const comboTag = ['atk1', 'atk2'].includes(this.atkTag ?? '');
         if (this.buffer && comboTag && fr >= last && this.step < Math.min(this.def.combo.length, this.comboLimit)) { this.startAtk(this.step + 1); break; }
         // still holding attack once the swing reaches recovery: wind up a heavy
@@ -529,7 +533,7 @@ export class Fighter {
         this.play(this.vz > 0 ? 'jump' : 'fall');
         if (this.z <= 0) {
           this.z = 0; S.mark = null; this.warn = 0;
-          this.play('atk3'); this.spr.gotoAndStop(2);
+          this.play('atk3'); this.spr.gotoAndStop(this.sheet.json.meta.beats?.atk3.indexOf(2) ?? 2);
           slamQuake(this, true); areaHit(this, this.x + this.face * 12, this.y, 54, 13, { dmg: 20, down: 1, big: 1 });
           if (this.enraged) flameLine(this);
           this.state = 'bskid'; this.t = 0; this.skidT = this.enraged ? 1.1 : 1.35; this.open = this.skidT; this.vx = 0;

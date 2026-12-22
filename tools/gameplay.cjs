@@ -38,7 +38,7 @@ const result=await p.evaluate(()=>{
    const hero=['vael','torvin','sirra','maelis'].includes(kind);
    g.start(hero?kind:'vael');
    const f=hero?g.player:g.spawn(kind,1);
-   for(const tag of ['walk','sidestep','run','atk1','back','heavy','ride']){
+   for(const tag of ['walk','sidestep','run','atk1','atk2','atk3','back','heavy','ride']){
      if(!f.sheet.anims[tag])continue;
      f.show(tag,1);
      for(const face of [1,-1,1]){
@@ -51,6 +51,35 @@ const result=await p.evaluate(()=>{
      }
    }
  }
+ // An input on an extra windup drawing must not chain early. A hit
+ // input should chain on the first recovery drawing, in either facing.
+ for(const hero of ['vael','torvin','sirra','maelis']){
+   for(const face of [-1,1]){
+     g.start(hero)
+     const f=g.player
+     Object.assign(f,{face,x:210,y:220})
+     f.startAtk(1)
+     const beats=f.sheet.json.meta.beats.atk1
+     const held=beats.indexOf(1)
+     test(held>1,hero+' windup')
+     f.intent.atk=true
+     f.spr.gotoAndStop(held-1);f.update(0)
+     test(!f.buffer,hero+' early buffer')
+     f.spr.gotoAndStop(held);f.update(0)
+     test(f.buffer,hero+' contact buffer')
+     f.intent.atk=false
+     const recovery=beats.indexOf(beats.at(-1))
+     f.spr.gotoAndStop(recovery-1);f.update(0)
+     test(f.step===1,hero+' early chain')
+     f.spr.gotoAndStop(recovery);f.update(0)
+     test(f.step===2&&f.tag===f.def.combo[1],hero+' missed chain')
+   }
+ }
+ g.start('vael')
+ const boss=g.spawn('warlord',1)
+ Object.assign(boss,{ai:null,state:'bleap',z:1,vz:-200,x:400,y:220})
+ boss.update(1/120)
+ test(boss.state==='bskid'&&boss.tag==='atk3'&&boss.spr.currentFrame===boss.sheet.json.meta.beats.atk3.indexOf(2),'boss landing')
  for(const hero of ['vael','torvin','sirra','maelis']){
    for(let dir of [1,-1]){
      g.start(hero)
@@ -136,7 +165,7 @@ const result=await p.evaluate(()=>{
  }
  g.start('maelis');g.S.wave=1;
  let active=new Set(),casts=new Set()
- g.sim(1.5,(i,k,t)=>{i.atk=g.player.state==='idle'&&t===0||g.player.state==='atk'&&g.player.spr.currentFrame===1&&g.player.step<3;active.add(g.player.tag);if(g.bolts.length)casts.add(g.player.tag)})
+ g.sim(1.5,(i,k,t)=>{i.atk=g.player.state==='idle'&&t===0||g.player.state==='atk'&&g.player.sheet.json.meta.beats[g.player.tag][g.player.spr.currentFrame]===1&&g.player.step<3;active.add(g.player.tag);if(g.bolts.length)casts.add(g.player.tag)})
  test(casts.has('atk3')&&!casts.has('atk1')&&!casts.has('atk2'),'melee '+[...active,...casts])
  g.start('maelis');g.S.wave=1
  let big=false

@@ -36,8 +36,8 @@ const push=[
   '00000000',
 ];
 
-module.exports=function sabaton(pic,tag,pose,i){
-  let rows=brace,x=ankle[pose];
+module.exports=function sabaton(pic,tag,pose,i,x=ankle[pose]){
+  let rows=brace;
   if(tag==='sidestep'){
     rows=shift;
     x=[49,61,56][i];

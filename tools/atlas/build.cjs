@@ -1,6 +1,7 @@
 const {rider,saddle,poses}=require('./riding.cjs');
 const trail=require('./trails.cjs');
 const project=require('./shadow.cjs');
+const {strikes,attack}=require('./strikes.cjs');
 const steps=require('./steps.cjs');
 const sabaton=require('./sabaton.cjs');
 // Bake keyframes, timings and gameplay slices into Aseprite JSON Hash sheets.
@@ -33,7 +34,7 @@ function gem(image,px,py){
   if(!n)throw Error('Missing staff gem');
   return {x:Math.round(x/n)-px,h:py-Math.round(y/n)};
 }
-function build(name,cfg,views,facing){
+function build(name,cfg,views,combat,facing){
   const rigs={1:registration(name,false),[-1]:registration(name,true)};
   const sheetName=facing<0?name+'-left':name;
   const base=require('../../sample-sheets/'+name+'.json'), frames=Object.values(base.frames);
@@ -49,29 +50,35 @@ function build(name,cfg,views,facing){
   // poses share the same mask, including frames with a painted trail.
   const masks=new Map();
   json.meta.shadows=[];
+  if(!hog)json.meta.beats={};
   if(!hog) json.meta.gait={walk:cfg.walk,run:cfg.run,sidestep:cfg.stride/2};
   for(const tag of tags){
     const t=tag.name, first=index;
     const stride=json.meta.gait?.[t];
     const mounted=t==='ride' && !!poses[name];
     const cycle=stride ? steps(name,cfg,facing<0,t) : null;
-    const ids=mounted ? [0,1,2] : cycle ? Array(cycle.length).fill(0) : sequence(name,t,tag.to-tag.from+1);
+    const move=!hog && attack(name,t,frames.slice(tag.from,tag.to+1));
+    if(move)json.meta.beats[t]=move.map(f=>f.beat);
+    const ids=move ? move.map(f=>f.pose) : mounted ? [0,1,2] : cycle ? Array(cycle.length).fill(0) : sequence(name,t);
     ids.forEach((raw,i)=>{
-      const pose=Math.abs(raw), reverse=raw<0, from=tag.from+i%(tag.to-tag.from+1);
-      const duration= t==='idle' ? hog?185:108 : t==='land'?65:frames[from].duration;
+      const beat=move?move[i].beat:i;
+      const pose=Math.abs(raw), reverse=raw<0, from=tag.from+beat%(tag.to-tag.from+1);
+      const duration= t==='idle' ? hog?185:108 : t==='land'?65:
+        move ? move[i].duration : frames[from].duration;
       const custom=!!stride || t==='ride';
       const view=reverse?-facing:facing;
       const drawings=views[view]||views[1];
       const pivots=view<0&&views[-1] ? left[name] : [];
-      const asset=cycle?cycle[i]:mounted?rider(name,i,facing):hog?saddle(drawings[pose],pose):null;
+      const asset=combat?.[view][pose] ?? (cycle?cycle[i]:mounted?rider(name,i,facing):hog?saddle(drawings[pose],pose):null);
+      if(pose>=30&&!asset)throw Error(name+' '+t+' invalid attack pose '+pose);
       let pic=asset?.pic ?? drawings[pose];
-      if(!asset&&['idle','charge','ride','hurt'].includes(t))pic=breathe(pic,i,t);
+      if(t==='charge'||(!asset&&['idle','ride','hurt'].includes(t)))pic=breathe(pic,i,t);
       let anchor=({5:.48,6:.49,7:.49,8:.4,9:.46,10:.47,11:.37,12:.39,13:.49,
         14:.42,15:.52,16:.51,17:.5,18:.47,19:.46,20:.41,21:.45,22:.47,23:.47,24:.46})[pose]??cfg.hip;
       if(hog)anchor=.5;
 
       const originalWidth=pic.width;
-      if(name==='sirra'&&view<0)pic=sabaton(pic,t,pose,i);
+      if(name==='sirra'&&view<0)pic=sabaton(pic,t,pose,i,asset?.ankle);
       const w=pic.width,h=pic.height,py=asset?.py ?? h;
       const pivotIndex=[0,11,12,14].indexOf(pose);
       const hip=rigs[view]?.anchors[pose]??pivots?.[pivotIndex] ?? Math.round(originalWidth*anchor);
@@ -85,7 +92,7 @@ function build(name,cfg,views,facing){
         masks.set(maskKey,views[-1]?[bake(false)]:[bake(false),bake(true)]);
       }
       json.meta.shadows.push(masks.get(maskKey).map(m=>m.rect));
-      const accent=trail(name,t,pose,i,pic);
+      const accent=trail(name,t,pose,beat,pic);
       if(accent)pic=accent;
       if(name==='maelis'&&pose===11)json.meta.gems[index]=gem(pic,origin,py);
       if(view<0)pic=flip(pic);
@@ -137,9 +144,9 @@ function build(name,cfg,views,facing){
 }
 for(const [name,cfg] of Object.entries(cast)){
   const views={1:drawings(name,cfg,false)};
-  // Ironjaw fights bare-handed. His new steps have independent profiles,
-  // while attacks and reactions still share one set of drawings.
+  const combat=left[name] && strikes(name);
+  // Ironjaw shares the original unarmed reactions between profiles.
   if(left[name])views[-1]=name==='ironjaw'?views[1]:drawings(name,cfg,true);
-  build(name,cfg,views,1);
-  if(left[name])build(name,cfg,views,-1);
+  build(name,cfg,views,combat,1);
+  if(left[name])build(name,cfg,views,combat,-1);
 }

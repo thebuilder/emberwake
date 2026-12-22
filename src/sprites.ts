@@ -13,6 +13,7 @@ interface Atlas {
     frameTags:{name:string; from:number; to:number; direction:string; color?:string}[];
     slices:Slice[]; facing?:number; shadows?:Rect[][]; gems?:Record<number,{x:number;h:number}>;
     gait?:Record<string,number>;
+    beats?:Record<string,number[]>;
   };
 }
 interface ArtFrame {tag:string; d:number; g:Grid; pivot:Point; hit?:boolean}

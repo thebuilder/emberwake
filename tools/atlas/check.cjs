@@ -23,6 +23,20 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
     const jewels=[];
     if(illustrated)assert.equal(tag.to-tag.from+1,t==='sidestep'?4:8,sheet+' '+t+' poses');
     const source=old.meta.frameTags.find(a=>a.name===t);
+    const beats=meta.beats?.[t];
+    if(name!=='hog'&&['atk1','atk2','atk3','back','heavy'].includes(t)){
+      assert.deepEqual(beats,primary.meta.beats[t]);
+      assert.equal(beats.length,tag.to-tag.from+1);
+      const poses=new Set(list.slice(tag.from,tag.to+1).map(f=>f.frame.x+','+f.frame.y));
+      assert.ok(poses.size>=6,sheet+' '+t+' needs distinct attack poses');
+      let offset=0;
+      for(let j=source.from;j<=source.to;j++){
+        let time=0;
+        while(beats[offset]===j-source.from)time+=list[tag.from+offset++].duration;
+        assert.equal(time,Object.values(old.frames)[j].duration,sheet+' '+t+' beat '+j);
+      }
+      assert.equal(offset,beats.length);
+    }
     for(let i=tag.from;i<=tag.to;i++){
       const {x,y,w,h}=list[i].frame, pivot=slice('origin',i);
       assert.ok(x>=0&&y>=0&&x+w<=png.width&&y+h<=png.height,t);
@@ -45,7 +59,7 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
       assert.equal(masks.length,left[name]?1:2);
       for(const mask of masks){
         assert.ok(mask.x+mask.w<=png.width&&mask.y+mask.h<=png.height);
-        if(t!=='walk'&&t!=='idle'&&!illustrated)continue;
+        if(!beats&&t!=='idle'&&!illustrated)continue;
         // The darkest part of the cast must touch the actual sole pixels.
         let contact=0,cast=0;
         for(let u=0;u<w;u++){
@@ -104,16 +118,21 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
         else if(planted)assert.ok(length>=30&&length<=35,sheet+' planted blade');
         else assert.ok(length>=47&&length<=49,sheet+' '+t+' blade length '+length+' at '+i);
       }
-      if(name==='maelis'&&['heavy','atk3'].includes(t)&&i===tag.from+1) {
+      if(name==='maelis'&&['heavy','atk3'].includes(t)&&i===tag.from+beats.indexOf(1)) {
         const {x:dx,h:rise}=meta.gems[i];
         assert.ok(dx>10&&rise>20&&rise<h);
       }
       if(source&&!['idle','run','walk'].includes(t)){
         // The charge drawing uses the same mounted combat slice as seated idle.
-        const frame=t==='ride' && i-tag.from===2 ? source.from : source.from+(i-tag.from);
-        assert.equal(list[i].duration,Object.values(old.frames)[frame].duration);
-        const hit=old.meta.slices.find(s=>s.name==='hit').keys.find(k=>k.frame===frame);
-        assert.equal(slice('hit',i).w,hit.bounds.w,name+' '+t);
+        const frame=t==='ride' && i-tag.from===2 ? source.from : source.from+(beats?.[i-tag.from]??(i-tag.from));
+        if(!beats)assert.equal(list[i].duration,Object.values(old.frames)[frame].duration);
+        const original=key=>old.meta.slices.find(s=>s.name===key).keys.findLast(k=>k.frame<=frame).bounds;
+        for(const key of ['hit','hurt']){
+          const box=slice(key,i), ref=original(key), origin=original('origin');
+          assert.equal(box.w,ref.w);
+          if(ref.w)assert.deepEqual([face===1?box.x-pivot.x:pivot.x-box.x-box.w,box.y-pivot.y,box.h],
+            [ref.x-origin.x,ref.y-origin.y,ref.h],sheet+' '+t+' '+key+' at '+i);
+        }
       }
       if(sheet==='sirra-left'&&['idle','charge','atk1','atk2','atk3','sidestep'].includes(t)){
         // In the last sidestep the rear boot has already left the road.
