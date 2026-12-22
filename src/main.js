@@ -73,10 +73,8 @@ await Promise.all(['vael', 'torvin', 'sirra', 'maelis', 'gnasher', 'hollow', 'ir
 const root = new Container();
 app.stage.addChild(root);
 const skyS = new Sprite(BG.sky());
-const mtn = new TilingSprite({ texture: BG.mountains(), width: BG.MAXW, height: BG.HORIZON });
-const mid = new TilingSprite({ texture: BG.midground(), width: BG.MAXW, height: BG.HORIZON });
 const roadT = BG.road();
-const road = new TilingSprite({ texture: roadT, width: STAGE + 200, height: VH - BG.HORIZON + 30 });
+const road = new TilingSprite({ texture: roadT, width: STAGE + 200, height: VH - BG.HORIZON - BG.OFFSET + 32 });
 road.x = -100;
 road.y = BG.HORIZON;
 const embers = new Container();
@@ -86,20 +84,26 @@ actors.sortableChildren = true;
 world.addChild(road, props, shadows, actors, fxl);
 const flash = new Graphics().rect(0, 0, BG.MAXW, VH).fill(0xffffff);
 flash.alpha = 0;
-root.addChild(skyS, mtn, mid, embers, world, flash);
+root.addChild(skyS, embers, world, flash);
 
-// props along the road
-const addProp = (kind, x, y, scale = 1.4) => { const s = new Sprite(BG.prop(kind)); s.anchor.set(0.5, 1); s.x = x; s.y = y; s.scale.set(BG.PROP_SCALE[kind] ?? scale); props.addChild(s); return s; };
-const fires = [];
-const addFire = (x, y) => { const f = new AnimatedSprite(SHEETS.fx.anims.flame); f.updateAnchor = true; f.autoUpdate = false; f.x = x; f.y = y; f.scale.set(0.75); f.play(); props.addChild(f); fires.push(f); };
-addProp('hut', 90, 152); addFire(117, 90); addFire(62, 94);
-addProp('post', 300, 154); addProp('cart', 420, 154);
-addProp('hut', 600, 152); addFire(627, 90);
-for (let x = 1000; x < 1700; x += 128) addProp('wall', x, 154);
-addProp('post', 1760, 154); addProp('cart', 2050, 154); addFire(2040, 140);
-addProp('gate', STAGE - 170, 154, 1.25);
-addProp('post', STAGE - 300, 154); addProp('post', STAGE - 40, 154);
-
+// Landmarks scroll with the fighting plane. Keep their shadows behind the actors.
+function place(layer,kind,x,y,scale=1) {
+  const s=layer.addChild(new Sprite(BG.prop(kind)));
+  s.anchor.set(.5,1);
+  s.position.set(x,y);
+  s.scale.set(scale);
+  s.tint=layer === props ? 0xb69aa8 : 0x9a828f;
+  return s;
+}
+for (const [kind,x,size] of [
+  ['hut',53,.94],['cart',344,.92],['tree',621],['ruin',824],['wall',1038,.72],
+  ['cart',1193],['tree',1410,1.1],['ruin',1610,.88],['wall',1840],
+  ['tree',2015],['cart',2197,.84],['wall',2364],['gate',2550],['wall',2740],
+]) place(props,kind,x,152,size);
+const verge=world.addChild(new Container());
+for(let x=30;x<STAGE;x+=117) place(verge,'grass',x,270+(x%11),.8+(x%3)*.1);
+for(const x of [193,692,1055,1522,1942,2401]) place(verge,'wheel',x,282);
+for(const x of [512,876,1320,1740,2240,2650]) place(verge,'flag',x,283);
 const SH = BG.shadowTex();
 for (let i = 0; i < 26; i++) { const e = new Sprite(Texture.WHITE); e.width = e.height = i % 4 ? 1 : 2; e.tint = i % 3 ? 0xff8a3a : 0xffd25a; e.x = rand(0, VW); e.y = rand(0, VH); e.vy = rand(8, 22); e.vx = rand(-10, 2); embers.addChild(e); }
 
@@ -1233,7 +1237,6 @@ function updateFx(dt) {
     q.p.alpha = Math.min(1, (q.life / q.max) * 2);
     if (q.life <= 0) { q.p.destroy(); parts.splice(i, 1); }
   }
-  for (const f of fires) f.update({ deltaTime: dt * 60, deltaMS: dt * 1000 });
   for (const e of embers.children) { e.y -= e.vy * dt; e.x += e.vx * dt; if (e.y < -2) { e.y = VH + 2; e.x = rand(0, VW); } if (e.x < -2) e.x = VW + 1; }
 }
 function overlap(a, b) {
@@ -1275,7 +1278,8 @@ function render(dt) {
     world.scale.set(z); world.x = -cam * z + px * (1 - z) + sx; world.y = py * (1 - z) + sy;
     S.zoom = Math.max(0, S.zoom - dt * 0.5);
   } else world.scale.set(1);
-  mtn.tilePosition.x = -cam * 0.12; mid.tilePosition.x = -cam * 0.4;
+  world.y += BG.OFFSET;
+  skyS.x = -Math.round((BG.MAXW-VW) * (.60 + .40 * cam / (STAGE-VW)));
   if (S.flashA > 0) { flash.alpha = S.flashA; S.flashA = Math.max(0, S.flashA - dt * 1.2); } else flash.alpha = 0;
   if (S.magicT > 0) { flash.alpha = Math.max(flash.alpha, 0.18); }
   drawMark(dt);
