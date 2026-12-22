@@ -19,13 +19,14 @@ const left={
 };
 
 const length=51;
-function blade(src,[gx,gy,old,angle=old]){
+function blade(src,[gx,gy,old,angle=old],airborne=false){
   const a=angle*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
   const u=Math.cos(old*Math.PI/180),v=Math.sin(old*Math.PI/180);
   const padX=Math.max(0,Math.ceil(-gx-length*c));
   const padY=Math.max(0,Math.ceil(1-gy-length*s));
   const w=Math.max(src.width,Math.ceil(gx+length*c)+2)+padX;
-  const h=src.height+padY, out=blank(w,h);
+  const bottom=airborne?Math.max(src.height,Math.ceil(gy+length*s)+2):src.height;
+  const h=bottom+padY, out=blank(w,h);
   PNG.bitblt(src,out,0,0,src.width,src.height,padX,padY);
   let edge=0;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){

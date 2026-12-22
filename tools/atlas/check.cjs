@@ -24,11 +24,21 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
     if(illustrated)assert.equal(tag.to-tag.from+1,t==='sidestep'?4:8,sheet+' '+t+' poses');
     const source=old.meta.frameTags.find(a=>a.name===t);
     const beats=meta.beats?.[t];
-    if(name!=='hog'&&['atk1','atk2','atk3','back','heavy'].includes(t)){
+    const air=t==='jatk'||t==='jkick'||t==='plunge';
+    const ground=['atk1','atk2','atk3','back','heavy'].includes(t);
+    if(rides&&t==='ride'){
+      const charge=list.slice(tag.from+2,tag.to+1).map(({frame:{x,y,w,h}})=>
+        crop(png,x,y,w,h).data.toString('base64'));
+      assert.equal(new Set(charge).size,4,sheet+' distinct charge poses');
+    }
+    if(air&&(rides||(['hollow','warlord'].includes(name)&&t!=='jkick'))){
+      assert.ok(beats,sheet+' '+t+' missing aerial attack beats');
+    }
+    if(ground||beats){
       assert.deepEqual(beats,primary.meta.beats[t]);
       assert.equal(beats.length,tag.to-tag.from+1);
       const poses=new Set(list.slice(tag.from,tag.to+1).map(f=>f.frame.x+','+f.frame.y));
-      assert.ok(poses.size>=6,sheet+' '+t+' needs distinct attack poses');
+      assert.ok(poses.size>=(air?(t==='plunge'?3:4):6),sheet+' '+t+' needs distinct attack poses');
       let offset=0;
       for(let j=source.from;j<=source.to;j++){
         let time=0;
@@ -40,7 +50,8 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
     for(let i=tag.from;i<=tag.to;i++){
       const {x,y,w,h}=list[i].frame, pivot=slice('origin',i);
       assert.ok(x>=0&&y>=0&&x+w<=png.width&&y+h<=png.height,t);
-      assert.ok(pivot.x>=0&&pivot.x<w&&(rides&&t==='ride'?pivot.y===h-3:pivot.y===h),name+' feet');
+      const flying=air||t==='jump'||t==='fall';
+      assert.ok(pivot.x>=0&&pivot.x<w&&(flying?pivot.y>0&&Math.abs(pivot.y-h)<=34:rides&&t==='ride'?pivot.y===h-3:pivot.y===h),sheet+' '+t+' feet');
       const sprint=illustrated&&t==='run';
       const step=(i-tag.from)%4;
       if(sprint){
@@ -59,7 +70,7 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
       assert.equal(masks.length,left[name]?1:2);
       for(const mask of masks){
         assert.ok(mask.x+mask.w<=png.width&&mask.y+mask.h<=png.height);
-        if(!beats&&t!=='idle'&&!illustrated)continue;
+        if(!ground&&t!=='idle'&&!illustrated)continue;
         // The darkest part of the cast must touch the actual sole pixels.
         let contact=0,cast=0;
         for(let u=0;u<w;u++){
@@ -94,7 +105,7 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
         assert.ok(rein && (rein.x-seat.x)*face>0 && rein.x>=0 && rein.x<w && rein.y>=0 && rein.y<h, name+' rein anchor');
         if(name==='hog') assert.equal(pivot.x-seat.x,12,'saddle shifts relative to mount');
         else {
-          assert.equal(tag.to-tag.from+1,3,name+' riding poses');
+          assert.equal(tag.to-tag.from+1,6,name+' riding poses');
           assert.equal((pivot.x-seat.x)*face,2,name+' hip drifts');
           assert.equal(pivot.y-seat.y,25,name+' rider height changes');
         }
@@ -123,8 +134,8 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
         assert.ok(dx>10&&rise>20&&rise<h);
       }
       if(source&&!['idle','run','walk'].includes(t)){
-        // The charge drawing uses the same mounted combat slice as seated idle.
-        const frame=t==='ride' && i-tag.from===2 ? source.from : source.from+(beats?.[i-tag.from]??(i-tag.from));
+        // Before the charge got its own art it used run, brace, idle, idle.
+        const frame=source.from+(rides&&t==='ride'?[0,1,1,0,0,0][i-tag.from]:beats?.[i-tag.from]??(i-tag.from));
         if(!beats)assert.equal(list[i].duration,Object.values(old.frames)[frame].duration);
         const original=key=>old.meta.slices.find(s=>s.name===key).keys.findLast(k=>k.frame<=frame).bounds;
         for(const key of ['hit','hurt']){

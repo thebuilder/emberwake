@@ -530,7 +530,8 @@ export class Fighter {
       }
       case 'bleap': {
         this.vz -= G * dt; this.z += this.vz * dt; this.x = clamp(this.x + this.vx * dt, S.camX + 20, S.camX + VW - 20); this.y = clamp(this.y + this.vy * dt, TOP, BOT);
-        this.play(this.vz > 0 ? 'jump' : 'fall');
+        // Start the full overhead chop at the apex. Only landing deals damage.
+        this.play(this.vz > 0 ? 'jump' : 'jatk');
         if (this.z <= 0) {
           this.z = 0; S.mark = null; this.warn = 0;
           this.play('atk3'); this.spr.gotoAndStop(this.sheet.json.meta.beats?.atk3.indexOf(2) ?? 2);
@@ -599,7 +600,7 @@ export class Fighter {
         if (I.atk && !this.jatk) {
           this.jatk = true;
           const kind = this.team === 0 && I.my > 0 && this.z > 20 ? 'plunge' : this.team === 0 && Math.abs(this.vx) > 30 ? 'jkick' : 'jatk';
-          this.newAttack(kind); this.play(kind, kind === 'plunge'); this.swing();
+          this.newAttack(kind); this.play(kind); this.swing();
           if (kind === 'plunge') { this.vz = -220; this.vx *= 0.2; }
           if (kind === 'jkick') this.vx *= 1.25;
         }
@@ -913,7 +914,7 @@ class Hog {
     const r = this.rider; if (!r) return;
     // Let the hog drive the pair. A separate animation clock can move the
     // rider during hit-stop, or put a sitting rider on a charging animal.
-    const pose = this.tag === 'gore' ? [1,2,0,0][this.spr.currentFrame] : this.tag === 'run' ? 1 : 0;
+    const pose = this.tag === 'gore' ? 2 + this.spr.currentFrame : this.tag === 'run' ? 1 : 0;
     r.face = this.face;
     r.show('ride',pose);
     const s = this.frame.seat, rs = r.frame.seat;

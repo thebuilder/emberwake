@@ -1,5 +1,6 @@
 const {read, key, crop, scale, blank, PNG} = require('./pixels.cjs');
 
+const extract=require('./extract.cjs');
 const {flip}=require('./views.cjs');
 const stow=require('./scabbard.cjs');
 const claymoreSheet=key(read(__dirname+'/source/vael-riding.png'));
@@ -66,9 +67,50 @@ const leftPoses={
   ]],
 };
 
+// Four charge drawings follow the boar's crouch, lunge, impact and recovery.
+// Measure the hips, rein fist and boot in each scaled, forward-facing drawing.
+const mounts={
+  vael:extract('vael-mount',4,2),
+  knights:extract('knights-mount',4,4),
+  wand:extract('wand-mount',4,4),
+};
+const charge={
+  vael:['vael',0,.25,
+    [[27,38,38,23,46],[12,32,55,14,28],[37,45,48,27,56],[11,36,46,24,29]],
+    [[28,38,39,23,48],[12,32,56,14,29],[36,44,48,27,54],[11,37,46,24,30]]],
+  torvin:['knights',0,.29,
+    [[16,35,39,24,24],[20,49,44,37,29],[22,32,49,20,31],[19,27,48,21,28]],
+    [[18,36,39,24,26],[22,51,44,38,32],[21,32,49,20,30],[19,27,47,21,28]]],
+  sirra:['knights',8,.30,
+    [[23,36,43,25,36],[34,50,51,39,45],[24,33,36,27,36],[23,28,52,29,34]],
+    [[23,36,39,25,35],[33,49,48,38,44],[23,32,35,26,36],[22,28,49,28,33]]],
+  maelis:['wand',0,.31,
+    [[22,37,41,28,38],[26,43,46,34,41],[21,30,36,27,37],[20,26,52,21,36]],
+    [[22,38,41,28,37],[25,47,43,39,38],[22,31,37,28,38],[21,26,52,21,36]]],
+  gnasher:['wand',8,.25,
+    [[18,31,35,24,31],[20,39,37,31,32],[15,26,26,24,26],[14,21,40,19,25]],
+    [[18,31,35,24,31],[19,40,34,32,30],[15,27,26,24,26],[15,22,41,20,26]]],
+};
+function charging(name,frame,left){
+  const [sheet,start,k,rightPose,leftPose]=charge[name];
+  const raw=mounts[sheet][start+(left?4:0)+frame];
+  const src=scale(raw,Math.round(raw.width*k));
+  const [x,y,hx,hy,bx]=(left?leftPose:rightPose)[frame];
+  return seated(name,frame+2,left?flip(src):src,x,y,hx,hy,bx,Math.min(y+26,src.height-3));
+}
+
 // Draw the boot iron on the rider so it can move with the heel.
 function rider(name,i,facing) {
   const left=facing<0, vael=name==='vael', large=vael||(!left&&name==='torvin');
+  // Swing while the boar's head is low. Pull the weapon clear of the
+  // rising tusks using the original braced drawing, then return to guard.
+  if(i>=2){
+    if(vael)return charging(name,i-2,left);
+    // Keep the lance horizontal against the chest as the snout rises.
+    const recoil=name==='sirra'?5:4;
+    if(i!==recoil)return charging(name,i>=4?0:i-1,left);
+    i=2;
+  }
   const [k,frames]=(left?leftPoses:poses)[name];
   const [x,y,handX,handY,bootX,bootY]=frames[i];
   const sheet=vael?claymoreSheet:left?leftSheet:large?newSheet:riders;
@@ -81,7 +123,10 @@ function rider(name,i,facing) {
   if(left)src=flip(src);
   const mapX=v=>Math.round((left?cols[col+1]-v:v-x0)*src.width/width);
   const mapY=v=>Math.round((v-y0)*src.width/width);
-  const sx=mapX(x), sy=mapY(y);
+  return seated(name,i,src,mapX(x),mapY(y),mapX(handX),mapY(handY),mapX(bootX),mapY(bootY));
+}
+
+function seated(name,i,src,sx,sy,hx,hy,bx,by){
   const w=src.width,h=sy+30;
   const pic=blank(w,h);
   PNG.bitblt(src,pic,0,0,w,Math.min(src.height,h),0,0);
@@ -93,7 +138,7 @@ function rider(name,i,facing) {
       pic.data.set([22,11,26,255],p);
     }
   }
-  const bx=mapX(bootX),by=mapY(bootY);
+
   const iron=['  #$#  ','  #+#  ',' #$#   ',' #+#  +',' #$++++','  #####'];
   const colors={'#':0x271323,'+':0xc27a28,'$':0xffdb70};
   for(let row=0;row<iron.length;row++)for(let col=0;col<iron[row].length;col++){
@@ -102,8 +147,8 @@ function rider(name,i,facing) {
     const pos=((by+row-4)*w+bx+col-2)*4;
     pic.data.set([c>>16,(c>>8)&255,c&255,255],pos);
   }
-  const asset={pic,px:sx+2,py:sy+27,seat:[sx,sy+2],rein:[mapX(handX),mapY(handY)]};
-  return vael?stow(asset,i):asset;
+  const asset={pic,px:sx+2,py:sy+27,seat:[sx,sy+2],rein:[hx,hy]};
+  return name==='vael'?stow(asset,i):asset;
 }
 
 // These are actual pixel landmarks on each boar drawing at gameplay scale.

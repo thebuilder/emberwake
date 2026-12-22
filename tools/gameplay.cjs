@@ -38,17 +38,42 @@ const result=await p.evaluate(()=>{
    const hero=['vael','torvin','sirra','maelis'].includes(kind);
    g.start(hero?kind:'vael');
    const f=hero?g.player:g.spawn(kind,1);
-   for(const tag of ['walk','sidestep','run','atk1','atk2','atk3','back','heavy','ride']){
+   for(const tag of ['walk','sidestep','run','atk1','atk2','atk3','back','heavy','jatk','jkick','plunge','ride']){
      if(!f.sheet.anims[tag])continue;
-     f.show(tag,1);
+     const pose=Math.min(1,f.sheet.anims[tag].length-1);
+     f.show(tag,pose);
      for(const face of [1,-1,1]){
        f.face=face; f.sync();
        const view=face===1?f.sheet:f.sheet.left;
-       test(f.spr.scale.x===1&&f.spr.currentFrame===1&&f.spr.texture===view.anims[tag][1].texture,kind+' '+tag+' turn');
-       test(f.frame===view.boxes[tag][1],kind+' '+tag+' landmarks');
+       test(f.spr.scale.x===1&&f.spr.currentFrame===pose&&f.spr.texture===view.anims[tag][pose].texture,kind+' '+tag+' turn');
+       test(f.frame===view.boxes[tag][pose],kind+' '+tag+' landmarks');
        test(f.shadow.visible&&f.shadow.texture===f.frame.shadows[0],kind+' '+tag+' shadow');
        test(Math.abs(f.shadow.anchor.y*f.shadow.texture.height-3)<.001,kind+' shadow baseline');
      }
+   }
+ }
+ // Exercise real jump inputs, including the early plunge that can finish
+ // its animation before reaching the road. It must not restart in flight.
+ for(const hero of ['vael','torvin','sirra','maelis'])for(const face of [-1,1]){
+   for(const kind of ['jatk','jkick','plunge']){
+     g.start(hero);g.S.wave=1;
+     const f=g.player
+     Object.assign(f,{face,x:270,y:200})
+     for(const c of g.cargo)c.state='broken'
+     f.intent.mx=kind==='jkick'?face:0
+     f.startJump()
+     let last=-1,active=false
+     for(let step=0;step<150&&f.state==='jump';step++){
+       f.intent.atk=step===33
+       f.intent.my=kind==='plunge'&&f.intent.atk?1:0
+       f.update(1/120)
+       if(!f.atkTag)continue
+       const frame=f.spr.currentFrame
+       test(f.tag===kind&&frame>=last&&f.face===face,hero+' '+kind+' restarted')
+       last=frame
+       active||=!!f.hitBox()
+     }
+     test(active&&last===f.sheet.anims[kind].length-1&&f.z===0,hero+' '+kind+' incomplete')
    }
  }
  // An input on an extra windup drawing must not chain early. A hit
@@ -77,8 +102,14 @@ const result=await p.evaluate(()=>{
  }
  g.start('vael')
  const boss=g.spawn('warlord',1)
- Object.assign(boss,{ai:null,state:'bleap',z:1,vz:-200,x:400,y:220})
- boss.update(1/120)
+ Object.assign(boss,{ai:null,state:'bleap',z:0.1,vz:254,x:400,y:220})
+ const chop=new Set()
+ while(boss.state==='bleap'&&boss.t<1){
+   boss.update(1/120)
+   if(boss.tag==='jatk')chop.add(boss.spr.currentFrame)
+   test(!boss.hitBox(),'boss hit before landing')
+ }
+ test(chop.size===4,'incomplete boss jump')
  test(boss.state==='bskid'&&boss.tag==='atk3'&&boss.spr.currentFrame===boss.sheet.json.meta.beats.atk3.indexOf(2),'boss landing')
  for(const hero of ['vael','torvin','sirra','maelis']){
    for(let dir of [1,-1]){
@@ -194,7 +225,7 @@ const result=await p.evaluate(()=>{
        const a=f.frame.seat, b=mount.frame.seat;
        test(f.x+face*a.x===mount.x+face*b.x && f.y-f.z+a.y===mount.y+b.y,'seat drift '+kind+tag);
        test(mount.reins.visible && f.face===face,'reins '+kind+tag);
-       test(f.spr.currentFrame===(tag==='run'?1:tag==='gore'?[1,2,0,0][frame]:0),'pose '+kind+tag);
+       test(f.spr.currentFrame===(tag==='run'?1:tag==='gore'?2+frame:0),'pose '+kind+tag);
      }
    }
    mount.dismountJump(); mount.sync();

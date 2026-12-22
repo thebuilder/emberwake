@@ -88,6 +88,11 @@ for(const name of ['sirra','hollow']){
 
 function attack(name,tag,frames){
   let poses=moves[name][tag];
+  if(name!=='ironjaw'){
+    if(tag==='jatk')poses=[40,name==='warlord'?[41,42,43]:[41,42,43,42]];
+    if(tag==='plunge')poses=[[41,42,43]];
+    if(tag==='jkick'&&!['warlord','hollow'].includes(name))poses=[44,[45,46,45,47]];
+  }
   if(tag==='back')poses=[37,-32,[-33,-36],[-37,37,24]];
   if(tag==='heavy'&&frames.length===6)poses=[32,33,-32,-33,32,[33,37,24]];
   if(!poses)return;

@@ -7,8 +7,8 @@ module.exports=function stow(rider,pose){
   const dx=56-hipX,dy=66-hipY;
   const pic=blank(rider.pic.width+dx,rider.pic.height+dy);
   PNG.bitblt(rider.pic,pic,0,0,rider.pic.width,rider.pic.height,dx,dy);
-  const angle=[.48,.65,.87][pose],ux=Math.sin(angle),uy=-Math.cos(angle);
-  const gx=56+[-6,-2,4][pose],gy=66+[-37,-34,-29][pose];
+  const angle=[.48,.65,.40,1.02,.29,.69][pose],ux=Math.sin(angle),uy=-Math.cos(angle);
+  const gx=56+[-6,-2,-14,-1,-19,-4][pose],gy=66+[-37,-34,-32,-28,-32,-29][pose];
   const gold=[0x1e0e1a,0x793416,0xc57826,0xf6b537,0xffed91];
   const hide=[0x150e20,0x391820,0x692c22,0x924226,0xc06c38];
   for(let y=0;y<pic.height;y++)for(let x=0;x<pic.width;x++){

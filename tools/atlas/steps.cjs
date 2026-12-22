@@ -8,7 +8,7 @@ const {blade}=require('./claymore.cjs');
 // Each row covers contact, load, pass and push on alternating feet.
 const walk={
   gnasher:[[23,18,16,20,22,16,15,23],[24,22,21,24,25,22,22,25]],
-  hollow: [[26,21,19,21,25,20,19,23],[27,23,20,23,25,19,19,23]],
+  hollow: [[24,21,21,23,22,24,21,23],[25,22,22,21,23,24,22,21]],
   ironjaw:[[32,31,25,29,34,32,25,34],[34,29,25,34,34,30,26,33]],
   warlord:[[56,50,45,51,56,50,49,53],[51,47,42,50,54,49,46,49]],
   vael:  [[35,30,30,30,35,30,30,29],[34,28,24,28,36,29,24,27]],
@@ -20,7 +20,7 @@ const walk={
 // weight-bearing foot to the road and keep the weapon steady through flight.
 const run={
   gnasher:[[23,15,14,21,23,15,13,20],[25,23,22,25,26,24,22,26]],
-  hollow: [[36,19,14,27,36,19,14,28],[38,20,16,32,38,19,16,29]],
+  hollow: [[43,37,29,25,42,38,22,25],[44,37,29,25,43,38,20,24]],
   ironjaw:[[41,24,19,29,42,25,19,29],[41,23,19,29,42,25,19,29]],
   warlord:[[59,45,34,41,61,46,37,35],[59,39,33,41,61,44,36,34]],
   vael:  [[39,26,21,32,40,26,22,32],[41,29,22,32,41,27,22,33]],
@@ -65,7 +65,10 @@ function steps(name,cfg,left,tag){
   const pivots=(side?depth:sprint?run:walk)[name][view];
   const row=Object.keys(depth).indexOf(name);
   const sources=side?lanes[view].slice(row*4,row*4+4)
-    :extract(name+'-'+tag,4,4).slice(view*8,view*8+8);
+    :extract(name+(name==='hollow'?'-grip-':'-')+tag,4,4).slice(view*8,view*8+8);
+  // The last spear study is airborne. Use the planted toe-off on both
+  // walk half-cycles so the skeleton stays in contact with the road.
+  if(name==='hollow'&&!sprint)sources[7]=sources[3];
   const rise=sprint?[-12,-8,-6,-5]:side?[0,1,0,1]:name==='maelis'?[0,-1,0,1,0,0,0,1]:[0,-2,0,1];
   return sources.map((src,i)=>{
     const h=cfg.height+rise[i%rise.length];

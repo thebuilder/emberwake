@@ -9,6 +9,10 @@ const poses={
 const hog={idle:[0,1,2,1],run:[4,5,6,7],gore:[8,9,10,3],hurt:[11]};
 module.exports=(name,tag)=>{
   if(name==='hog') return hog[tag];
+  if(name==='warlord'||name==='hollow'){
+    const guard={jump:[40],fall:[42],land:[47,44],getup:[47,44],dash:[46,46],magic:[45,name==='warlord'?34:44]};
+    if(guard[tag])return guard[tag];
+  }
   if(tag==='dash'&&['vael','sirra'].includes(name))return [11,11];
   if(tag==='charge'){
     if(name==='warlord')return [34,34];

@@ -1,6 +1,7 @@
 const {rider,saddle,poses}=require('./riding.cjs');
 const trail=require('./trails.cjs');
 const project=require('./shadow.cjs');
+const {airborne}=require('./airborne.cjs');
 const {strikes,attack}=require('./strikes.cjs');
 const steps=require('./steps.cjs');
 const sabaton=require('./sabaton.cjs');
@@ -59,9 +60,10 @@ function build(name,cfg,views,combat,facing){
     const cycle=stride ? steps(name,cfg,facing<0,t) : null;
     const move=!hog && attack(name,t,frames.slice(tag.from,tag.to+1));
     if(move)json.meta.beats[t]=move.map(f=>f.beat);
-    const ids=move ? move.map(f=>f.pose) : mounted ? [0,1,2] : cycle ? Array(cycle.length).fill(0) : sequence(name,t);
+    const ids=move ? move.map(f=>f.pose) : mounted ? [0,1,2,3,4,5] : cycle ? Array(cycle.length).fill(0) : sequence(name,t);
     ids.forEach((raw,i)=>{
-      const beat=move?move[i].beat:i;
+      // Each charge pose retains the hurt box of the old synced rider.
+      const beat=mounted?[0,1,1,0,0,0][i]:move?move[i].beat:i;
       const pose=Math.abs(raw), reverse=raw<0, from=tag.from+beat%(tag.to-tag.from+1);
       const duration= t==='idle' ? hog?185:108 : t==='land'?65:
         move ? move[i].duration : frames[from].duration;
@@ -69,10 +71,10 @@ function build(name,cfg,views,combat,facing){
       const view=reverse?-facing:facing;
       const drawings=views[view]||views[1];
       const pivots=view<0&&views[-1] ? left[name] : [];
-      const asset=combat?.[view][pose] ?? (cycle?cycle[i]:mounted?rider(name,i,facing):hog?saddle(drawings[pose],pose):null);
+      const asset=cycle?cycle[i]:mounted?rider(name,i,facing):hog?saddle(drawings[pose],pose):combat[view][pose];
       if(pose>=30&&!asset)throw Error(name+' '+t+' invalid attack pose '+pose);
       let pic=asset?.pic ?? drawings[pose];
-      if(t==='charge'||(!asset&&['idle','ride','hurt'].includes(t)))pic=breathe(pic,i,t);
+      if(!hog&&(['charge','idle'].includes(t)||(!asset&&['ride','hurt'].includes(t))))pic=breathe(pic,i,t);
       let anchor=({5:.48,6:.49,7:.49,8:.4,9:.46,10:.47,11:.37,12:.39,13:.49,
         14:.42,15:.52,16:.51,17:.5,18:.47,19:.46,20:.41,21:.45,22:.47,23:.47,24:.46})[pose]??cfg.hip;
       if(hog)anchor=.5;
@@ -92,7 +94,7 @@ function build(name,cfg,views,combat,facing){
         masks.set(maskKey,views[-1]?[bake(false)]:[bake(false),bake(true)]);
       }
       json.meta.shadows.push(masks.get(maskKey).map(m=>m.rect));
-      const accent=trail(name,t,pose,beat,pic);
+      const accent=move&&move[i-1]?.beat===beat ? null : trail(name,t,pose,beat,pic);
       if(accent)pic=accent;
       if(name==='maelis'&&pose===11)json.meta.gems[index]=gem(pic,origin,py);
       if(view<0)pic=flip(pic);
@@ -145,6 +147,7 @@ function build(name,cfg,views,combat,facing){
 for(const [name,cfg] of Object.entries(cast)){
   const views={1:drawings(name,cfg,false)};
   const combat=left[name] && strikes(name);
+  if(combat)airborne(name,combat);
   // Ironjaw shares the original unarmed reactions between profiles.
   if(left[name])views[-1]=name==='ironjaw'?views[1]:drawings(name,cfg,true);
   build(name,cfg,views,combat,1);
