@@ -16,6 +16,9 @@ const palette=s=>s.split(' ').map(hex=>parseInt(hex,16));
 for(const [name,[hips,cloth,boot,trim]] of Object.entries(kit)) kit[name]=[hips,palette(cloth),palette(boot),
   palette(trim==='gold'?'391322 85451f bc6e24 f6bc49 fff4ae':'1a0d1e 462e41 76647a b9a5a6 fde4cd')];
 
+const fur=palette('442325 88614b b78b63 f0c388 ffe2a5');
+const skin=palette('712323 aa492b e67c40 ffad62 ffe49b');
+
 function gait(name,cfg,drawings,tag,index,count,hips) {
   const [baseHip,fabric,leather,metal]=kit[name], hip=hips||baseHip, side=tag==='sidestep', run=tag==='run';
   const ride=tag==='ride', phase=index/count, beat=Math.floor(phase*8);
@@ -23,11 +26,16 @@ function gait(name,cfg,drawings,tag,index,count,hips) {
     vael:[29,42],torvin:[29,38],sirra:[28,39],maelis:[23,39],
     gnasher:[23,31],hollow:[31,40],ironjaw:[40,50],warlord:[48,53]
   }[name];
-  const id=run?4:[0,0,1,1,2,2,3,3][beat], src=drawings[ride?23:id+1];
+  // Keep the grip braced through a stride. Shift the shoulders opposite
+  // the leading leg and settle the belt as the front foot takes the load.
+  const walk=tag==='walk' ? cfg.walk : 0;
+  const sway=walk?Math.round(-1.4*Math.cos(phase*2*Math.PI)):0;
+  const id=walk?0:run?4:[0,0,1,1,2,2,3,3][beat], src=drawings[ride?23:id+1];
   const cx=ride?seat[0]:hip[id*2],belt=ride?seat[1]:hip[id*2+1];
   const up=[0,-1,1,2,0,-1,1,2][beat];
-  const h=ride ? belt+33 : cfg.height-(run?6:1)+up;
-  const w=2*Math.max(cx+2,src.width-cx+2,Math.ceil(cfg.height*.675)),px=Math.floor(w*.5),sy=ride?0:up+1;
+  const rise=walk?Math.round(-2*Math.cos((phase-.08)*4*Math.PI)):0;
+  const h=ride ? belt+33 : walk ? cfg.height+rise : cfg.height-(run?6:1)+up;
+  const w=2*Math.max(cx+2,src.width-cx+2,Math.ceil(cfg.height*.675)),px=Math.floor(w*.5),sy=ride||walk?0:up+1;
   const out=blank(w,h);
   const W=name==='vael'?1.17:cfg.width,ink=0x150d1c;
   let dark=1;
@@ -48,8 +56,14 @@ function gait(name,cfg,drawings,tag,index,count,hips) {
         const rx=a-x-t*dx,ry=b-y-t*dy,R=r+(s-r)*t;
         const dist=Math.hypot(rx,ry);
         if(dist>R+.75)continue;
-        const light=(-rx*.55-ry*.68)/R;
-        const level=light+.17*Math.sin(t*5)-.14*dist/R+.06*Math.sin(b*.85+a*.35);
+        // Model the rounded quad and kneecap in local coordinates so
+        // their highlights survive when a leg lines up with the sunlight.
+        const thigh=walk&&(pal===skin||pal===fabric);
+        const cross=(rx*dy-ry*dx)/(len*R);
+        const light=thigh ? -.03-.86*(cross+.26)**2-.48*(dist/R)**2
+          +.22*Math.cos(8*t-4)-.28*Math.cos(5*t)+.18*Math.sin(cross*6+t*3)-.42*ry/R
+          : (-rx*.55-ry*.68)/R;
+        const level=light+(walk ? .1 : 0)+.17*Math.sin(t*5)-.14*dist/R+.06*Math.sin(b*.85+a*.35);
         const edge=dist>R-.7 && light>.22;
         paint(a,b,dist>R?ink:edge?pal[4]:pal[level<-.48?0:level<-.15?1:level<.17?2:level<.46?3:4]);
       }
@@ -59,6 +73,47 @@ function gait(name,cfg,drawings,tag,index,count,hips) {
   function leg(front){
     dark=front?1:.66;
     const t=(phase+(front?0:.5))%1;
+    if(walk){
+      // A planted heel retreats by exactly one pixel per world pixel.
+      // Roll off the toe, trail the heel, pass low, then extend and land.
+      const q=Math.max(0,2*t-1);
+      const arc=Math.sin(q*Math.PI);
+      const toeOff=Math.max(0,1-Math.abs(t-.5)*17)*2;
+      const contact=Math.max(0,1-Math.min(t,1-t)*18)*1.5;
+      const lift=arc*(7-4*q)*(name==='torvin' ? .8 : 1)+toeOff;
+      const dx=t<=.5 ? (.25-t)*walk :
+        walk*(-.25+.5*q-arc*.145*Math.cos(q*Math.PI)-arc*.077);
+      const floor=h-1-(front?0:2);
+      const heel=floor-lift;
+      const pitch=arc*(7-11*q)+toeOff-contact;
+      const hip=[px+(front?-2:2)*W,belt+4];
+      const ankle=[px+dx,heel-4*W];
+      const knee=between(hip,ankle,.5);
+      const bend=Math.max(0,1-Math.abs(dx)/(walk*.27));
+      knee[0]+=2+3*bend+arc*5.5;
+      knee[1]-=arc*1.6;
+      const vael=name==='vael', thigh=vael?6.2:5.6, pants=vael?skin:fabric;
+      part(knee,ankle,4.5,2.5,leather);
+      part(hip,knee,thigh,thigh*.68,pants);
+      if(vael){
+        const cuff=between(knee,ankle,.39);
+        part(between(knee,ankle,.24),cuff,4.7,4.5,fur);
+        for(let j=-4;j<=4;j++)paint(cuff[0]+j,cuff[1]+1+j%2,fur[2-Math.floor(j/3)]);
+      }else{
+        const trim=between(knee,ankle,name==='torvin' ? .3 : .24);
+        part(between(knee,ankle,.16),trim,4.1,3.9,metal);
+      }
+      // A broad heel and curved toe, with a lit vamp above the dark sole.
+      const toe=[ankle[0]+6*W,heel-2*W+pitch];
+      part(ankle,[ankle[0]+1,heel-2.6*W],2.65,2.65,leather);
+      part([ankle[0]+1,heel-3*W],toe,2.6,1.8,leather);
+      for(let j=-2;j<=7*W;j++){
+        const sole=heel+pitch*Math.max(0,j)/Math.floor(7*W);
+        paint(ankle[0]+j,sole-1,leather[1]);
+        paint(ankle[0]+j,sole,ink);
+      }
+      return;
+    }
     const swing=Math.max(0,Math.sin((t-.5)*Math.PI*2));
     const dx=t<.5?(.25-t)*cfg.stride:-Math.cos((t-.5)*Math.PI*2)*cfg.stride*.25;
     const hip=[px+(front?-2:2)*W,sy+belt+1];
@@ -93,6 +148,20 @@ function gait(name,cfg,drawings,tag,index,count,hips) {
   // has its own grip, so a blade and a knee can occupy opposite sides.
   function hem(dx,d,i) {
     if(ride)return 3;
+    if(walk){
+      // Preserve the sash and weapon but discard the illustrated thighs.
+      if(name==='vael'){
+        if(dx<-5)return belt===39?8:12;
+        if(dx>4)return 4;
+        return belt===39?17:9;
+      }
+      if(name==='torvin')return dx<-16&&belt===40?12:Math.round(14-Math.abs(dx)*.37);
+      if(name==='sirra'){
+        if(dx<-5 && d[i+1]>d[i]*.95)return belt===39?19:22;
+        return dx<-9?11:6;
+      }
+      if(name==='maelis')return dx<-13?(hips?20:26):dx<-7?15:dx>9?9:5;
+    }
     if(name==='vael'){
       if(run && dx<-7)return Math.max(4,12+Math.floor((dx+15)*.4));
       if(!run&&dx<=-6&&dx>-17)return 13;
@@ -136,7 +205,10 @@ function gait(name,cfg,drawings,tag,index,count,hips) {
     if(!d[i+3])continue;
     const dx=x-cx,dy=y-belt;
     if(dy>hem(dx,d,i))continue;
-    const u=px+dx, v=y+sy;
+    // A small drag on the loose ends of the hair and cloth follows the step.
+    const drag=walk&&dx<-9&&name!=='torvin'&&(dy<-16 || (dy>8 && name==='sirra'))
+      ? Math.round(Math.sin(phase*Math.PI*4)*Math.min(1,(-dx-9)/15)) : 0;
+    const u=px+dx+sway, v=y+sy+drag;
     if(v>=0&&u>=0&&u<w) d.copy(out.data,(v*w+u)*4,i,i+4);
   }
   if(ride) {

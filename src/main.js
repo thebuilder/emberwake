@@ -348,7 +348,10 @@ class Fighter {
         if (moving && stride) {
           const travel=dx ? (Math.round(this.x)-Math.round(prevX))*this.face : dy;
           this.phase=((this.phase||0)+travel/stride+1)%1;
-          this.show(gait,Math.floor(this.phase*this.sheet.anims[gait].length));
+          // Walk frames are one world pixel apart. Round to the nearest
+          // sample so fractional phase error never skips a planted pixel.
+          const count=this.sheet.anims[gait].length;
+          this.show(gait,gait==='walk'?Math.round(this.phase*count)%count:Math.floor(this.phase*count));
         } else if (moving || this.tag !== 'land' || this.animDone) {
           this.play(!moving ? 'idle' : run ? 'run' : 'walk',true);
         }

@@ -2,13 +2,18 @@
 // registered independently of the weapon so a longer blade cannot drag
 // the fighter across the floor. All x coordinates start at the rear edge.
 const extract=require('./extract.cjs');
-const {PNG,blank,scale}=require('./pixels.cjs');
+const {scale}=require('./pixels.cjs');
 
 const weapons={
   vael:{
     source:'vael-claymore', row:0,
     right:{hips:[33,35,34,35,49,34],pivots:[33,48,38,34],windup:37,high:37},
     left: {hips:[31,39,34,39,41,37],pivots:[31,52,36,39],windup:37,high:35},
+    // Anchor to the body when the blade extends beyond the source frame.
+    reactions:[
+      {7:40,8:31,9:43,15:41,16:52,17:52,20:39,21:51},
+      {7:42,8:31,9:43,15:42,16:53,17:51,20:42,21:27},
+    ],
     heights:[80,80,74,70,71],
   },
   torvin:{
@@ -31,29 +36,6 @@ const airborne=extract('left-air',3,2);
 const reactions=extract('vael-special',4,4);
 const fit=(pic,h)=>scale(pic,Math.round(pic.width*h/pic.height),h);
 
-// On the extended sword pose, remove a section of the straight fuller.
-// This keeps the blade length in line with the guard without scaling the arms.
-function shorten(pic,n){
-  const out=blank(pic.width-n,pic.height);
-  PNG.bitblt(pic,out,0,0,20,pic.height,0,0);
-  PNG.bitblt(pic,out,20+n,0,out.width-20,pic.height,20,0);
-  return out;
-}
-
-// The forward grab is foreshortened in the drawing. Continue both bevels
-// along the same diagonal, leaving the hand and crossguard in place.
-function extendGrab(src) {
-  const extra=15, pic=blank(src.width+extra,src.height+extra);
-  PNG.bitblt(src,pic,0,0,src.width,src.height,extra,extra);
-  for(let y=0;y<extra+12;y++)for(let x=0;x<extra+12;x++){
-    if(Math.abs(x-y)>10)continue;
-    const s=Math.max(0,Math.min(extra,Math.floor((x+y)/2)-9));
-    const i=((y-s)*src.width+x-s)*4;
-    src.data.copy(pic.data,(y*pic.width+x)*4,i,i+4);
-  }
-  return pic;
-}
-
 function twoHand(name,cfg,left,pics){
   const spec=weapons[name];
   if(!spec)return;
@@ -68,7 +50,6 @@ function twoHand(name,cfg,left,pics){
       const pic=i===3?thrusts[row+3]:guards[row+Math.min(i,3)];
       pics[id]=fit(pic,spec.heights[i]);
     });
-    if(name==='vael')pics[11]=shorten(pics[11],11);
   }
   // Alternate a braced guard and a step with the same grip. The foot
   // cycle and bob are driven by world distance in walk.cjs.
@@ -83,7 +64,7 @@ function twoHand(name,cfg,left,pics){
   if(left){
     pics[8]=fit(airborne[spec.row],[83,73,62][spec.row]);
     if(name==='vael'){
-      pics[20]=extendGrab(fit(airborne[3],74));
+      pics[20]=fit(airborne[3],74);
       pics[21]=fit(airborne[4],82);
     }
   }
@@ -93,7 +74,8 @@ function registration(name,facesLeft) {
   if(!view)return;
   const {hips:[a,b,c,d,e,f],pivots:[idle,strike,cut,slam],windup,high}=view;
   return {hips:[c,d,a,b,c,d,a,b,e,f],anchors:{
-    0:idle,...(name==='vael'&&facesLeft?{20:42,21:27}:{}),10:windup,11:strike,12:cut,13:high,14:slam,22:e,24:idle,
+    ...weapons[name].reactions?.[Number(facesLeft)],
+    0:idle,10:windup,11:strike,12:cut,13:high,14:slam,22:e,24:idle,
   }};
 }
 module.exports={registration,twoHand};

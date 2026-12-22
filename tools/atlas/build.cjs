@@ -43,7 +43,7 @@ function build(name,cfg,views,facing){
   const slices={origin:[],hurt:[],hit:[],seat:[],rein:[]};
   let index=0, x=0,y=0,rowHeight=0;
   const packed=[], cache=new Map();
-  if(!hog) json.meta.gait={walk:cfg.stride,run:Math.round(cfg.stride*1.52),sidestep:cfg.stride/2};
+  if(!hog) json.meta.gait={walk:cfg.walk??cfg.stride,run:Math.round(cfg.stride*1.52),sidestep:cfg.stride/2};
   for(const tag of tags){
     const t=tag.name, first=index;
     const stride=json.meta.gait?.[t];

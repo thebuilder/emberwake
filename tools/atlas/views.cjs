@@ -2,6 +2,7 @@
 // coordinates for stride synthesis and trails, then pack in screen orientation.
 const {PNG,blank,scale}=require('./pixels.cjs');
 const {registration,twoHand}=require('./two-hand.cjs');
+const claymore=require('./claymore.cjs');
 const extract=require('./extract.cjs');
 
 function flip(pic){
@@ -30,6 +31,11 @@ function drawings(name,cfg,facesLeft){
   const k=cfg.height/(src[0]?.height||cfg.height);
   const pics=src.map(pic=>scale(pic,Math.round(pic.width*k)));
   twoHand(name,cfg,facesLeft,pics);
+  if(name==='vael'){
+    const view=facesLeft?pics.map(flip):pics;
+    claymore(view,facesLeft);
+    return view;
+  }
   if(!facesLeft)return pics;
   const row=['torvin','sirra','maelis'].indexOf(name);
   if(row>=0){

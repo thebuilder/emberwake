@@ -32,6 +32,17 @@ const result=await p.evaluate(()=>{
  for(const hero of ['vael','torvin','sirra','maelis']){
    for(let dir of [1,-1]){
      g.start(hero)
+     const walker=g.player;
+     walker.x=240;walker.y=192;g.S.wave=1;
+     for(const c of g.cargo)c.state='broken';
+     const stride=walker.sheet.json.meta.gait.walk;
+     g.sim(1,(input,keys,t)=>{
+       keys.KeyD=dir===1;keys.KeyA=dir===-1;
+       if(!t)return;
+       const distance=(Math.round(walker.x)-240)*dir;
+       test(walker.tag==='walk'&&walker.spr.currentFrame===distance%stride,hero+' foot slip at '+distance);
+     })
+     g.start(hero)
      let h=g.player;h.x=264-61*dir;h.face=dir;h.y=194;g.S.wave=1;
      const e=g.spawn('ironjaw',dir);e.ai=null;e.x=264+155*dir;e.y=194;e.entered=true;e.poise=0;
      const q=g.spawn('ironjaw',dir);q.ai=null;q.x=e.x;q.y=220;q.entered=true

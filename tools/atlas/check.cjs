@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const {read,crop}=require('./pixels.cjs');
 const cast=require('./cast.cjs');
 const {left,flip}=require('./views.cjs');
+const steel=new Set([0xf0f6ff,0xbec5db,0x939ab2,0xfff9f2,0x626580]);
 let count=0;
 for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
   const sheet=name+(face<0?'-left':'');
@@ -50,31 +51,24 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
           assert.equal(pivot.y-seat.y,25,name+' rider height changes');
         }
       }
-      // The claymore has a long continuous strip of silver in both views.
-      // Detect a clipped blade, a return to the dagger, or exposed steel
-      // when the rider should have the weapon sheathed.
-      if(name==='vael'&&['idle','walk','run','sidestep','dash','ride'].includes(t)){
-        const {data}=crop(png,x,y,w,h);
-        let steel=0;
-        const columns=new Set(),rows=new Set();
+      if(name==='vael'){
+        // Measure the steel between the dark outlines in the packed art. The blade
+        // changes angle, so horizontal extent alone is not its length.
+        const {data}=crop(png,x,y,w,h),blade=[];
+        let silver=0;
         for(let j=0;j<data.length;j+=4){
-          const r=data[j],g=data[j+1],b=data[j+2];
-          if(data[j+3]&&r>100&&Math.abs(g-r)<32&&Math.abs(b-r)<32){
-            steel++; columns.add(j/4%w); rows.add(Math.floor(j/4/w));
-          }
+          if(data[j+3]&&data[j]>100&&Math.abs(data[j+1]-data[j])<32&&Math.abs(data[j+2]-data[j])<32)silver++;
+          if(data[j+3]&&steel.has(data.readUInt32BE(j)>>>8))
+            blade.push([j/4%w,Math.floor(j/4/w)]);
         }
-        // Use both axes: the running angle differs between the two profiles.
-        const span=(occupied,extent)=>{
-          let best=0,streak=0;
-          for(let pos=0;pos<extent;pos++){
-            streak=occupied.has(pos)?streak+1:0;
-            best=Math.max(best,streak);
-          }
-          return best;
-        };
-        const length=Math.hypot(span(columns,w),span(rows,h));
-        if(t==='ride')assert.ok(steel<25,sheet+' exposed blade while riding');
-        else assert.ok(steel>=180&&length>=38,sheet+' '+t+' blade clipped on '+i);
+        let squared=0;
+        for(const [a,b] of blade)for(const [u,v] of blade)
+          squared=Math.max(squared,(u-a)**2+(v-b)**2);
+        const length=Math.sqrt(squared);
+        const planted=(t==='getup'&&i===tag.from)||(t==='magic'&&i===tag.to)||(t==='throw'&&i===tag.from+1);
+        if(t==='ride')assert.ok(silver<25&&length<5,sheet+' exposed blade while riding');
+        else if(planted)assert.ok(length>=30&&length<=35,sheet+' planted blade');
+        else assert.ok(length>=47&&length<=49,sheet+' '+t+' blade length '+length+' at '+i);
       }
       if(name==='maelis'&&['heavy','atk3'].includes(t)&&i===tag.from+1) {
         const {x:dx,h:rise}=meta.gems[i];
@@ -89,14 +83,18 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
       }
       if(t==='walk'){
         // A ground pixel travels backwards one pixel per world pixel.
-        const step=i-tag.from, stride=cast[name].stride;
+        const step=i-tag.from, stride=meta.gait.walk;
+        assert.equal(tag.to-tag.from+1,stride);
+        const hero=!!cast[name].walk;
         const ankle=Math.round(stride/4-step%(stride/2));
-        const floor=h-1-(step>=stride/2?1:0);
+        const floor=h-1-(step>=stride/2?(hero?2:1):0);
         const idx=((y+floor)*png.width+x+pivot.x+face*ankle+(face<0?-1:0))*4;
-        assert.ok(png.data[idx+3],name+' missing support on '+step);
+        // The heel lifts before toe-off. A sole pixel must stay planted.
+        const supported=hero?[0,1,2,3,4,5,6,7,8]:[0];
+        assert.ok(supported.some(dx=>png.data[idx+4*face*dx+3]),sheet+' missing support on '+step);
       }
       count++;
     }
   }
 }
-console.log('Verified',count,'frames including distinct facings, attack reach, foot contacts, pivots, gem positions, seats and attack timing.');
+console.log('Verified',count,'frames including distinct facings, attack reach, foot contacts, blade lengths, pivots, gem positions, seats and attack timing.');
