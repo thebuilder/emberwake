@@ -1,3 +1,4 @@
+import pixelFont from '@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2?url';
 import {containers, blockStep, barrelInReach, startLift, lift, fly, packCargo, readCargo} from './road-cargo.js';
 import { hexBolt, advanceBolt } from './hex-bolt.js';
 import 'pixi.js/unsafe-eval';
@@ -7,6 +8,9 @@ import * as BG from './bg.js';
 import { sfx as playSfx, unlock, music, ambience } from './audio.js';
 import { net, initNet, hostGame, joinGame, leaveGame, netSend, netPeers, setLobbyHero } from './net.js';
 
+const typeface=new FontFace('Press Start 2P','url('+pixelFont+')');
+document.fonts.add(typeface);
+typeface.load().catch(()=>{}); // the offline monospace fallback is also playable
 TextureSource.defaultOptions.scaleMode = 'nearest';
 const VH = BG.VH;
 let VW = BG.VW; // view width in game pixels: grows to fill wide phone screens (see fit())
@@ -1132,8 +1136,12 @@ if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch'
 const HEROES = ['vael', 'torvin', 'sirra', 'maelis'];
 function pickHero(h) {
   playSfx('ui_select');
+  cardT = 0;
+  const desc=document.querySelector('.hero[data-hero="'+h+'"] small');
+  $('specialty').textContent=Array.from(desc.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join(' · ');
+
   setLobbyHero(h); S.hero = h; document.querySelectorAll('.hero').forEach((c) => c.classList.toggle('sel', c.dataset.hero === h)); }
-document.querySelectorAll('.hero').forEach((c) => c.addEventListener('click', () => { unlock(); if (S.hero === c.dataset.hero) startGame(); else pickHero(c.dataset.hero); }));
+document.querySelectorAll('.hero').forEach((c) => c.addEventListener('click', () => { unlock(); if (S.hero === c.dataset.hero && net.role !== 'guest') startGame(); else pickHero(c.dataset.hero); }));
 $('start').addEventListener('click', () => { unlock(); if (net.role !== 'guest') startGame(); });
 $('again').addEventListener('click', () => { unlock(); if (net.role === 'guest') gIn[7]++; else toTitle(); });
 $('cont').addEventListener('click', () => { unlock(); if (net.role === 'guest') gIn[7]++; else continueGame(); });
@@ -1399,7 +1407,8 @@ function render(dt) {
     S.zoom = Math.max(0, S.zoom - dt * 0.5);
   } else world.scale.set(1);
   world.y += BG.OFFSET;
-  skyS.x = -Math.round((BG.MAXW-VW) * (.60 + .40 * cam / (STAGE-VW)));
+  skyS.width = Math.max(680,VW);
+  skyS.x = -Math.round((skyS.width-VW) * (.29 + .71 * cam / (STAGE-VW)));
   if (S.flashA > 0) { flash.alpha = S.flashA; S.flashA = Math.max(0, S.flashA - dt * 1.2); } else flash.alpha = 0;
   if (S.magicT > 0) { flash.alpha = Math.max(flash.alpha, 0.18); }
   drawMark(dt);
@@ -1529,6 +1538,7 @@ function playEv(e) {
   else if (k === 'ln') zap(a[0], a[1], a[2], a[3], a[4]);
 }
 function guestReset() {
+  cargo = containers();
   for (const f of mir.values()) f.destroy(); mir.clear(); fighters.length = 0;
   for (const h of mirH.values()) { h.spr.destroy(); h.shadow.destroy(); } mirH.clear(); hogs.length = 0;
   for (const it of mirI.values()) it.spr.destroy(); mirI.clear();
@@ -1612,6 +1622,7 @@ function quitNet(msg) {
 }
 function refreshNetUi(msg) {
   const row = $('netrow'); if (!row) return;
+  row.hidden=!net.ready && !msg;
   $('hostbtn').hidden = !net.ready || !!net.role;
   $('leavebtn').hidden = !net.role;
   $('start').hidden = net.role === 'guest';
@@ -1622,7 +1633,7 @@ function refreshNetUi(msg) {
     jl.appendChild(b);
   }
   const p2 = net.role === 'host' && netPeers().find((p) => p.presence && p.presence.j);
-  $('netmsg').textContent = msg || (!net.ready ? 'ONLINE CO-OP: OPEN THIS PAGE IN CLAUDE WITH A FRIEND IT IS SHARED WITH'
+  $('netmsg').textContent = msg || (!net.ready ? ''
     : net.role === 'host' ? 'HOSTING GAME ' + net.code.toUpperCase() + (p2 ? ' - PLAYER 2 IS IN. PRESS START' : ' - WAITING FOR PLAYER 2 (YOU CAN START ALONE)')
     : net.role === 'guest' ? 'JOINED GAME ' + net.code.toUpperCase() + ' - PICK A HERO, THE HOST STARTS'
     : net.hosts.length ? 'A FRIEND IS HOSTING' : 'ONLINE CO-OP: ONE PLAYER HOSTS, THE OTHER JOINS');

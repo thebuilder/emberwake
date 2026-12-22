@@ -4,9 +4,6 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
 <title>Emberwake</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
 <style>
 :root{color-scheme:dark;--bg:#0c0710;--ink:#f4e6cc;--dim:#a88f8a;--ember:#ff8a3a;--gold:#ffd25a;--blood:#d8402e;--px:'Press Start 2P',ui-monospace,monospace}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -87,6 +84,27 @@ body.touch .keys{display:none}
 .tkeys{display:none;font-size:5px;color:var(--dim);line-height:1.8}
 body.touch .tkeys{display:block}
 #hud,.ov{zoom:1.5}
+#hud{font-variant-numeric:tabular-nums;text-transform:uppercase;filter:drop-shadow(0 1px 0 #190d22)}
+#lives:before{width:9px;height:8px;background-size:100% 100%}
+#title{gap:7px;background:linear-gradient(#13091b80 0%,#1d0d2288 50%,#100917f7 94%)}
+#title h1{font-size:20px;letter-spacing:1px;color:#ffdd75;text-shadow:0 1px #ff9a36,0 2px #bd4521,0 3px #751921,1px 4px #190b20,-1px -1px #310e22}
+#title .sub{color:#ffe4ad;font-size:5px;text-shadow:1px 1px #231322;margin-top:1px}
+#heroes{gap:6px;margin:2px 0}
+.hero{background:linear-gradient(#211329e6,#452237ea 70%,#1b1024 71%);width:67px;padding:1px 2px 5px;gap:4px;border:1px solid #874548;box-shadow:0 0 0 1px #100a19}
+.hero:hover{border-color:#f8bf60}
+.hero.sel{background:linear-gradient(#51223f,#b04d27 70%,#38152a 71%);box-shadow:0 0 0 1px #fc9536,0 0 0 2px #350d1f,0 0 9px #ff912a66}
+.hero canvas{width:62px;height:53px;object-fit:fill;filter:drop-shadow(1px 1px #1f0f26)}
+.hero b{font-size:7px;text-shadow:1px 1px #190e22}
+.hero small{display:none}
+#specialty{color:#ffdc95;font-size:5px;max-width:286px;line-height:1.6;text-shadow:1px 1px #130a1a}
+#start{padding:6px 15px;background:linear-gradient(#ffe49c 0 12%,#ffc855 12% 86%,#f89d35 86%);border:1px solid #ffda78;box-shadow:0 2px #a5401e,0 0 0 1px #1c0c18}
+#start:hover{filter:brightness(1.14)}
+.keys,.tkeys,#netmsg{color:#d9bab2;line-height:1.65}
+.keys kbd{color:#ffdd92}
+#netrow{margin:0}
+body.portrait .ov{zoom:1.38}
+body.portrait .keys{max-width:300px}
+
 </style>
 </head>
 <body>
@@ -104,15 +122,16 @@ body.touch .tkeys{display:block}
     <h1>EMBERWAKE</h1>
     <div class="sub">A TALE OF THE ASHEN ROAD</div>
     <div id="heroes">
-      <button class="hero sel" data-hero="vael"><canvas width="96" height="96" data-sheet="vael"></canvas><b>VAEL</b><small>Ember Blade<br>3-hit combo, lunge<br>fire rain: burns all</small></button>
-      <button class="hero" data-hero="torvin"><canvas width="96" height="96" data-sheet="torvin"></canvas><b>TORVIN</b><small>Stonehand<br>2 heavy blows, armoured charge<br>anvil drop: pulls in, launches</small></button>
-      <button class="hero" data-hero="sirra"><canvas width="96" height="96" data-sheet="sirra"></canvas><b>SIRRA</b><small>Reed Lance<br>4 fast hits, piercing thrust<br>chain lightning: stuns</small></button>
-      <button class="hero" data-hero="maelis"><canvas width="96" height="96" data-sheet="maelis"></canvas><b>MAELIS</b><small>Hedge Witch<br>hex bolts, blink<br>curse: rot, slow, drain</small></button>
+      <button class="hero sel" data-hero="vael"><canvas width="112" height="96" data-sheet="vael"></canvas><b>VAEL</b><small>Ember Blade<br>3-hit combo, lunge<br>fire rain: burns all</small></button>
+      <button class="hero" data-hero="torvin"><canvas width="112" height="96" data-sheet="torvin"></canvas><b>TORVIN</b><small>Stonehand<br>2 heavy blows, armoured charge<br>anvil drop: pulls in, launches</small></button>
+      <button class="hero" data-hero="sirra"><canvas width="112" height="96" data-sheet="sirra"></canvas><b>SIRRA</b><small>Reed Lance<br>4 fast hits, piercing thrust<br>chain lightning: stuns</small></button>
+      <button class="hero" data-hero="maelis"><canvas width="112" height="96" data-sheet="maelis"></canvas><b>MAELIS</b><small>Hedge Witch<br>staff combo, hex bolt<br>curse: rot, slow, drain</small></button>
     </div>
-    <button id="start" class="big">START</button>
+    <div id="specialty"></div>
+    <button id="start" class="big">START GAME</button>
     <div id="netrow"><button id="hostbtn" class="net" hidden>HOST CO-OP</button><span id="joinlist"></span><button id="leavebtn" class="net" hidden>LEAVE</button><div id="netmsg"></div></div>
-    <div class="keys"><kbd>ARROWS</kbd> move &middot; <kbd>J</kbd> attack, hold to charge &middot; <kbd>K</kbd> jump &middot; <kbd>L</kbd> magic<br>tap twice to run &middot; walk into a foe to grab &middot; <kbd>&darr;</kbd>+<kbd>J</kbd> in the air to plunge</div>
-    <div class="tkeys">HOLD ATK to charge &middot; push into a foe to grab<br>jump, then stick down + ATK to plunge</div>
+    <div class="keys"><kbd>ARROWS</kbd> move &middot; <kbd>J</kbd> attack &middot; <kbd>K</kbd> jump &middot; <kbd>L</kbd> magic<br>Double-tap to run &middot; <kbd>J</kbd> near a red barrel to throw</div>
+    <div class="tkeys">Tap a hero to choose &middot; Tap again to play<br>Use ATK beside a red barrel to throw it</div>
   </div>
   <div id="over" class="ov" hidden><h2>FALLEN</h2><p>The Ashen Road claims another blade.</p><button id="cont" class="big">CONTINUE</button></div>
   <div id="clear" class="ov" hidden><h2>STAGE CLEAR</h2><p>Mordrake's warband is broken. The road east lies open.</p><div id="finalscore"></div><button id="again" class="big">PLAY AGAIN</button></div>
