@@ -1,5 +1,5 @@
 // Humanoid puppets: a skeleton posed per frame, skinned with shaded capsules, plates and spheres.
-import { Grid, M, K, add, box, dn, kb, kp, lerp, ramp, up } from './grid.js';
+import { Grid, M, K, add, box, dn, kb, kp, lerp, ramp, up } from '../../src/grid.ts';
 
 // Design units (x K = pixels). th/sh thigh+shin, to torso, hr head radius, ua/fa arm, lw limb radius,
 // tw torso radius, foot length. carry = how the weapon is held when not attacking.

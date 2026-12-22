@@ -4,7 +4,7 @@ const {read,key,blank}=require('./pixels.cjs');
 // Assign each full silhouette by its center, independently of weapon reach.
 module.exports=function extract(name,cols=name==='hog'?4:5,rows=name==='hog'?3:5){
   // The turquoise armour on the grip studies has a stronger green channel.
-  const ratio=['left-guard','forward-grip','sirra-pike','sirra-walk','depth','depth-left','left-air'].includes(name)?2.6:1.25;
+  const ratio=['left-guard','forward-grip','sirra-pike','sirra-walk','sirra-run','depth','depth-left','left-air'].includes(name)?2.6:1.25;
   const image=key(read(__dirname+'/source/'+name+'.png'),ratio);
   const {width:w,height:h,data}=image;
   const seen=new Uint8Array(w*h), todo=new Int32Array(w*h), groups=[];

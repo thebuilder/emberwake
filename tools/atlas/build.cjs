@@ -50,12 +50,12 @@ function build(name,cfg,views,facing){
   // poses share the same mask, including frames with a painted trail.
   const masks=new Map();
   json.meta.shadows=[];
-  if(!hog) json.meta.gait={walk:cfg.walk??cfg.stride,run:Math.round(cfg.stride*1.52),sidestep:cfg.stride/2};
+  if(!hog) json.meta.gait={walk:cfg.walk??cfg.stride,run:cfg.run??Math.round(cfg.stride*1.52),sidestep:cfg.stride/2};
   for(const tag of tags){
     const t=tag.name, first=index;
     const stride=json.meta.gait?.[t];
     const mounted=t==='ride' && !!poses[name];
-    const cycle=cfg.walk && (t==='walk'||t==='sidestep') ? steps(name,cfg,facing<0,t) : null;
+    const cycle=cfg.walk && stride ? steps(name,cfg,facing<0,t) : null;
     const samples=cycle?.length ?? (t==='walk'?stride:16);
     const ids=mounted ? [0,1,2] : stride ? Array(samples).fill(0) : sequence(name,t,tag.to-tag.from+1);
     ids.forEach((raw,i)=>{

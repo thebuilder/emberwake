@@ -19,14 +19,28 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
   const old=require('../../sample-sheets/'+name+'.json');
   for(const tag of meta.frameTags){
     const t=tag.name;
-    const illustrated=cast[name].walk && (t==='walk'||t==='sidestep');
+    const illustrated=cast[name].walk && ['walk','run','sidestep'].includes(t);
     const jewels=[];
-    if(illustrated)assert.equal(tag.to-tag.from+1,t==='walk'?8:4,sheet+' '+t+' poses');
+    if(illustrated)assert.equal(tag.to-tag.from+1,t==='sidestep'?4:8,sheet+' '+t+' poses');
     const source=old.meta.frameTags.find(a=>a.name===t);
     for(let i=tag.from;i<=tag.to;i++){
       const {x,y,w,h}=list[i].frame, pivot=slice('origin',i);
       assert.ok(x>=0&&y>=0&&x+w<=png.width&&y+h<=png.height,t);
       assert.ok(pivot.x>=0&&pivot.x<w&&(rides&&t==='ride'?pivot.y===h-3:pivot.y===h),name+' feet');
+      const sprint=illustrated&&t==='run';
+      const step=(i-tag.from)%4;
+      if(sprint){
+        // Measure the front of the supporting boot in the direction of travel.
+        const soles=[];
+        for(let u=0;u<w;u++)for(let v=h-3;v<h;v++){
+          if(png.data[((y+v)*png.width+x+u)*4+3])soles.push((u+.5-pivot.x)*face);
+        }
+        const label=sheet+' sprint '+(i-tag.from);
+        if(step===0)assert.equal(soles.length,0,label+' flight');
+        if(step===1)assert.ok(Math.max(...soles)>5,label+' landing');
+        if(step===2)assert.ok(soles.some(x=>Math.abs(x)<=7),label+' passing');
+        if(step===3)assert.ok(soles.length&&Math.max(...soles)<0,label+' toe-off');
+      }
       const masks=meta.shadows[i];
       assert.equal(masks.length,left[name]?1:2);
       for(const mask of masks){
@@ -41,7 +55,8 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
           if((png.data[sole]||png.data[sole-png.width*4]||png.data[sole-png.width*8])&&png.data[base]>=90)contact++;
           if(png.data[base+png.width*4*10])cast++;
         }
-        assert.ok(contact&&cast,sheet+' '+t+' detached shadow '+i);
+        if(sprint&&step===0)assert.ok(!contact&&cast,sheet+' airborne shadow '+i);
+        else assert.ok(contact&&cast,sheet+' '+t+' detached shadow '+i);
       }
       assert.equal(list[i].duration,normal[i].duration,sheet+' '+t+' timing');
       if(face<0){
@@ -120,7 +135,8 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
           }
         }
         assert.ok(n,sheet+' lost staff');
-        jewels.push([dx/n,dy/n]);
+        // During the run the hood rises with the staff on both flight frames.
+        jewels.push([dx/n,dy/n+(sprint?h:0)]);
       }
       if(t==='walk'){
         const step=i-tag.from, stride=meta.gait.walk;

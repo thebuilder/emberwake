@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   containers, blockStep, barrelInReach, startLift, lift, fly, packCargo, readCargo,
-} from '../src/road-cargo.js';
+} from '../src/road-cargo.ts';
 
 test('footprints stop inward steps, allow sliding and let pushed fighters escape', () => {
   const objects = containers();

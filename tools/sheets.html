@@ -1,6 +1,6 @@
 <!doctype html><body style="background:#556;margin:0">
 <script type="module">
-import { loadSheet } from '../src/sprites.js';
+import { loadSheet } from '../src/sprites.ts';
 for (const n of ['vael','torvin','sirra','maelis','gnasher','hollow','ironjaw','warlord','hog','fx','pillar']) {
   const g = await loadSheet(n); const c = g.canvas; c.style.cssText='image-rendering:pixelated;display:block;margin:4px;width:'+(c.width*2)+'px';
   // draw boxes overlay

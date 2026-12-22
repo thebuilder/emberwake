@@ -1,6 +1,6 @@
 <!doctype html><body style="background:#5a4a58;margin:0;font:10px monospace;color:#fff">
 <script type="module">
-import { loadSheet } from '../src/sprites.js';
+import { loadSheet } from '../src/sprites.ts';
 const names = (new URLSearchParams(location.search).get('n') || 'vael,torvin').split(',');
 const tags = (new URLSearchParams(location.search).get('t') || '').split(',').filter(Boolean);
 const Z = +(new URLSearchParams(location.search).get('z') || 3);

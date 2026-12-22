@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hexBolt, advanceBolt } from '../src/hex-bolt.js';
+import { hexBolt, advanceBolt } from '../src/hex-bolt.ts';
 const enemy = x => ({x, y:0, z:0, team:1, hittable:true, hits:0, takeHit(){this.hits++}});
 for (const face of [-1,1]) {
   test('combo bolt hits nearest enemy inside staff reach, facing ' + face, () => {

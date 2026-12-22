@@ -1,26 +1,29 @@
 // Sound: recorded clips from src/audio/<key>.mp3 when present, tiny synthesized effects as the fallback.
-const FILES = import.meta.glob('./audio/*.mp3', { eager: true, query: '?url', import: 'default' });
-const URLS = {}; for (const k in FILES) URLS[k.split('/').pop().replace('.mp3', '')] = FILES[k];
-const MUSIC = ['stage', 'boss', 'clear', 'title'], VOL = { swing: 0.5, jump: 0.5, land: 0.6 };
-const bufs = {};
-let ctx = null, master = null, noiseBuf = null, musicGain = null, cur = null, curName = null;
+const FILES = import.meta.glob<string>('./audio/*.mp3', { eager: true, query: '?url', import: 'default' });
+const URLS: Record<string,string> = {}; for (const k in FILES) URLS[k.split('/').pop()!.replace('.mp3', '')] = FILES[k];
+const MUSIC = ['stage', 'boss', 'clear', 'title'], VOL:Record<string,number> = { swing: 0.5, jump: 0.5, land: 0.6 };
+const bufs:Record<string,AudioBuffer> = {};
+type Loop = {s:AudioBufferSourceNode; g:GainNode};
+let ctx: AudioContext|null = null, master: GainNode, noiseBuf: AudioBuffer, musicGain: GainNode;
+let cur:Loop|null=null, curName:string|null=null;
+declare global { interface Window { webkitAudioContext?: typeof AudioContext } }
 // the clips are inlined as data: URLs; decode them directly, because the artifact page's
 // content security policy refuses fetch() on data: URLs (which left every clip silently unloaded)
-async function bytes(url) {
+async function bytes(url:string) {
   if (url.startsWith('data:')) { const b = atob(url.slice(url.indexOf(',') + 1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
   return (await fetch(url)).arrayBuffer();
 }
 async function loadAll() {
   // music and ambience first so the theme starts quickly, then the effects, four at a time
-  const first = (k) => (MUSIC.includes(k) || k.startsWith('amb_') ? 0 : 1);
+  const first = (k:string) => (MUSIC.includes(k) || k.startsWith('amb_') ? 0 : 1);
   const keys = Object.keys(URLS).sort((a, b) => first(a) - first(b));
-  const one = async (k) => { try { bufs[k] = await ctx.decodeAudioData(await bytes(URLS[k])); if (k === curName) { curName = null; music(k); } if (k === ambName) { ambName = null; ambience(k); } } catch {} };
-  const work = async () => { while (keys.length) await one(keys.shift()); };
+  const one = async (k:string) => { try { bufs[k] = await ctx!.decodeAudioData(await bytes(URLS[k])); if (k === curName) { curName = null; music(k); } if (k === ambName) { ambName = null; ambience(k); } } catch {} };
+  const work = async () => { while (keys.length) await one(keys.shift()!); };
   await Promise.all([work(), work(), work(), work()]);
 }
 // quiet looping background ambience under the music (null stops)
-let amb = null, ambName = null;
-export function ambience(name) {
+let amb:Loop|null=null, ambName:string|null=null;
+export function ambience(name:string|null) {
   if (name === ambName) return; ambName = name;
   if (!ctx) return;
   if (amb) { const o = amb; o.g.gain.setTargetAtTime(0, ctx.currentTime, 0.3); setTimeout(() => { try { o.s.stop(); } catch {} }, 1500); amb = null; }
@@ -30,7 +33,7 @@ export function ambience(name) {
   amb = { s, g };
 }
 // switch the looping track (null stops); 'clear' plays once
-export function music(name) {
+export function music(name:string|null) {
   if (name === curName) return; curName = name;
   if (!ctx) return;
   if (cur) { const o = cur; o.g.gain.setTargetAtTime(0, ctx.currentTime, 0.15); setTimeout(() => { try { o.s.stop(); } catch {} }, 700); cur = null; }
@@ -49,28 +52,30 @@ export function unlock() {
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   } catch { ctx = null; }
 }
-function noise(dur, f0, f1, vol = 1, type = 'lowpass') {
+function noise(dur:number, f0:number, f1:number, vol = 1, type:BiquadFilterType = 'lowpass') {
+  if(!ctx)return;
   const t = ctx.currentTime, s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = noiseBuf; fl.type = type; fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   s.connect(fl); fl.connect(g); g.connect(master); s.start(t); s.stop(t + dur);
 }
-function tone(dur, f0, f1, vol = 0.5, type = 'square') {
+function tone(dur:number, f0:number, f1:number, vol = 0.5, type:OscillatorType = 'square') {
+  if(!ctx)return;
   const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur);
 }
 // 'hit_bone' plays a random loaded take of hit_bone, hit_bone2, ...; with none loaded it falls back to 'hit', then to the synth
-const ALIAS = { roar: 'boom', ko: 'land', throw: 'swing', grab: 'land', heal: 'pickup', dash: 'swing', warn: 'charge', over: 'die' };
-function pick(name) {
+const ALIAS:Record<string,string> = { roar: 'boom', ko: 'land', throw: 'swing', grab: 'land', heal: 'pickup', dash: 'swing', warn: 'charge', over: 'die' };
+function pick(name:string) {
   for (let n = name; n; n = n.includes('_') ? n.slice(0, n.lastIndexOf('_')) : ALIAS[n]) {
     const c = Object.keys(bufs).filter((k) => !MUSIC.includes(k) && !k.startsWith('amb_') && (k === n || (k.startsWith(n) && /^\d+$/.test(k.slice(n.length)))));
     if (c.length) return c[Math.floor(Math.random() * c.length)];
   }
   return null;
 }
-export function sfx(full) {
+export function sfx(full:string) {
   if (!ctx) return;
   try {
     const k = pick(full);

@@ -51,6 +51,22 @@ const result=await p.evaluate(()=>{
      g.sim(.12,(_,keys)=>{keys.KeyD=dir===1;keys.KeyA=dir===-1})
      test(walker.spr.currentFrame===frameAt((Math.round(walker.x)-rest)*dir),hero+' stride restart')
      g.start(hero)
+     const runner=g.player, start=dir===1?240:340;
+     runner.x=start;runner.y=192;g.S.wave=1;
+     for(const c of g.cargo)c.state='broken';
+     const runStride=runner.sheet.json.meta.gait.run;
+     const seen=new Set();
+     g.sim(.68,(input,keys,t)=>{
+       input.run=true;keys.KeyD=dir===1;keys.KeyA=dir===-1;
+       if(!t)return;
+       const distance=(Math.round(runner.x)-start)*dir;
+       const frame=(1+Math.round(distance*8/runStride))%8;
+       test(runner.tag==='run'&&runner.spr.currentFrame===frame,hero+' sprint at '+distance);
+       seen.add(frame);
+     })
+     test(seen.size===8,hero+' incomplete sprint')
+     g.sim(.03,(input,keys)=>{input.run=false;keys.KeyD=keys.KeyA=false;})
+     g.start(hero)
      let h=g.player;h.x=264-61*dir;h.face=dir;h.y=194;g.S.wave=1;
      const e=g.spawn('ironjaw',dir);e.ai=null;e.x=264+155*dir;e.y=194;e.entered=true;e.poise=0;
      const q=g.spawn('ironjaw',dir);q.ai=null;q.x=e.x;q.y=220;q.entered=true

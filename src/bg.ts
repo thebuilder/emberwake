@@ -6,7 +6,7 @@ import rects from './art/road/props.json';
 
 export const VW=576, VH=324, MAXW=780;
 export const HORIZON=146, OFFSET=56;
-async function load(url) {
+async function load(url:string) {
   const img = new Image();
   img.src=url;
   await img.decode();
@@ -15,12 +15,12 @@ async function load(url) {
   return t;
 }
 const [vista,ground,atlas]=await Promise.all([sunset,cobbles,objects].map(load));
-const props = new Map();
-export function prop(name) {
+const props = new Map<string,Texture>();
+export function prop(name:keyof typeof rects) {
   if(!props.has(name)) props.set(name,new Texture({
     source:atlas.source,frame:new Rectangle(...rects[name])
   }));
-  return props.get(name);
+  return props.get(name)!;
 }
 export const sky=()=>vista;
 export const road=()=>ground;
@@ -28,7 +28,7 @@ export const road=()=>ground;
 export function shadowTex() {
   const c=document.createElement('canvas');
   c.width=32;c.height=10;
-  const g=c.getContext('2d');
+  const g=c.getContext('2d')!;
   g.fillStyle='rgba(16,6,18,.48)';
   for(let y=0;y<10;y++)for(let x=0;x<32;x++){
     if(((x-15.5)/16)**2+((y-4.5)/5)**2<=1)g.fillRect(x,y,1,1);
