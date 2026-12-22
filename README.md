@@ -1,79 +1,61 @@
-# Emberwake (prototype)
+# Emberwake
 
-An original side-scrolling fantasy beat 'em up on PixiJS 8.23 (2D only). One stage (the Ashen Road), four heroes with their own move sets and specials,
-three enemy types, a rideable bramblehog, shard magic, four waves and a boss (Warlord Mordrake).
+A side-scrolling fantasy brawler built with PixiJS. Fight through four waves on the Ashen Road, steal a bramblehog and face Warlord Mordrake at the gate.
 
-- `src/main.js` game: fighters, state machine, combat, AI, waves, camera, HUD, touch, screen fit
-- `src/puppet.js` the humanoid puppets: skeleton, poses per animation, shaded body parts, weapons, two-hand grip (IK)
-- `src/grid.js` the pixel canvas with shaded capsules/plates, contours, outlines and swing smears
-- `src/sprites.js` packs frames into sheets (plus the hog and effects) and loads sheets
-- `src/bg.js` backdrop layers and props, `src/audio.js` recorded music and effects in `src/audio/` with a synth fallback
-- `sample-sheets/` every generated sheet exported as PNG + JSON, to look at or use as a template
+## Play
 
-Run: `npm install && npx vite`. Single-file build: `npm run build` gives `dist/emberwake.html`.
-Controls: arrows or WASD move, J attack, K jump, L magic, double-tap a direction to run.
-Move list (same on touch: stick + ATK/JMP/MAG):
-- Tap J: 3-hit combo (slash, rising backhand, overhead finisher that knocks down).
-- Hold J after a swing: charge. The hero glows, embers pull in and a ring on the ground tightens; at full charge it flashes
-  white with a ping. Release for a heavy (Vael spins and hits both sides, Torvin slams the ground with a quake). A full charge
-  hits 1.6x harder with a bigger quake, an early release is weaker.
-- Foe right behind you and none ahead: J swings backwards.
-- Run + J: dash slash. Jump + J: down-slash (standing) or flying kick (moving). Down + J in the air: plunge.
-- Walk into a foe: grab. J = knee (twice), third J or forward + J = throw ahead, back + J = throw behind. Thrown foes bowl over others.
-- Walk into a riderless hog to mount it: J = gore, K = hop off.
-Debug in the console: `__game.boxes()` draws hit (red) and hurt (blue) boxes, `__game.god()`, `__game.warp(x)`,
-`__game.exportSheet('vael')` downloads a sheet's PNG + JSON.
+Download [the standalone game](dist/emberwake.html) and open it in a browser with WebGL enabled. The build includes the art, sound, music and Press Start 2P font. The font license is embedded in the HTML.
 
-## How the sprite sheets work
+Choose a hero with the arrow keys and press Enter, or tap a portrait and press Start Game. The heart shows the party's spare lives.
 
-Each character is one PNG (a grid of equal-size frames) plus one JSON in **Aseprite's "JSON Hash" export format**:
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move across the road or change lanes | Arrows or WASD | Left stick |
+| Run | Double-tap left or right | Push the stick fully sideways |
+| Swing or chain a combo | Tap J | Tap ATK |
+| Charge a heavy attack | Keep J pressed after a swing, release after the flash | Keep ATK pressed, then release |
+| Dash attack | Run and press J | Run and tap ATK |
+| Jump or dismount | K | JMP |
+| Plunge | Down and J in the air | Stick down and ATK in the air |
+| Spend shards on magic | L | MAG |
+| Pause | P or Escape | Pause button |
 
-- `frames` holds each frame's rectangle and its `duration` in ms.
-- `meta.frameTags` names the animations: `idle, walk, atk1, atk2, atk3, dash, jump, fall, jatk, hurt, down, getup, magic, ride`
-  (the hog uses `idle, run, gore, hurt`; effects use `spark, dust, shard, meat, flame, fire, rock`).
-- `meta.slices` carries per-frame gameplay boxes, one Aseprite slice each:
-  - `origin`: a 1x1 box on the feet. It becomes the sprite's pivot, so frames can be any size.
-  - `hurt`: where the fighter can be hit.
-  - `hit`: where the attack deals damage. Only active frames have it; a key with a 0x0 box means "off".
-  - `seat`: the rider's hip on `ride` frames, and the saddle on the hog, used to sit riders on mounts.
-  As in Aseprite, a slice key applies from its frame until the next key.
+- **Vael** has a three-hit sword combo. Her lunge floors the first foe it reaches. A full charge sends fire down the road.
+- **Torvin** can power through a hit and launch enemies with his hammer. His charged slam shakes the ground.
+- **Sirra** chains four quick spear strikes and can pierce a line of enemies.
+- **Maelis** strikes twice with her staff and fires a hex bolt on the third attack. A fully charged bolt slows and hits up to three enemies. Neither cast costs shards. Her shard spell curses enemies.
 
-At load time `loadSheet()` builds a Pixi `Spritesheet`, turns each tag into an `AnimatedSprite` frame list with the
-per-frame durations, sets each texture's anchor from `origin`, and stores the boxes relative to the feet so they flip
-with the fighter. The fight code never knows whether the art was generated or hand drawn.
+Walk into a foe to grab them, then attack to knee them. Hold a direction and attack to throw them into other enemies. Walk into a riderless bramblehog to mount it and attack to gore.
 
-## Dropping in hand-drawn art (Aseprite)
+Face a nearby red barrel and tap attack to throw it down the lane. This takes priority over a dash at close range. Break crates for a chance at food and jars for magic shards. You can steer around them, jump over them, or ride through them. Enemies can break obstacles too.
 
-1. Draw each animation on the timeline and tag it with the names above. Set frame durations to taste.
-2. Add slices named `origin`, `hurt` and `hit` (and `seat` for riders/mounts) and set a key on each frame
-   (Slice tool, then move or resize the slice per frame). Turn `hit` off on frames that should not deal damage.
-3. File > Export Sprite Sheet: Layout "By rows", Output "JSON Data" with **Hash**, and tick Tags and Slices.
-   Name the files after the character, for example `vael.png` and `vael.json`.
-4. Put them in `public/assets/`. In dev (`npx vite`) the loader picks real files over the generated placeholders.
-   For a single-file build, import the PNG/JSON in `loadSheet()` (Vite inlines them as data URLs).
+## Build and test
 
-Frame size is free (the placeholders use 128x132 for heroes), but keep the feet on the `origin` slice and keep a
-consistent pixel scale across characters. Gameplay numbers (damage, speed, AI range) live in `DEFS` in `main.js`.
+Use Node 24. From the project root run the following commands.
 
-## How animation and combat work
+```sh
+npm ci
+npm run sprites
+npm run check
+npm run build
+```
 
-- Every fighter (hero or enemy) runs the same state machine: `idle/walk -> atk (combo step) -> idle`, `jump -> jatk`,
-  `dash`, `hurt`, `down -> getup`, `magic`, `ride`, `dead`. Enemies just get their button presses from an AI brain.
-- Attacks chain when attack is pressed during a swing and the swing reaches its recovery frame.
-- Each tick, the active `hit` box of every attacker is tested against `hurt` boxes of the other team, only if both
-  stand on roughly the same depth line (belt-scroll depth). One hit per target per swing.
-- Feel: hit-stop (85 ms, up to 170 ms on big hits), screen shake plus a directional kick, a white flash on the victim,
-  debris that matches the target (blood, bone chips, metal sparks), a zoom punch on knockdowns and slow motion on the last kill.
-- The artifact viewer forbids eval, so `main.js` imports `pixi.js/unsafe-eval` first.
+The checked-in sheets are ready to use. Run the sprite step when changing the art, animation sequences or gameplay slices. The build refreshes `dist/emberwake.html`. The large chunk warning is expected for a game with embedded assets.
 
-## Boss, heroes, phone fit, co-op (v7)
+Run `npm run dev` for the development server. Open `/tools/preview.html?n=vael,sirra&t=idle,atk1,ride&z=2` for contact sheets or `/tools/sheets.html#boxes` for collision slices. In the console, `__game.boxes()` shows hit and hurt boxes, `__game.warp(940)` skips ahead, and `__game.god()` grants extra health.
 
-- **Boss (warlord)**: super armor plus a stagger meter (fills faster while he is `open`), telegraphed moves with ground
-  warnings (`btele` then `bleap` / `bdash` / spin), recovery windows (`bskid`, `open`), and `roar` phases at 62% and 30% hp.
-- **Heroes**: vael, torvin, sirra (spear, lightning `bolt`), maelis (staff, strong `hex` magic, starts with 2 shards).
-- **Phone fit**: view height is fixed at 216, view width is dynamic (300..520, `fit()` in main.js); backgrounds are built at `BG.MAXW`.
-- **Online co-op** (`src/net.js`): host-authoritative, over the artifact viewer's `room` capability using presence only.
-  The host publishes a compact snapshot (20 Hz in play), the guest publishes its controller state with press counters and
-  mirrors the snapshot; effects replay from a rolling event queue. Publish the artifact with `capabilities: {room: {}}`.
-  Local test: run `npx vite`, open two tabs at `/?mocknet` (BroadcastChannel stands in for the room), HOST in one, JOIN in the other.
-  Lives are shared; a second player can drop in at any time.
+For the optional browser smoke test, install Playwright in the development environment, set `CHROMIUM_PATH` if using a system Chromium and run `node tools/gameplay.cjs` after building. The test loads the bundled HTML in memory and simulates movement, throws, magic, mounts and enemy approaches.
+
+## Artwork and animation
+
+This version reconstructs the lost arcade build from the prototype, conversation and visual references. Its generated source illustrations and motion sequences are new.
+
+- `tools/atlas/source/` holds the original illustrations for this reconstruction. Each combatant uses a five-by-five grid of complete poses. The boar uses four columns and three rows. Keep silhouettes separated on green for the connected-component extractor.
+- `tools/atlas/cast.cjs` sets fighter heights and stride lengths. `motion.cjs` assigns drawing IDs to attack and reaction sequences. `walk.cjs` builds the walking, sidestepping, running and mounted poses. Signed travel selects planted feet, including reverse steps.
+- `tools/atlas/build.cjs` packs PNGs and Aseprite JSON Hash sheets into `src/art/arcade/`. Attack windows and relative hit boxes come from `sample-sheets/*.json`. Origins register the feet. Seat slices match the saddle to the rider. The mage's gem pixels set the bolt origin.
+- `tools/atlas/scenery.cjs` bakes the four images in `tools/atlas/scenery/` into the sky, road and props in `src/art/road/`. The stage uses 576 × 324 world pixels at 16∶9, with widths from 450 to 780 on other screens.
+- `src/main.js` runs the game at 120 simulation steps per second. `src/road-cargo.js` stores the 20 obstacle locations, collision rules, barrel physics and compact co-op state. `src/hex-bolt.js` handles projectile travel and target ordering. `src/sprites.js` loads the illustrated sheets and draws impact effects. Earlier prototype drawings and puppet tools remain in the repository for reference.
+
+## Co-op
+
+Use matching builds. The host simulates the game and sends snapshots at 20 Hz. Both players share spare lives. Live online sessions require the original viewer's room capability. To test locally, open two tabs at `/?mocknet` on the same development server, host in one and join in the other. This uses BroadcastChannel within the browser.

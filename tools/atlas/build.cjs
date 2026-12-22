@@ -1,3 +1,4 @@
+const trail=require('./trails.cjs');
 const gait=require('./walk.cjs');
 // Bake keyframes, timings and gameplay slices into Aseprite JSON Hash sheets.
 const fs=require('node:fs');
@@ -63,7 +64,9 @@ function build(name,cfg){
       if(reverse){pic=mirror(pic);anchor=1-anchor;}
       const w=pic.width,h=pic.height,px=custom?Math.floor(w/2):Math.round(w*anchor),py=h;
       // Several combat frames intentionally hold the same drawing.
-      const key=custom?t+i:raw+':'+h;
+      const accent=trail(name,t,pose,i,pic);
+      if(accent)pic=accent;
+      const key=custom||accent?t+i:raw+':'+h;
       if(!cache.has(key)){
         if(x+w>1536){x=0;y+=rowHeight+2;rowHeight=0;}
         packed.push({pic,x,y});

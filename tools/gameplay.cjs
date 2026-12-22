@@ -1,0 +1,71 @@
+const {chromium}=require('playwright');
+(async()=>{
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']});
+try {
+const p=await browser.newPage({viewport:{width:1152,height:648}})
+const errors=[]
+p.on('pageerror',err=>{errors.push(err);console.error(err.message)})
+await p.route('https://**',route=>route.abort())
+await p.route('http://localhost:4173/**',r=>r.fulfill({contentType:'text/html',path:'dist/emberwake.html'}))
+await p.goto('http://localhost:4173/')
+await p.waitForFunction(()=>window.__game,null,{timeout:10000})
+const result=await p.evaluate(()=>{
+ const g=__game,out=[]
+ let seed=547; Math.random=()=> (seed=seed*16807%2147483647)/2147483647
+ const test=(cond,s)=>{if(!cond)throw Error(s)}
+ for(const hero of ['vael','torvin','sirra','maelis']){
+   for(let dir of [1,-1]){
+     g.start(hero)
+     let h=g.player;h.x=264-61*dir;h.face=dir;h.y=194;g.S.wave=1;
+     const e=g.spawn('ironjaw',dir);e.ai=null;e.x=264+155*dir;e.y=194;e.entered=true;e.poise=0;
+     const q=g.spawn('ironjaw',dir);q.ai=null;q.x=e.x;q.y=220;q.entered=true
+     let states=new Set(),barrel=g.cargo[1];
+     g.sim(.5,(i,k)=>{k.KeyD=dir===1;k.KeyA=dir===-1})
+     test(Math.abs(barrel.x-h.x)===25,'barrel block '+hero)
+     g.sim(1.2,(i,k,t)=>{k.KeyD=k.KeyA=false;i.atk=t===0;states.add(barrel.state)})
+     test(states.has('flight')&&states.has('broken')&&states.has('lift'),'throw '+[hero,dir,...states])
+     test(e.hp===67&&q.hp===95,'hit and depth '+[hero,dir,e.hp,q.hp])
+     test(h.free,'toss recovery')
+   }
+   for(let [id,x,y,loot] of [[0,144,167,'shard'],[2,392,226,'meat']]){
+     g.start(hero);g.S.wave=1;g.player.x=x-32;g.player.y=y
+     g.sim(.35,(i,k,t)=>{i.atk=t===0})
+     test(g.cargo[id].state==='broken'&&g.items.length===1&&g.items[0].kind===loot,'smash '+hero+id)
+   }
+   out.push(hero)
+ }
+ g.start('vael');g.player.x=210;g.S.wave=1
+ g.sim(.96,(i,k,t)=>{i.jump=t===0;k.KeyD=true})
+ test(g.cargo[1].state==='solid'&&g.player.x>290,'jump')
+ g.start();g.sim(.01,(i,k)=>{k.KeyD=false})
+ test(g.cargo.every(c=>c.state==='solid'),'reset')
+ for(let kind of ['hollow','gnasher','ironjaw'])for(let axis of ['x','y']){
+   g.start()
+   g.S.wave=1
+   const e=g.spawn(kind,1)
+   Object.assign(e.ai,{side:1,reside:10,cd:0,back:0})
+   e.entered=true;e.x=axis==='x'?332:264;e.y=axis==='x'?194:225
+   g.player.x=axis==='x'?146:264-e.def.ai.range;g.player.y=axis==='x'?194:155
+   g.sim(2.4)
+   test(g.cargo[1].state==='broken'||e.x<239||e.y<184,'blocked '+kind+axis)
+ }
+ g.start('maelis');g.S.wave=1;
+ let active=new Set(),casts=new Set()
+ g.sim(1.5,(i,k,t)=>{i.atk=g.player.state==='idle'&&t===0||g.player.state==='atk'&&g.player.spr.currentFrame===1&&g.player.step<3;active.add(g.player.tag);if(g.bolts.length)casts.add(g.player.tag)})
+ test(casts.has('atk3')&&!casts.has('atk1')&&!casts.has('atk2'),'melee '+[...active,...casts])
+ g.start('maelis');g.S.wave=1
+ let big=false
+ g.sim(1.65,(i,k,t)=>{i.atk=t===0;k.KeyJ=t<1.1;big||=g.bolts.some(b=>b.big)})
+ test(big,'charged')
+ g.start(); g.S.wave=1;
+ const rider=g.spawn('rider',1), hog=g.hogs[0];
+ rider.dismount(); Object.assign(hog,{state:'idle',x:182,y:194});
+ g.player.mountOn(hog);
+ g.sim(.8,(i,k)=>{k.KeyD=true});
+ test(g.cargo[1].state==='broken'&&g.player.x>265,'mounted obstacles');
+ return out
+})
+console.log(result,'throws, smash, jump, AI, combo and charged bolts passed')
+if(errors.length) throw Error('runtime exceptions')
+}finally{await browser.close()}
+})()
