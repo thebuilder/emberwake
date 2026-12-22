@@ -94,21 +94,16 @@ function gait(name,cfg,drawings,tag,index,count,hips) {
   function hem(dx,d,i) {
     if(ride)return 3;
     if(name==='vael'){
-      if(run&&!hips&&dx<-22)return 16;
-      if(Math.abs(dx)<4&&id!==1&&id!==3)return 14;
-      if(dx<-10)return run?3:9;
-      if(dx>7)return run?-1:2;
-      return run?5:7;
+      if(run && dx<-7)return Math.max(4,12+Math.floor((dx+15)*.4));
+      if(!run&&dx<=-6&&dx>-17)return 13;
+      if(Math.abs(dx)<4)return run?9:15;
+      if(dx<-7)return run?6:9;
+      return dx>10?(run?-1:3):5;
     }
     if(name==='torvin'){
-      if(run){
-        if(dx<-17)return -3;
-        if(dx>4)return hips ? (dx>18?2:-2) : 1;
-        return 9;
-      }
-      if(dx<-15)return 7;
-      if(dx>10)return 2;
-      return dx<0?11:7;
+      if(dx<-14)return run?7:13;
+      if(dx>9)return run?-1:3;
+      return run?6:10;
     }
     if(name==='maelis'){
       if(run)return dx<-15?9:dx<0?12:0;
@@ -128,8 +123,9 @@ function gait(name,cfg,drawings,tag,index,count,hips) {
     }
     if(name==='hollow')return hips? (run?2:6) : run?(dx>0?-4:1):7;
     if(name==='sirra'){
-      if(run)return hips?1:dx>0?-4:1;
-      return d[i+2]>d[i]*1.5?10:hips?5:3;
+      if(run)return dx<-8?14:2;
+      if(dx<-7)return 16;
+      return Math.abs(dx)<5?15:4;
     }
     if(name==='gnasher')return run?(dx>0?-1:1):hips?5:4;
     return run?(dx>0?Math.max(-8,2-dx*.63):1):Math.abs(dx)<6?14:6;

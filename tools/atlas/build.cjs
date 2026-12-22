@@ -4,7 +4,7 @@ const gait=require('./walk.cjs');
 // Bake keyframes, timings and gameplay slices into Aseprite JSON Hash sheets.
 const fs=require('node:fs');
 const {PNG,save,blank}=require('./pixels.cjs');
-const {drawings,left,flip}=require('./views.cjs');
+const {drawings,left,flip,registration}=require('./views.cjs');
 const cast=require('./cast.cjs');
 const sequence=require('./motion.cjs');
 const output='src/art/arcade/';
@@ -32,6 +32,7 @@ function gem(image,px,py){
   return {x:Math.round(x/n)-px,h:py-Math.round(y/n)};
 }
 function build(name,cfg,views,facing){
+  const rigs={1:registration(name,false),[-1]:registration(name,true)};
   const sheetName=facing<0?name+'-left':name;
   const base=require('../../sample-sheets/'+name+'.json'), frames=Object.values(base.frames);
   const tags=base.meta.frameTags.slice();
@@ -56,7 +57,7 @@ function build(name,cfg,views,facing){
       const drawings=views[view]||views[1];
       const [hips,pivots]=view<0&&views[-1] ? left[name] : [];
       const asset=mounted?rider(name,i,facing):hog?saddle(drawings[pose],pose):null;
-      let pic=asset ? asset.pic : custom ? gait(name,cfg,drawings,t,i,ids.length,hips) : drawings[pose];
+      let pic=asset ? asset.pic : custom ? gait(name,cfg,drawings,t,i,ids.length,rigs[view]?.hips??hips) : drawings[pose];
       if(!asset&&['idle','charge','ride','hurt'].includes(t))pic=breathe(pic,i,t);
       let anchor=({5:.48,6:.49,7:.49,8:.4,9:.46,10:.47,11:.37,12:.39,13:.49,
         14:.42,15:.52,16:.51,17:.5,18:.47,19:.46,20:.41,21:.45,22:.47,23:.47,24:.46})[pose]??cfg.hip;
@@ -64,7 +65,7 @@ function build(name,cfg,views,facing){
 
       const w=pic.width,h=pic.height,py=asset?.py ?? h;
       const pivotIndex=[0,11,12,14].indexOf(pose);
-      const hip=pivots?.[pivotIndex] ?? Math.round(w*anchor);
+      const hip=rigs[view]?.anchors[pose]??pivots?.[pivotIndex] ?? Math.round(w*anchor);
       const origin=asset?asset.px:custom?Math.floor(w/2):hip;
       const px=view<0?w-origin:origin;
       // Several combat frames intentionally hold the same drawing.

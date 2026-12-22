@@ -50,6 +50,32 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
           assert.equal(pivot.y-seat.y,25,name+' rider height changes');
         }
       }
+      // The claymore has a long continuous strip of silver in both views.
+      // Detect a clipped blade, a return to the dagger, or exposed steel
+      // when the rider should have the weapon sheathed.
+      if(name==='vael'&&['idle','walk','run','sidestep','dash','ride'].includes(t)){
+        const {data}=crop(png,x,y,w,h);
+        let steel=0;
+        const columns=new Set(),rows=new Set();
+        for(let j=0;j<data.length;j+=4){
+          const r=data[j],g=data[j+1],b=data[j+2];
+          if(data[j+3]&&r>100&&Math.abs(g-r)<32&&Math.abs(b-r)<32){
+            steel++; columns.add(j/4%w); rows.add(Math.floor(j/4/w));
+          }
+        }
+        // Use both axes: the running angle differs between the two profiles.
+        const span=(occupied,extent)=>{
+          let best=0,streak=0;
+          for(let pos=0;pos<extent;pos++){
+            streak=occupied.has(pos)?streak+1:0;
+            best=Math.max(best,streak);
+          }
+          return best;
+        };
+        const length=Math.hypot(span(columns,w),span(rows,h));
+        if(t==='ride')assert.ok(steel<25,sheet+' exposed blade while riding');
+        else assert.ok(steel>=180&&length>=38,sheet+' '+t+' blade clipped on '+i);
+      }
       if(name==='maelis'&&['heavy','atk3'].includes(t)&&i===tag.from+1) {
         const {x:dx,h:rise}=meta.gems[i];
         assert.ok(dx>10&&rise>20&&rise<h);

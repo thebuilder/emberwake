@@ -10,8 +10,11 @@ const poses={
 const hog={idle:[0,1,2,1],run:[4,5,6,7],gore:[8,9,10,3],hurt:[11]};
 module.exports=(name,tag,count)=>{
   if(name==='hog') return hog[tag];
+  if(name==='vael'&&tag==='atk1')return [10,11,12,24];
+  if(name==='maelis'&&tag==='atk2')return [12,11,10,24];
+  if(['vael','torvin'].includes(name)&&tag==='atk3')return [13,11,14,12,24];
   if(tag==='heavy'&&count===6)return [11,12,-11,-13,11,24];
-  if(name==='maelis'&&['heavy','atk3'].includes(tag))return [13,11,11,24,0].slice(0,count);
+  if(name==='maelis'&&['heavy','atk3'].includes(tag))return [10,11,11,24,0].slice(0,count);
   if(name==='sirra'&&tag==='dash')return [11,11];
   if(name==='vael'&&tag==='dash')return [11,11];
   if(name==='torvin'&&tag==='atk1')return [10,11,12,24];

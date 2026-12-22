@@ -20,10 +20,12 @@ Choose a hero with the arrow keys and press Enter, or tap a portrait and press S
 | Spend shards on magic | L | MAG |
 | Pause | P or Escape | Pause button |
 
-- **Vael** is a barbarian with a three-hit sword combo. His lunge floors the first foe it reaches. A full charge sends fire down the road.
+- **Vael** is a barbarian with a three-hit claymore combo. His lunge floors the first foe it reaches. A full charge sends fire down the road.
 - **Torvin** can power through a hit and launch enemies with his double-bladed battleaxe. His charged slam shakes the ground.
 - **Sirra** chains four quick spear strikes and can pierce a line of enemies.
 - **Maelis** strikes twice with her staff and fires a hex bolt on the third attack. A fully charged bolt slows and hits up to three enemies. Neither cast costs shards. Her shard spell curses enemies.
+
+Vael, Torvin and Sirra use two hands in their ground attacks. Maelis holds her staff in one hand for strikes and casting. On a bramblehog, Vael straps the claymore to his back and takes the reins in both hands. The other riders keep a weapon in one hand.
 
 Walk into a foe to grab them, then attack to knee them. Hold a direction and attack to throw them into other enemies. Walk into a riderless bramblehog to mount it and attack to gore.
 
@@ -50,7 +52,8 @@ For the optional browser smoke test, install Playwright in the development envir
 
 This version reconstructs the lost arcade build from the prototype, conversation and visual references. Its generated source illustrations and motion sequences are new.
 
-- `tools/atlas/source/` holds the original illustrations for this reconstruction. Armed fighters have independent five-by-five sheets for each direction. The left profile uses the `-left.png` suffix. The smaller grip sheets supply alternate left-hand silhouettes for grabs, reactions and overhead attacks. The mounted poses come from `riders-new.png` (Vael and Torvin), the bottom three rows of `riders.png` (Maelis, Sirra and the goblin), and `riders-left.png` (all five). The boar uses four columns and three rows. Keep silhouettes separated on green for the connected-component extractor.
+- The original five-by-five sheets in `tools/atlas/source/` provide single-handed poses, reactions and enemy moves. The `-left.png` suffix denotes the opposite profile. The two-handed guard, travel and strike poses use five-by-four sheets with two rows per facing. `two-hand.cjs` registers the hips and combines these with the alternate grip and airborne drawings.
+- `vael-riding.png` contains both riding profiles. `scabbard.cjs` builds the sheathed claymore along one axis as the rider leans. The other riders use `riders-new.png`, `riders.png` and `riders-left.png`. The boar uses four columns and three rows. Keep silhouettes separated on green for the connected-component extractor.
 - `tools/atlas/cast.cjs` sets fighter heights and stride lengths. `motion.cjs` assigns drawing IDs to attack and reaction sequences. `walk.cjs` builds the walking, sidestepping, and running poses. `riding.cjs` registers the illustrated riders to the saddle and connects the reins to each hand and bridle. The two views share a clock and combat windows. `views.cjs` registers the art and selects grips. A negative pose ID selects the opposite view for a backstrike or spin. Signed travel selects planted feet, including reverse steps.
 - `tools/atlas/build.cjs` packs PNGs and Aseprite JSON Hash sheets into `src/art/arcade/`. Attack windows and relative hit boxes come from `sample-sheets/*.json`. Origins register the feet. Seat slices match the saddle to the rider. The mage's gem pixels set the bolt origin.
 - `tools/atlas/scenery.cjs` bakes the four images in `tools/atlas/scenery/` into the sky, road and props in `src/art/road/`. The stage uses 576 × 324 world pixels at 16∶9, with widths from 450 to 780 on other screens.

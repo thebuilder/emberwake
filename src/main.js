@@ -1194,8 +1194,11 @@ function drawCards(dt) {
     const ctx=c.getContext('2d');
     ctx.imageSmoothingEnabled=false;
     ctx.clearRect(0,0,c.width,c.height);
-    ctx.drawImage(t.source.resource,fr.x,fr.y,fr.width,fr.height,
-      clamp(c.width/2-Math.round(t.defaultAnchor.x*fr.width),1,c.width-fr.width-1),c.height-4-fr.height,fr.width,fr.height);
+    // Give the extended claymore room without cropping the point or
+    // changing the fighter's scale in the middle of the preview.
+    const center = c.width / 2 - (c.dataset.sheet === 'vael' ? 10 : 0);
+    const x = clamp(center - Math.round(t.defaultAnchor.x * fr.width), 1, c.width - fr.width - 1);
+    ctx.drawImage(t.source.resource,fr.x,fr.y,fr.width,fr.height,x,c.height-4-fr.height,fr.width,fr.height);
   }
 }
 

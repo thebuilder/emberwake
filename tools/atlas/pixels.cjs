@@ -5,11 +5,11 @@ const save = (image,file) => fs.writeFileSync(file,PNG.sync.write(image));
 const blank = (width,height) => new PNG({width,height,fill:true});
 
 // Remove the key colour before downsampling so it never bleeds into outlines.
-function key(image) {
+function key(image, ratio=1.25) {
   const d=image.data;
   for(let i=0;i<d.length;i+=4) {
     const m=Math.max(d[i],d[i+2]);
-    if(d[i+1]>m*1.25+15) d[i+3]=0;
+    if(d[i+1]>m*ratio+15) d[i+3]=0;
     else if(d[i+1]>m) d[i+1]=m;
   }
   return image;

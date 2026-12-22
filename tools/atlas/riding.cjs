@@ -1,6 +1,8 @@
 const {read, key, crop, scale, blank, PNG} = require('./pixels.cjs');
 
 const {flip}=require('./views.cjs');
+const stow=require('./scabbard.cjs');
+const claymoreSheet=key(read(__dirname+'/source/vael-riding.png'));
 const leftSheet=key(read(__dirname+'/source/riders-left.png'));
 const newSheet=key(read(__dirname+'/source/riders-new.png'));
 const riders = key(read(__dirname+'/source/riders.png'));
@@ -8,9 +10,9 @@ const riders = key(read(__dirname+'/source/riders.png'));
 // Coordinates are hip, rein hand and stirrup in the artist's sheet.
 const poses = {
   vael: [.163, [
-    [236,317,398,235,299,470],
-    [729,317,905,235,787,470],
-    [1233,317,1466,253,1294,470],
+    [236,317,296,262,299,470],
+    [729,317,792,269,787,470],
+    [1233,317,1334,277,1294,470],
   ]],
   torvin: [.155, [
     [224,808,408,720,290,957],
@@ -37,10 +39,10 @@ const poses = {
 // The opposite profile puts the rein fist in front of the torso and
 // carries the weapon in the far hand. Columns have independent crop bounds.
 const leftPoses={
-  vael:[.258,[
-    [157,198,133,164,119,294],
-    [448,198,415,168,441,294],
-    [762,198,716,176,778,294],
+  vael:[.163,[
+    [1303,824,1220,764,1225,978],
+    [794,824,716,768,741,978],
+    [283,824,200,776,241,978],
   ]],
   torvin:[.242,[
     [162,509,128,473,118,601],
@@ -66,17 +68,18 @@ const leftPoses={
 
 // Draw the boot iron on the rider so it can move with the heel.
 function rider(name,i,facing) {
-  const left=facing<0, large=!left && ['vael','torvin'].includes(name);
+  const left=facing<0, vael=name==='vael', large=vael||(!left&&name==='torvin');
   const [k,frames]=(left?leftPoses:poses)[name];
   const [x,y,handX,handY,bootX,bootY]=frames[i];
-  const sheet=left?leftSheet:large?newSheet:riders;
-  const cols=left?(name==='maelis'?[0,258,575,970]:[0,274,571,970]):large?[0,480,984,1536]:[0,323,646,969];
-  const rows=left?[0,315,627,948,1266,1620]:large?[0,505,1024]:[0,323,646,969,1292,1615];
+  const sheet=vael?claymoreSheet:left?leftSheet:large?newSheet:riders;
+  const cols=vael?[0,512,1024,1536]:left?(name==='maelis'?[0,258,575,970]:[0,274,571,970]):large?[0,480,984,1536]:[0,323,646,969];
+  const rows=vael?[0,512,1024]:left?[0,315,627,948,1266,1620]:large?[0,505,1024]:[0,323,646,969,1292,1615];
   const row=rows.findIndex(v=>v>y)-1;
-  const x0=cols[i], y0=rows[row], width=cols[i+1]-x0;
+  const col=vael&&left?2-i:i;
+  const x0=cols[col], y0=rows[row], width=cols[col+1]-x0;
   let src=scale(crop(sheet,x0,y0,width,rows[row+1]-y0),Math.round(width*k));
   if(left)src=flip(src);
-  const mapX=v=>Math.round((left?cols[i+1]-v:v-x0)*src.width/width);
+  const mapX=v=>Math.round((left?cols[col+1]-v:v-x0)*src.width/width);
   const mapY=v=>Math.round((v-y0)*src.width/width);
   const sx=mapX(x), sy=mapY(y);
   const w=src.width,h=sy+30;
@@ -99,7 +102,8 @@ function rider(name,i,facing) {
     const pos=((by+row-4)*w+bx+col-2)*4;
     pic.data.set([c>>16,(c>>8)&255,c&255,255],pos);
   }
-  return {pic,px:sx+2,py:sy+27,seat:[sx,sy+2],rein:[mapX(handX),mapY(handY)]};
+  const asset={pic,px:sx+2,py:sy+27,seat:[sx,sy+2],rein:[mapX(handX),mapY(handY)]};
+  return vael?stow(asset,i):asset;
 }
 
 // These are actual pixel landmarks on each boar drawing at gameplay scale.
