@@ -3,10 +3,10 @@ const {blank}=require('./pixels.cjs');
 // Horizontal hip and belt row for the four facing changes and sprint pose.
 // Each character has its own cloth, greave and trim ramps, darkest first.
 const kit={
-  vael: [[28,41,20,43,33,40,19,41,34,41],'23132e 412051 683981 914d99 bf72a7','271323 58251e 8b4329 bf6c39 e69d57','gold'],
-  torvin:[[30,44,23,44,31,43,22,44,35,39],'241629 412236 663039 944436 b56340','20111b 452524 713928 a95e35 e9a359','gold'],
+  vael: [[30,39,29,39,32,37,25,39,45,36],'3b1821 793020 b6562c ee8d48 ffd481','271323 58251e 8b4329 bf6c39 e69d57','gold'],
+  torvin:[[32,41,30,41,32,40,33,41,39,36],'241629 412236 663039 944436 b56340','20111b 452524 713928 a95e35 e9a359','gold'],
   sirra:[[27,41,25,40,30,40,24,40,34,38],'1d1020 472030 72313b ab5650 e6996c','371c17 77351a b66022 eba944 ffe998','gold'],
-  maelis:[[27,39,20,39,28,37,19,39,35,37],'291028 522143 803555 b96373 f2ae94','191125 30203d 4d325b 75557d b18a9a','gold'],
+  maelis:[[34,34,33,34,35,33,32,33,41,31],'291028 522143 803555 b96373 f2ae94','191125 30203d 4d325b 75557d b18a9a','gold'],
   gnasher:[[20,34,15,34,21,34,14,34,26,30],'351621 752b1c b45a19 e39920 f6db64','27121d 52201e 8c4529 bc6d34 e3aa53','gold'],
   hollow:[[27,42,24,41,27,42,22,41,33,36],'392136 815047 a97d5f e5ba90 fff7ca','251620 673225 a45b38 d58f4d f4ce82','gold'],
   ironjaw:[[37,50,29,51,43,51,28,51,43,46],'430e1a 85251f cd4917 fd8724 ffc763','160e22 2c1c32 4e3044 775061 b58386','steel'],
@@ -16,8 +16,8 @@ const palette=s=>s.split(' ').map(hex=>parseInt(hex,16));
 for(const [name,[hips,cloth,boot,trim]] of Object.entries(kit)) kit[name]=[hips,palette(cloth),palette(boot),
   palette(trim==='gold'?'391322 85451f bc6e24 f6bc49 fff4ae':'1a0d1e 462e41 76647a b9a5a6 fde4cd')];
 
-function gait(name,cfg,drawings,tag,index,count) {
-  const [hip,fabric,leather,metal]=kit[name], side=tag==='sidestep', run=tag==='run';
+function gait(name,cfg,drawings,tag,index,count,hips) {
+  const [baseHip,fabric,leather,metal]=kit[name], hip=hips||baseHip, side=tag==='sidestep', run=tag==='run';
   const ride=tag==='ride', phase=index/count, beat=Math.floor(phase*8);
   const seat={
     vael:[29,42],torvin:[29,38],sirra:[28,39],maelis:[23,39],
@@ -27,9 +27,9 @@ function gait(name,cfg,drawings,tag,index,count) {
   const cx=ride?seat[0]:hip[id*2],belt=ride?seat[1]:hip[id*2+1];
   const up=[0,-1,1,2,0,-1,1,2][beat];
   const h=ride ? belt+33 : cfg.height-(run?6:1)+up;
-  const w=Math.ceil(cfg.height*1.35),px=Math.floor(w*.5),sy=ride?0:up+1;
+  const w=2*Math.max(cx+2,src.width-cx+2,Math.ceil(cfg.height*.675)),px=Math.floor(w*.5),sy=ride?0:up+1;
   const out=blank(w,h);
-  const W=cfg.width,ink=0x150d1c;
+  const W=name==='vael'?1.17:cfg.width,ink=0x150d1c;
   let dark=1;
   function paint(x,y,c){
     x=Math.round(x);y=Math.round(y);
@@ -70,48 +70,76 @@ function gait(name,cfg,drawings,tag,index,count) {
     const knee=between(hip,ankle,.5);
     knee[0]+=W*(2+3*bend+swing*(run?12:6));
     knee[1]-=swing*3*W;
-    const thigh=name==='hollow'?2.8:5.25;
+    const thigh=name==='hollow'?2.8:name==='vael'?6.1:5.25;
     part(hip,knee,thigh,thigh*.68,fabric);
     part(knee,ankle,3.8,2.1,leather);
     const toe=[ankle[0]+5.5*W,floor-1.6*W+Math.min(lift*.5,2.2)];
     part([ankle[0]-.7*W,floor-1.9*W],toe,2.1,1.35,leather);
-    part(between(knee,ankle,.12),between(knee,ankle,.21),3.75,3.6,metal);
+    if(name==='vael'){
+      // Shaggy fur boot cuffs echo the idle drawing.
+      const cuff=between(knee,ankle,.29);
+      part(between(knee,ankle,.18),cuff,4.7,4.6,leather);
+      for(let j=-4;j<=4;j++){
+        const [x,y]=cuff;
+        paint(x+j,y,leather[4-Math.floor((j+4)/3)]);
+        paint(x+j,y+1+j%2,leather[2]);
+      }
+    } else part(between(knee,ankle,.12),between(knee,ankle,.21),3.75,3.6,metal);
     if(name!=='hollow')part(between(hip,knee,.87),knee,3.55,3.1,fabric);
     if(!swing)for(let u=-2*W;u<=7*W;u++)paint(ankle[0]+u,floor,ink);
   }
   if(!ride){leg(false);leg(true);}
+  // Cut around the weapon and hem above the planted legs. Each facing
+  // has its own grip, so a blade and a knee can occupy opposite sides.
+  function hem(dx,d,i) {
+    if(ride)return 3;
+    if(name==='vael'){
+      if(run&&!hips&&dx<-22)return 16;
+      if(Math.abs(dx)<4&&id!==1&&id!==3)return 14;
+      if(dx<-10)return run?3:9;
+      if(dx>7)return run?-1:2;
+      return run?5:7;
+    }
+    if(name==='torvin'){
+      if(run){
+        if(dx<-17)return -3;
+        if(dx>4)return hips ? (dx>18?2:-2) : 1;
+        return 9;
+      }
+      if(dx<-15)return 7;
+      if(dx>10)return 2;
+      return dx<0?11:7;
+    }
+    if(name==='maelis'){
+      if(run)return dx<-15?9:dx<0?12:0;
+      if(!hips&&dx<-13)return dx<-17?26:21;
+      if(hips&&dx<-16)return 21;
+      if(dx>8)return hips?12:0;
+      return dx<0?12:4;
+    }
+    if(name==='warlord'){
+      if(hips){
+        if(dx<-25)return run?7:29;
+        if(dx>24)return 14;
+        return run?0:6;
+      }
+      if(run)return dx>0?-4:dx<-2?3:1;
+      return dx<0&&d[i]>d[i+2]*1.6?10:7;
+    }
+    if(name==='hollow')return hips? (run?2:6) : run?(dx>0?-4:1):7;
+    if(name==='sirra'){
+      if(run)return hips?1:dx>0?-4:1;
+      return d[i+2]>d[i]*1.5?10:hips?5:3;
+    }
+    if(name==='gnasher')return run?(dx>0?-1:1):hips?5:4;
+    return run?(dx>0?Math.max(-8,2-dx*.63):1):Math.abs(dx)<6?14:6;
+  }
   // Keep the illustrated weapon, hands, belts, cloak and trailing sash.
   for(let y=0;y<src.height;y++)for(let x=0;x<src.width;x++){
     const i=4*(y*src.width+x),d=src.data;
     if(!d[i+3])continue;
     const dx=x-cx,dy=y-belt;
-    const cloth=!run&&((name==='vael'&&dx<0&&d[i]>d[i+2]*1.8) ||
-      (name==='maelis'&&dx<0&&d[i+2]>d[i]*1.25) ||
-      (name==='sirra'&&d[i+2]>d[i]*1.5) ||
-      (name==='warlord'&&dx<0&&d[i]>d[i+2]*1.6));
-    let hem=({torvin:11,hollow:7,ironjaw:6,gnasher:4,warlord:7})[name]??3;
-    if(name==='torvin'&&dx<-2)hem=13;
-    if(name==='ironjaw'&&Math.abs(dx)<6)hem=14;
-    if(run) {
-      // Clip away the painted forward leg while retaining the trailing kit.
-      hem=dx>0 ? Math.max(-8,2-dx*.63) : 1;
-      if(name==='hollow'||name==='sirra')hem=dx>0?-4:1;
-      if(name==='maelis')hem=dx>0?-3:1;
-      if(name==='gnasher')hem=dx>0?-1:1;
-      if(name==='warlord')hem=dx>0?-4:1;
-      if(name==='torvin'&&dx<2)hem=dx<-19?-5:5;
-      if(name==='vael'&&dx<-9)hem=7;
-      if(name==='warlord'&&dx<-2)hem=3;
-    }
-    if(ride) {
-      hem=3;
-      if(name==='vael'&&dx<-17)hem=21; // trailing blade
-      if(name==='maelis'&&dx<-12)hem=13;
-      if(name==='sirra'&&dx>3)hem=4;
-      if(name==='torvin'&&Math.abs(dx)<15)hem=8;
-    }
-    if(!ride&&!run&&dy>6&&Math.abs(dx)>9&&name==='torvin'&&dx>0)continue;
-    if(dy>hem&&!(cloth&&!ride&&dy<11))continue;
+    if(dy>hem(dx,d,i))continue;
     const u=px+dx, v=y+sy;
     if(v>=0&&u>=0&&u<w) d.copy(out.data,(v*w+u)*4,i,i+4);
   }

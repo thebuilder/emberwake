@@ -30,7 +30,7 @@ const HERO_ATK = (k, o = {}) => ({
   jkick: { dmg: 11 * k, down: 1 }, plunge: { dmg: 15 * k, down: 1, big: 1 }, knee: { dmg: 6 * k }, throw: { dmg: 14 * k }, thrown: { dmg: 10 * k, down: 1 }, ...o,
 });
 const DEFS = {
-  vael: { name: 'Vael', title: 'Ember Blade', hp: 100, speed: [124, 74], run: 255, jump: 315, combo: HERO_COMBO, ride: 1, magic: 'fire', shadow: 1, mat: 'flesh', atk: HERO_ATK(1),
+  vael: { name: 'Vael', title: 'Barbarian', hp: 100, speed: [124, 74], run: 255, jump: 315, combo: HERO_COMBO, ride: 1, magic: 'fire', shadow: 1, mat: 'flesh', atk: HERO_ATK(1),
     // all-rounder: three-hit combo, a lunge that floors the first foe it meets, a full charge throws a wave of fire
     kit: { dash: { kind: 'lunge', act: 0.42, rec: 0.2, cd: 0.9, speed: 1 }, wave: 1 } },
   torvin: { name: 'Torvin', title: 'Stonehand', hp: 125, speed: [108, 66], run: 225, jump: 290, combo: ['atk1', 'atk3'], ride: 1, magic: 'rock', shadow: 1.15, mat: 'metal', poise: 1,
@@ -178,7 +178,8 @@ class Fighter {
   }
   // guest side: just show a given frame
   show(tag, fr) { if (this.tag !== tag && this.sheet.anims[tag]) { this.tag = tag; this.spr.textures = this.sheet.anims[tag]; this.spr.gotoAndStop(0); } fr = Math.min(fr, this.spr.totalFrames - 1); if (this.spr.currentFrame !== fr) this.spr.gotoAndStop(fr); }
-  get frame() { return this.sheet.boxes[this.tag][this.spr.currentFrame]; }
+  get view() { return this.face < 0 && this.sheet.left ? this.sheet.left : this.sheet; }
+  get frame() { return this.view.boxes[this.tag][this.spr.currentFrame]; }
   wbox(b) { if (!b) return null; return { x: this.face > 0 ? this.x + b.x : this.x - b.x - b.w, y: this.y - this.z + b.y, w: b.w, h: b.h }; }
   get castingBolt() { return this.def.kit?.bolt && ['heavy','atk3'].includes(this.atkTag); }
   hitBox() { return !this.castingBolt && ['atk', 'dash', 'jump', 'bdash'].includes(this.state) && this.atkTag ? this.wbox(this.frame.hit) : null; }
@@ -208,7 +209,7 @@ class Fighter {
     this.vx = this.intent.mx * (this.intent.run ? this.def.run : this.def.speed[0]); this.vy = this.intent.my * this.def.speed[1] * 0.6;
     this.play('jump'); sfx('jump');
   }
-  swing() { sfx('swing_' + ({ vael: 'sword', torvin: 'hammer', sirra: 'spear', maelis: 'staff', gnasher: 'club', hollow: 'spear', ironjaw: 'big', warlord: 'big' }[this.kind] || 'sword')); }
+  swing() { sfx('swing_' + ({ vael: 'sword', torvin: 'big', sirra: 'spear', maelis: 'staff', gnasher: 'club', hollow: 'spear', ironjaw: 'big', warlord: 'big' }[this.kind] || 'sword')); }
   startDash() {
     const k = this.team === 0 ? this.def.kit?.dash : null;
     this.state = 'dash'; this.t = 0; this.newAttack('dash'); this.play('dash', true); sfx('dash');
@@ -243,7 +244,7 @@ class Fighter {
     if (this.team === 0 && this.hp > 0 && !data.big && (stone || (this.state === 'dash' && this.def.kit?.dash.armor))) {
       impact(this, att, cx, cy, Math.sign(this.x - att.x) || att.face, false, false); sfx('clang'); return;
     }
-    if (this.team === 0 && this.hp > 0 && Math.random() < 0.6) sfx('hurt_' + (this.kind === 'torvin' ? 'm' : 'f'));
+    if (this.team === 0 && this.hp > 0 && Math.random() < 0.6) sfx('hurt_' + (['torvin','vael'].includes(this.kind) ? 'm' : 'f'));
     if (att.team === 0) S.score += Math.round(dmg * 10);
     let heavy = data.down || this.hp <= 0;
     const big = data.big || this.hp <= 0;
@@ -624,7 +625,14 @@ class Fighter {
   }
   sync() {
     const s = this.spr;
-    s.x = Math.round(this.x); s.y = Math.round(this.y - this.z); s.scale.x = this.face; s.zIndex = this.y + (this.mount ? 0.5 : 0) + (this.state === 'held' ? 0.4 : 0);
+    // Keep the animation clock running through turns. Both views have the
+    // same timing but independent drawings, origins and weapon positions.
+    if (this.sheet.left) {
+      const {texture} = this.view.anims[this.tag][s.currentFrame];
+      s.texture = texture;
+      s.anchor.copyFrom(texture.defaultAnchor);
+    } else s.scale.x = this.face;
+    s.x = Math.round(this.x); s.y = Math.round(this.y - this.z); s.zIndex = this.y + (this.mount ? 0.5 : 0) + (this.state === 'held' ? 0.4 : 0);
     const ch = this.state === 'charge', ck = ch ? Math.min(1, this.t / CHARGE_FULL) : 0;
     if (ch) s.x += Math.round(rand(-1, 1) * (0.4 + ck)); // trembles with the effort
     s.tint = this.flashT > 0.05 ? 0xffffff : this.flashT > 0 ? 0xff5a4a : this.inv > 0 && this.team === 0 && this.state !== 'magic' && Math.floor(this.inv * 16) % 2 ? 0x9a9aff
@@ -779,9 +787,10 @@ class Hog {
     // Let the hog drive the pair. A separate animation clock can move the
     // rider during hit-stop, or put a sitting rider on a charging animal.
     const pose = this.tag === 'gore' ? [1,2,0,0][this.spr.currentFrame] : this.tag === 'run' ? 1 : 0;
+    r.face = this.face;
     r.show('ride',pose);
     const s = this.frame.seat, rs = r.frame.seat;
-    r.face = this.face; r.y = this.y; r.x = this.x + this.face * ((s?.x ?? -4) - (rs?.x ?? 0));
+    r.y = this.y; r.x = this.x + this.face * ((s?.x ?? -4) - (rs?.x ?? 0));
     r.z = (rs?.y ?? -16) - (s?.y ?? -26);
   }
   destroy() { this.spr.destroy(); this.shadow.destroy(); this.reins.destroy(); }
@@ -923,7 +932,7 @@ function castMagic(caster, lvl) {
   shake(5); sfx('boom');
   const hit = (t, data) => { if (t.alive && t.state !== 'dead') { t.inv = 0; t.takeHit(caster, data, t.x, t.y - 16); } };
   if (kind === 'rock') {
-    // Anvil drop: the hammer comes down, the ground caves in and drags every foe on screen to Torvin's feet,
+    // Anvil drop: the axe comes down, the ground caves in and drags every foe on screen to Torvin's feet,
     // then the rebound throws them all into the air, where they can be juggled.
     const T = 0.42, side = [0, 0];
     targets.sort((a, b) => Math.abs(a.x - caster.x) - Math.abs(b.x - caster.x));
@@ -1186,7 +1195,7 @@ function drawCards(dt) {
     ctx.imageSmoothingEnabled=false;
     ctx.clearRect(0,0,c.width,c.height);
     ctx.drawImage(t.source.resource,fr.x,fr.y,fr.width,fr.height,
-      c.width/2-Math.round(t.defaultAnchor.x*fr.width),c.height-4-fr.height,fr.width,fr.height);
+      clamp(c.width/2-Math.round(t.defaultAnchor.x*fr.width),1,c.width-fr.width-1),c.height-4-fr.height,fr.width,fr.height);
   }
 }
 

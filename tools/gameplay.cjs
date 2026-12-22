@@ -13,6 +13,22 @@ const result=await p.evaluate(()=>{
  const g=__game,out=[]
  let seed=547; Math.random=()=> (seed=seed*16807%2147483647)/2147483647
  const test=(cond,s)=>{if(!cond)throw Error(s)}
+ // Turns mid-step, during a strike and on a mount keep the current frame.
+ for(const kind of ['vael','torvin','sirra','maelis','gnasher','hollow','warlord']){
+   const hero=['vael','torvin','sirra','maelis'].includes(kind);
+   g.start(hero?kind:'vael');
+   const f=hero?g.player:g.spawn(kind,1);
+   for(const tag of ['walk','run','atk1','back','heavy','ride']){
+     if(!f.sheet.anims[tag])continue;
+     f.show(tag,1);
+     for(const face of [1,-1,1]){
+       f.face=face; f.sync();
+       const view=face===1?f.sheet:f.sheet.left;
+       test(f.spr.scale.x===1&&f.spr.currentFrame===1&&f.spr.texture===view.anims[tag][1].texture,kind+' '+tag+' turn');
+       test(f.frame===view.boxes[tag][1],kind+' '+tag+' landmarks');
+     }
+   }
+ }
  for(const hero of ['vael','torvin','sirra','maelis']){
    for(let dir of [1,-1]){
      g.start(hero)
@@ -48,6 +64,20 @@ const result=await p.evaluate(()=>{
    g.player.x=axis==='x'?146:264-e.def.ai.range;g.player.y=axis==='x'?194:155
    g.sim(2.4)
    test(g.cargo[1].state==='broken'||e.x<239||e.y<184,'blocked '+kind+axis)
+ }
+ for(const face of [-1,1]){
+   g.start('maelis');g.S.wave=1;
+   const f=g.player;f.face=face;f.x=185;f.y=225;
+   let launch;
+   g.sim(1.7,(i,k,t)=>{
+     i.atk=t===0;k.KeyJ=t<1.1;
+     if(!launch&&g.bolts.length){
+       const b=g.bolts[0];
+       test(f.frame.gem && Math.abs(b.x-f.x-face*f.frame.gem.x)<4 && b.h===f.frame.gem.h && Math.sign(b.vx)===face,'staff gem '+face);
+       launch=true;
+     }
+   });
+   test(launch,'no bolt '+face);
  }
  g.start('maelis');g.S.wave=1;
  let active=new Set(),casts=new Set()

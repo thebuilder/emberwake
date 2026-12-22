@@ -1,5 +1,4 @@
-// Indices in the source sheet, left to right. Negative IDs mirror a whole
-// drawing for the reverse strike, so weapons always travel with the hand.
+// A negative ID selects the opposite view for a backstrike or spin.
 const poses={
   idle:[0,0,0,0,0,0,0,0],walk:[1,2,4,3,2,4],run:[5,6,22,5,6,22],
   atk1:[10,11,11,24], atk2:[12,11,13,24], atk3:[13,11,14,14,24],

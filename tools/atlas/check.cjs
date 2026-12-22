@@ -1,10 +1,17 @@
 const assert = require('node:assert/strict');
-const {read}=require('./pixels.cjs');
+const {read,crop}=require('./pixels.cjs');
 const cast=require('./cast.cjs');
+const {left,flip}=require('./views.cjs');
 let count=0;
-for(const name of Object.keys(cast)){
-  const {frames,meta}=require('../../src/art/arcade/'+name+'.json');
-  const png=read('src/art/arcade/'+name+'.png');
+for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
+  const sheet=name+(face<0?'-left':'');
+  const {frames,meta}=require('../../src/art/arcade/'+sheet+'.json');
+  const png=read('src/art/arcade/'+sheet+'.png');
+  assert.equal(meta.facing,face);
+  const primary=require('../../src/art/arcade/'+name+'.json');
+  const normal=Object.values(primary.frames);
+  const right=face<0?read('src/art/arcade/'+name+'.png'):png;
+  assert.deepEqual(meta.frameTags,primary.meta.frameTags);
   const list=Object.values(frames);
   const rides=['vael','torvin','maelis','sirra','gnasher'].includes(name);
   const slice=(s,i)=>meta.slices.find(a=>a.name===s).keys.find(a=>a.frame===i)?.bounds;
@@ -16,14 +23,30 @@ for(const name of Object.keys(cast)){
       const {x,y,w,h}=list[i].frame, pivot=slice('origin',i);
       assert.ok(x>=0&&y>=0&&x+w<=png.width&&y+h<=png.height,t);
       assert.ok(pivot.x>=0&&pivot.x<w&&(rides&&t==='ride'?pivot.y===h-3:pivot.y===h),name+' feet');
+      assert.equal(list[i].duration,normal[i].duration,sheet+' '+t+' timing');
+      if(face<0){
+        const origin=primary.meta.slices.find(s=>s.name==='origin').keys[i].bounds;
+        for(const key of ['hit','hurt']){
+          const a=primary.meta.slices.find(s=>s.name===key).keys[i].bounds,b=slice(key,i);
+          assert.equal(b.w,a.w);
+          assert.equal(b.h,a.h);
+          if(a.w){
+            assert.equal(pivot.x-b.x-b.w,a.x-origin.x,sheet+' '+t+' horizontal reach');
+            assert.equal(b.y-pivot.y,a.y-origin.y,sheet+' '+t+' vertical reach');
+          }
+        }
+        // Regressions such as accidentally sourcing both views from one file.
+        const r=normal[i].frame;
+        if(w===r.w&&h===r.h)assert.ok(!crop(png,x,y,w,h).data.equals(flip(crop(right,r.x,r.y,w,h)).data),sheet+' mirrored '+t);
+      }
       if(t==='ride'||name==='hog') assert.ok(slice('seat',i).w);
       if((rides && t==='ride') || name==='hog'){
         const seat=slice('seat',i), rein=slice('rein',i);
-        assert.ok(rein && rein.x>seat.x && rein.x<w && rein.y>=0 && rein.y<h, name+' rein anchor');
+        assert.ok(rein && (rein.x-seat.x)*face>0 && rein.x>=0 && rein.x<w && rein.y>=0 && rein.y<h, name+' rein anchor');
         if(name==='hog') assert.equal(pivot.x-seat.x,12,'saddle shifts relative to mount');
         else {
           assert.equal(tag.to-tag.from+1,3,name+' riding poses');
-          assert.equal(pivot.x-seat.x,2,name+' hip drifts');
+          assert.equal((pivot.x-seat.x)*face,2,name+' hip drifts');
           assert.equal(pivot.y-seat.y,25,name+' rider height changes');
         }
       }
@@ -43,11 +66,11 @@ for(const name of Object.keys(cast)){
         const step=i-tag.from, stride=cast[name].stride;
         const ankle=Math.round(stride/4-step%(stride/2));
         const floor=h-1-(step>=stride/2?1:0);
-        const idx=((y+floor)*png.width+x+pivot.x+ankle)*4;
+        const idx=((y+floor)*png.width+x+pivot.x+face*ankle+(face<0?-1:0))*4;
         assert.ok(png.data[idx+3],name+' missing support on '+step);
       }
       count++;
     }
   }
 }
-console.log('Verified',count,'frames including foot contacts, pivots, gem positions, seats and attack timing.');
+console.log('Verified',count,'frames including distinct facings, attack reach, foot contacts, pivots, gem positions, seats and attack timing.');

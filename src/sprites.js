@@ -111,7 +111,7 @@ const urls = import.meta.glob('./art/arcade/*.png',{eager:true,import:'default'}
 const ART = Object.fromEntries(Object.entries(art).map(([file,json]) => [
   file.split('/').pop().split('.')[0], {json,url:urls[file.replace('.json','.png')]}
 ]));
-export async function loadSheet(name) {
+export async function loadSheet(name, includeCanvas = true) {
   let json, texture;
   if (import.meta.env.DEV) {
     // drop public/assets/<name>.json + .png in (exported from Aseprite) to replace the placeholder
@@ -126,7 +126,7 @@ export async function loadSheet(name) {
     texture = Texture.from(img);
   }
   let canvas = null;
-  if (texture) {
+  if (texture && includeCanvas) {
     canvas=document.createElement('canvas');
     canvas.width=texture.width;canvas.height=texture.height;
     canvas.getContext('2d').drawImage(texture.source.resource,0,0);
@@ -153,9 +153,16 @@ export async function loadSheet(name) {
       const px = o ? o.bounds.x + (o.pivot?.x || 0) : fr.sourceSize.w / 2, py = o ? o.bounds.y + (o.pivot?.y || 0) : fr.sourceSize.h - M;
       tex.defaultAnchor = { x: px / fr.sourceSize.w, y: py / fr.sourceSize.h };
       anims[tag.name].push({ texture: tex, time: fr.duration || 100 });
-      const rel = (k) => (k ? { x: k.bounds.x - px, y: k.bounds.y - py, w: k.bounds.w, h: k.bounds.h } : null);
-      boxes[tag.name].push({ hurt: rel(sliceAt('hurt', i)), hit: rel(sliceAt('hit', i)), seat: rel(sliceAt('seat', i)), rein: rel(sliceAt('rein', i)), gem: json.meta.gems?.[i] });
+      // Gameplay measures forward from the pivot in either view. Points
+      // (reins and hip) have no extent, unlike collision rectangles.
+      const rel = (k, point = false) => {
+        if (!k) return null;
+        const {x,y,w,h} = k.bounds;
+        return { x: json.meta.facing === -1 ? px-x-(point?0:w) : x-px, y: y-py, w, h };
+      };
+      boxes[tag.name].push({ hurt: rel(sliceAt('hurt', i)), hit: rel(sliceAt('hit', i)), seat: rel(sliceAt('seat', i), true), rein: rel(sliceAt('rein', i), true), gem: json.meta.gems?.[i] });
     }
   }
-  return { name, anims, boxes, json, canvas };
+  const left = ART[name+'-left'] ? await loadSheet(name+'-left', false) : null;
+  return { name, anims, boxes, json, canvas, left };
 }

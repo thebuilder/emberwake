@@ -3,18 +3,13 @@ const trail=require('./trails.cjs');
 const gait=require('./walk.cjs');
 // Bake keyframes, timings and gameplay slices into Aseprite JSON Hash sheets.
 const fs=require('node:fs');
-const {PNG,save,blank,scale}=require('./pixels.cjs');
-const extract=require('./extract.cjs');
+const {PNG,save,blank}=require('./pixels.cjs');
+const {drawings,left,flip}=require('./views.cjs');
 const cast=require('./cast.cjs');
 const sequence=require('./motion.cjs');
 const output='src/art/arcade/';
 fs.mkdirSync(output,{recursive:true});
 
-function mirror(src){
-  const dst=blank(src.width,src.height);
-  for(let x=0;x<src.width;x++)PNG.bitblt(src,dst,x,0,1,src.height,src.width-x-1,0);
-  return dst;
-}
 function breathe(src,i,tag){
   const offset=tag==='idle'?[0,1,1,2,2,1,1,0][i]:i;
   const dst=blank(src.width,src.height+offset);
@@ -36,14 +31,13 @@ function gem(image,px,py){
   if(!n)throw Error('Missing staff gem');
   return {x:Math.round(x/n)-px,h:py-Math.round(y/n)};
 }
-function build(name,cfg){
-  const source=extract(name), k=cfg.height/source[0].height;
-  const drawings=source.map(pic=>scale(pic,Math.round(pic.width*k)));
+function build(name,cfg,views,facing){
+  const sheetName=facing<0?name+'-left':name;
   const base=require('../../sample-sheets/'+name+'.json'), frames=Object.values(base.frames);
   const tags=base.meta.frameTags.slice();
   const hog=name==='hog';
   if(!hog)tags.push({name:'land',from:0,to:1},{...tags.find(t=>t.name==='walk'),name:'sidestep'});
-  const json={frames:{},meta:{image:name+'.png',format:'RGBA8888',scale:'1',frameTags:[],slices:[],gems:{}}};
+  const json={frames:{},meta:{image:sheetName+'.png',facing,format:'RGBA8888',scale:'1',frameTags:[],slices:[],gems:{}}};
   const get=(key,i)=>base.meta.slices.find(s=>s.name===key).keys.findLast(v=>v.frame<=i)?.bounds;
   const slices={origin:[],hurt:[],hit:[],seat:[],rein:[]};
   let index=0, x=0,y=0,rowHeight=0;
@@ -58,17 +52,26 @@ function build(name,cfg){
       const pose=Math.abs(raw), reverse=raw<0, from=tag.from+i%(tag.to-tag.from+1);
       const duration= t==='idle' ? hog?185:108 : t==='land'?65:frames[from].duration;
       const custom=!!stride || t==='ride';
-      const asset=mounted?rider(name,i):hog?saddle(drawings[pose],pose):null;
-      let pic=asset ? asset.pic : custom ? gait(name,cfg,drawings,t,i,ids.length) : drawings[pose];
+      const view=reverse?-facing:facing;
+      const drawings=views[view]||views[1];
+      const [hips,pivots]=view<0&&views[-1] ? left[name] : [];
+      const asset=mounted?rider(name,i,facing):hog?saddle(drawings[pose],pose):null;
+      let pic=asset ? asset.pic : custom ? gait(name,cfg,drawings,t,i,ids.length,hips) : drawings[pose];
       if(!asset&&['idle','charge','ride','hurt'].includes(t))pic=breathe(pic,i,t);
       let anchor=({5:.48,6:.49,7:.49,8:.4,9:.46,10:.47,11:.37,12:.39,13:.49,
         14:.42,15:.52,16:.51,17:.5,18:.47,19:.46,20:.41,21:.45,22:.47,23:.47,24:.46})[pose]??cfg.hip;
       if(hog)anchor=.5;
-      if(reverse){pic=mirror(pic);anchor=1-anchor;}
-      const w=pic.width,h=pic.height,px=asset?asset.px:custom?Math.floor(w/2):Math.round(w*anchor),py=asset?.py ?? h;
+
+      const w=pic.width,h=pic.height,py=asset?.py ?? h;
+      const pivotIndex=[0,11,12,14].indexOf(pose);
+      const hip=pivots?.[pivotIndex] ?? Math.round(w*anchor);
+      const origin=asset?asset.px:custom?Math.floor(w/2):hip;
+      const px=view<0?w-origin:origin;
       // Several combat frames intentionally hold the same drawing.
       const accent=trail(name,t,pose,i,pic);
       if(accent)pic=accent;
+      if(name==='maelis'&&pose===11)json.meta.gems[index]=gem(pic,origin,py);
+      if(view<0)pic=flip(pic);
       const key=custom||accent?t+i:raw+':'+h;
       if(!cache.has(key)){
         if(x+w>1536){x=0;y+=rowHeight+2;rowHeight=0;}
@@ -77,8 +80,14 @@ function build(name,cfg){
         x+=w+2; rowHeight=Math.max(rowHeight,h);
       }
       const rect={x:0,y:0,w,h};
-      json.frames[name+' '+index+'.aseprite']={frame:cache.get(key),rotated:false,trimmed:false,spriteSourceSize:rect,sourceSize:{w,h},duration};
-      const slice=(key,box)=>slices[key].push({frame:index,bounds:box?{...box,x:box.x+px,y:box.y+py}:{x:0,y:0,w:0,h:0}});
+      json.frames[sheetName+' '+index+'.aseprite']={frame:cache.get(key),rotated:false,trimmed:false,spriteSourceSize:rect,sourceSize:{w,h},duration};
+      const slice=(key,box)=>{
+        // Reflect the full extent of rectangles, but only the coordinate of landmarks.
+        const extent=key==='hit'||key==='hurt'?box?.w:0;
+        const bounds=box ? {...box,x:px+facing*box.x-(facing<0?extent:0),y:py+box.y}
+          : {x:0,y:0,w:0,h:0};
+        slices[key].push({frame:index,bounds});
+      };
       const pivot=get('origin',from);
       const rel=key=>{const b=get(key,from);return b?.w?{...b,x:b.x-pivot.x,y:b.y-pivot.y}:null;};
       slice('origin',{x:0,y:0,w:1,h:1});
@@ -87,10 +96,9 @@ function build(name,cfg){
       if(asset){
         for(const landmark of ['seat','rein']){
           const [x,y]=asset[landmark];
-          slice(landmark,{x:x-px,y:y-py,w:1,h:1});
+          slice(landmark,{x:x-origin,y:y-py,w:1,h:1});
         }
       }else if(t==='ride')slice('seat',{x:2,y:-25,w:1,h:1});
-      if(name==='maelis'&&pose===11)json.meta.gems[index]=gem(pic,px,py);
       index++;
     });
     json.meta.frameTags.push({name:t,from:first,to:index-1,direction:'forward'});
@@ -99,8 +107,13 @@ function build(name,cfg){
   for(const {pic,x,y} of packed)PNG.bitblt(pic,sheet,0,0,pic.width,pic.height,x,y);
   json.meta.size={w:sheet.width,h:sheet.height};
   for(const [name,keys] of Object.entries(slices))if(keys.length)json.meta.slices.push({name,keys});
-  save(sheet,output+name+'.png');
-  fs.writeFileSync(output+name+'.json',JSON.stringify(json)+'\n');
-  console.log(name,index,'frames');
+  save(sheet,output+sheetName+'.png');
+  fs.writeFileSync(output+sheetName+'.json',JSON.stringify(json)+'\n');
+  console.log(sheetName,index,'frames');
 }
-for(const [name,cfg] of Object.entries(cast))build(name,cfg);
+for(const [name,cfg] of Object.entries(cast)){
+  const views={1:drawings(name,cfg,false)};
+  if(left[name])views[-1]=drawings(name,cfg,true);
+  build(name,cfg,views,1);
+  if(left[name])build(name,cfg,views,-1);
+}

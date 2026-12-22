@@ -2,7 +2,7 @@ const {read,key,blank}=require('./pixels.cjs');
 
 // Flood-fill so an outstretched sword can cross the nominal cell boundary.
 // Assign each full silhouette by its center, independently of weapon reach.
-module.exports=function extract(name){
+module.exports=function extract(name,cols=name==='hog'?4:5,rows=name==='hog'?3:5){
   const image=key(read(__dirname+'/source/'+name+'.png'));
   const {width:w,height:h,data}=image;
   const seen=new Uint8Array(w*h), todo=new Int32Array(w*h), groups=[];
@@ -25,7 +25,6 @@ module.exports=function extract(name){
     }
     groups.push({size,x:(x0+x1)/2,y:(y0+y1)/2,sprite});
   }
-  const cols=name==='hog'?4:5,rows=name==='hog'?3:5;
   groups.sort((a,b)=>b.size-a.size);
   const major=groups.slice(0,cols*rows).sort((a,b)=>a.y-b.y);
   const ordered=[];

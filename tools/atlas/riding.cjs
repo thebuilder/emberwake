@@ -1,18 +1,21 @@
 const {read, key, crop, scale, blank, PNG} = require('./pixels.cjs');
 
+const {flip}=require('./views.cjs');
+const leftSheet=key(read(__dirname+'/source/riders-left.png'));
+const newSheet=key(read(__dirname+'/source/riders-new.png'));
 const riders = key(read(__dirname+'/source/riders.png'));
 // Each row has a constant scale and three drawings: seated, cantering, braced.
 // Coordinates are hip, rein hand and stirrup in the artist's sheet.
 const poses = {
-  vael: [.273, [
-    [149,211,247,177,183,300],
-    [460,211,571,178,489,300],
-    [787,211,915,195,818,300],
+  vael: [.163, [
+    [236,317,398,235,299,470],
+    [729,317,905,235,787,470],
+    [1233,317,1466,253,1294,470],
   ]],
-  torvin: [.252, [
-    [140,522,251,487,174,607],
-    [451,522,584,489,484,607],
-    [779,522,924,501,810,607],
+  torvin: [.155, [
+    [224,808,408,720,290,957],
+    [718,808,926,723,780,957],
+    [1218,808,1471,746,1275,957],
   ]],
   maelis: [.266, [
     [148,827,246,787,181,924],
@@ -31,14 +34,51 @@ const poses = {
   ]],
 };
 
+// The opposite profile puts the rein fist in front of the torso and
+// carries the weapon in the far hand. Columns have independent crop bounds.
+const leftPoses={
+  vael:[.258,[
+    [157,198,133,164,119,294],
+    [448,198,415,168,441,294],
+    [762,198,716,176,778,294],
+  ]],
+  torvin:[.242,[
+    [162,509,128,473,118,601],
+    [459,509,425,474,437,601],
+    [768,509,739,483,770,601],
+  ]],
+  maelis:[.263,[
+    [149,817,115,770,111,921],
+    [451,817,408,780,437,921],
+    [766,821,733,787,772,921],
+  ]],
+  sirra:[.264,[
+    [146,1141,116,1100,107,1242],
+    [449,1141,404,1105,434,1242],
+    [770,1141,727,1114,785,1242],
+  ]],
+  gnasher:[.213,[
+    [151,1461,111,1419,121,1556],
+    [463,1461,404,1429,441,1556],
+    [774,1464,715,1438,773,1556],
+  ]],
+};
+
 // Draw the boot iron on the rider so it can move with the heel.
-function rider(name,i) {
-  const [k,frames]=poses[name];
+function rider(name,i,facing) {
+  const left=facing<0, large=!left && ['vael','torvin'].includes(name);
+  const [k,frames]=(left?leftPoses:poses)[name];
   const [x,y,handX,handY,bootX,bootY]=frames[i];
-  const left=i*323, top=Math.floor(y/323)*323;
-  const src=scale(crop(riders,left,top,323,323),Math.round(323*k));
-  const map=v=>Math.round(v*src.width/323);
-  const sx=map(x-left), sy=map(y-top);
+  const sheet=left?leftSheet:large?newSheet:riders;
+  const cols=left?(name==='maelis'?[0,258,575,970]:[0,274,571,970]):large?[0,480,984,1536]:[0,323,646,969];
+  const rows=left?[0,315,627,948,1266,1620]:large?[0,505,1024]:[0,323,646,969,1292,1615];
+  const row=rows.findIndex(v=>v>y)-1;
+  const x0=cols[i], y0=rows[row], width=cols[i+1]-x0;
+  let src=scale(crop(sheet,x0,y0,width,rows[row+1]-y0),Math.round(width*k));
+  if(left)src=flip(src);
+  const mapX=v=>Math.round((left?cols[i+1]-v:v-x0)*src.width/width);
+  const mapY=v=>Math.round((v-y0)*src.width/width);
+  const sx=mapX(x), sy=mapY(y);
   const w=src.width,h=sy+30;
   const pic=blank(w,h);
   PNG.bitblt(src,pic,0,0,w,Math.min(src.height,h),0,0);
@@ -50,7 +90,7 @@ function rider(name,i) {
       pic.data.set([22,11,26,255],p);
     }
   }
-  const bx=map(bootX-left),by=map(bootY-top);
+  const bx=mapX(bootX),by=mapY(bootY);
   const iron=['  #$#  ','  #+#  ',' #$#   ',' #+#  +',' #$++++','  #####'];
   const colors={'#':0x271323,'+':0xc27a28,'$':0xffdb70};
   for(let row=0;row<iron.length;row++)for(let col=0;col<iron[row].length;col++){
@@ -59,7 +99,7 @@ function rider(name,i) {
     const pos=((by+row-4)*w+bx+col-2)*4;
     pic.data.set([c>>16,(c>>8)&255,c&255,255],pos);
   }
-  return {pic,px:sx+2,py:sy+27,seat:[sx,sy+2],rein:[map(handX-left),map(handY-top)]};
+  return {pic,px:sx+2,py:sy+27,seat:[sx,sy+2],rein:[mapX(handX),mapY(handY)]};
 }
 
 // These are actual pixel landmarks on each boar drawing at gameplay scale.
