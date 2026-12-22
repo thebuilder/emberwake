@@ -1,70 +1,6 @@
-import vaelArt from './art/vael.json';
-import vaelPng from './art/vael.png';
-// Procedural placeholder art, packed as REAL sprite sheets.
-//
-// Every character is drawn as a little puppet (hip, torso, head, two arms, two legs, weapon)
-// posed frame by frame. Each sheet is exported exactly the way Aseprite exports one with
-// "JSON Hash", "Tags" and "Slices" switched on:
-//   frames{}          one rect + duration (ms) per frame
-//   meta.frameTags[]  one tag per animation (idle, walk, atk1 ...)
-//   meta.slices[]     per-frame boxes: "hurt" (can be hit), "hit" (deals damage),
-//                     "origin" (pivot = the feet), "seat" (rider hip, ride frames only)
-// The game only ever reads that PNG + JSON pair, so hand-drawn sheets drop straight in.
 import { Assets, Spritesheet, Texture } from 'pixi.js';
 
 import { Grid, K, M, add, box, dn, kb, kp, ramp, shade } from './grid.js';
-import { CHARS, humanFrames } from './puppet.js';
-export { CHARS };
-
-// ------------------------------------------------------------------------- the boar mount
-export const HOG = { W: 84, H: 56 };
-function drawHog(f) {
-  const { W, H } = HOG;
-  const g = new Grid(W, H);
-  const gy = H - M;
-  const cx = W / 2 - 4 + (f.x || 0), cy = gy - 15 + (f.y || 0) - (f.bob || 0);
-  const hide = '#7a4e38', belly = '#a87a58', brist = '#3e2620', hoof = '#2a1a16';
-  const legX = [-14, -7, 8, 14], ph = f.legs || [0, 0, 0, 0];
-  const legDraw = (i, dim) => {
-    const lx = legX[i], a = ph[i], top = [cx + lx, cy + 4], knee = add([cx + lx, cy + 9], dn(a), 1), foot = add(knee, dn(a * 0.6), 6);
-    g.capsule(top, knee, 3, 2.2, ramp(hide, dim)); g.capsule(knee, foot, 2, 1.6, ramp(hide, dim)); g.capsule(foot, add(foot, [1.5, 0.5]), 1.6, 1.4, ramp(hoof, dim));
-  };
-  legDraw(0, 0.68); legDraw(2, 0.68);
-  g.capsule([cx - 18, cy - 3], [cx - 23, cy + 1], 0.8, 0.5, ramp(hide)); // tail
-  g.blob([cx, cy], 19, 11, ramp(hide));
-  g.blob([cx + 2, cy + 6], 14, 4, ramp(belly), false);
-  for (let i = -16; i <= 12; i += 2.5) g.capsule([cx + i, cy - 8 - Math.abs(i) * 0.05], [cx + i - 3, cy - 13 - ((i * 7 + 40) % 4)], 1, 0.3, ramp(brist));
-  // saddle and strap
-  g.capsule([cx - 3, cy - 8], [cx - 3, cy + 5], 0.7, 0.7, ramp('#3a2a1c'));
-  g.poly([[cx - 9, cy - 13], [cx + 6, cy - 13], [cx + 5, cy - 8], [cx - 8, cy - 8]], ramp('#8a2a2a'));
-  g.stroke([cx - 8, cy - 9], [cx + 5, cy - 9], '#d8a84a', 2);
-  legDraw(1, 1); legDraw(3, 1);
-  const hx = cx + 21 + (f.hx || 0), hy = cy - 1 + (f.hy || 0);
-  g.capsule([cx + 12, cy - 2], [hx, hy], 9, 7.5, ramp(hide));
-  g.capsule([hx + 3, hy + 2], [hx + 8, hy + 3.5], 4, 3.4, ramp('#b88270'));
-  g.poly([[hx - 4, hy - 5], [hx - 8, hy - 12], [hx - 1, hy - 7]], ramp(hide));
-  g.capsule([hx + 6, hy + 5], [hx + 9.5, hy - 2.5], 1, 0.35, ramp('#f2ead6'));
-  g.outline();
-  g.dot(hx + 2, hy - 2.5, '#ff4a2a', 2); g.dot(hx + 10, hy + 3, '#2a1010', 2);
-  const hurt = box(cx - 20, cy - 12, cx + 30, gy);
-  const hit = f.hit ? box(hx, hy - 8, hx + 14, hy + 8) : null;
-  return { g, hurt: kb(hurt), hit: kb(hit), saddle: kb(box(cx - 1, cy - 13, cx, cy - 12)), pivot: kp({ x: Math.round(W / 2), y: gy }) };
-}
-function hogAnims() {
-  const run = (i) => { const a = Math.sin((i / 4) * Math.PI * 2) * 35; return [a, -a, -a, a]; };
-  return {
-    idle: [0, 1].map((i) => ({ f: { bob: i, legs: [0, 0, 0, 0] }, d: 260 })),
-    run: [0, 1, 2, 3].map((i) => ({ f: { bob: i % 2, legs: run(i) }, d: 80 })),
-    gore: [
-      { f: { x: -3, hx: -2, hy: 2, legs: [-20, -20, 20, 20] }, d: 120 },
-      { f: { x: 4, hx: 3, hy: 3, legs: [40, 30, -30, -30], hit: 1 }, d: 110 },
-      { f: { x: 5, hx: 2, hy: -2, legs: [30, 30, -20, -20], hit: 1 }, d: 110 },
-      { f: { legs: [0, 0, 0, 0] }, d: 120 },
-    ],
-    hurt: [{ f: { x: -2, hy: -3, legs: [-20, 10, -10, 20] }, d: 200 }],
-  };
-}
-
 // ------------------------------------------------------------------------- effects
 function fxFrames() {
   const F = [];
@@ -163,15 +99,6 @@ function pack(name, W, H, frames) {
 }
 
 export function generateSheet(name) {
-  if (CHARS[name]) {
-    const S = CHARS[name];
-    return pack(name, Math.round(S.W * K), Math.round(S.H * K), humanFrames(S));
-  }
-  if (name === 'hog') {
-    const A = hogAnims(), frames = [];
-    for (const tag in A) A[tag].forEach((fr) => { const r = drawHog(fr.f); frames.push({ tag, d: fr.d, ...r }); });
-    return pack(name, Math.round(HOG.W * K), Math.round(HOG.H * K), frames);
-  }
   const src = name === 'fx' ? fxFrames() : pillarFrames();
   return pack(name, Math.round(src.S * K), Math.round(src.H * K), src.F.map((f) => ({ ...f, pivot: kp(f.pivot), hit: f.hit ? kb(box(4, 0, 28, src.H)) : null })));
 }
@@ -179,8 +106,11 @@ export function generateSheet(name) {
 // ------------------------------------------------------------------------- loading
 // A loaded sheet: { anims: {tag: FrameObject[]}, boxes: {tag: [{hurt, hit, seat}]}, frameW, frameH }
 // Boxes are stored relative to each frame's pivot (the feet), so flipping is just x -> -x.
-// drawn sheets that replace the generated placeholder (built by tools/codex_import.py)
-const ART = { vael: { json: vaelArt, url: vaelPng } };
+const art = import.meta.glob('./art/arcade/*.json',{eager:true,import:'default'});
+const urls = import.meta.glob('./art/arcade/*.png',{eager:true,import:'default'});
+const ART = Object.fromEntries(Object.entries(art).map(([file,json]) => [
+  file.split('/').pop().split('.')[0], {json,url:urls[file.replace('.json','.png')]}
+]));
 export async function loadSheet(name) {
   let json, texture;
   if (import.meta.env.DEV) {
@@ -196,6 +126,11 @@ export async function loadSheet(name) {
     texture = Texture.from(img);
   }
   let canvas = null;
+  if (texture) {
+    canvas=document.createElement('canvas');
+    canvas.width=texture.width;canvas.height=texture.height;
+    canvas.getContext('2d').drawImage(texture.source.resource,0,0);
+  }
   if (!json) { const g = generateSheet(name); json = g.json; canvas = g.canvas; texture = Texture.from(g.canvas); }
   texture.source.scaleMode = 'nearest';
   const sheet = new Spritesheet(texture, json);
@@ -219,7 +154,7 @@ export async function loadSheet(name) {
       tex.defaultAnchor = { x: px / fr.sourceSize.w, y: py / fr.sourceSize.h };
       anims[tag.name].push({ texture: tex, time: fr.duration || 100 });
       const rel = (k) => (k ? { x: k.bounds.x - px, y: k.bounds.y - py, w: k.bounds.w, h: k.bounds.h } : null);
-      boxes[tag.name].push({ hurt: rel(sliceAt('hurt', i)), hit: rel(sliceAt('hit', i)), seat: rel(sliceAt('seat', i)) });
+      boxes[tag.name].push({ hurt: rel(sliceAt('hurt', i)), hit: rel(sliceAt('hit', i)), seat: rel(sliceAt('seat', i)), gem: json.meta.gems?.[i] });
     }
   }
   return { name, anims, boxes, json, canvas };

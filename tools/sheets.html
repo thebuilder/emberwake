@@ -1,8 +1,8 @@
 <!doctype html><body style="background:#556;margin:0">
 <script type="module">
-import { generateSheet } from '../src/sprites.js';
+import { loadSheet } from '../src/sprites.js';
 for (const n of ['vael','torvin','sirra','maelis','gnasher','hollow','ironjaw','warlord','hog','fx','pillar']) {
-  const g = generateSheet(n); const c = g.canvas; c.style.cssText='image-rendering:pixelated;display:block;margin:4px;width:'+(c.width*2)+'px';
+  const g = await loadSheet(n); const c = g.canvas; c.style.cssText='image-rendering:pixelated;display:block;margin:4px;width:'+(c.width*2)+'px';
   // draw boxes overlay
   const ctx=c.getContext('2d'); const keys=Object.keys(g.json.frames);
   if (location.hash==='#boxes') for (const s of g.json.meta.slices) { if(s.name==='origin')continue; ctx.strokeStyle=s.name==='hit'?'red':s.name==='hurt'?'#3af':'#3f8'; for (const k of s.keys){ if(!k.bounds.w)continue; const f=g.json.frames[keys[k.frame]].frame; ctx.strokeRect(f.x+k.bounds.x+.5,f.y+k.bounds.y+.5,k.bounds.w-1,k.bounds.h-1);} }

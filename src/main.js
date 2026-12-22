@@ -319,7 +319,7 @@ class Fighter {
           const barrel = barrelInReach(cargo,this,dir);
           if (barrel) {
             this.face=dir; this.t=this.vx=this.vy=this.grabT=0;
-            this.state='toss'; this.show('getup',0);
+            this.state='toss'; this.show('land',0);
             startLift(barrel,this,dir); sfx('grab'); break;
           }
         }
@@ -337,7 +337,7 @@ class Fighter {
         const dx = this.x - prevX, dy = this.y - prevY;
         const moving = dx !== 0 || dy !== 0;
         this.state = moving ? 'walk' : 'idle';
-        this.play(!moving ? 'idle' : run ? 'run' : 'walk', true);
+        if (moving || this.tag !== 'land' || this.animDone) this.play(!moving ? 'idle' : run ? 'run' : 'walk', true);
         const g = this.grabbable(); // walking or running into a foe grabs them
         this.grabT = g ? this.grabT + dt : 0;
         if (g && this.grabT > 0.12) { this.grabT = 0; return this.startGrab(g); }
@@ -470,7 +470,7 @@ class Fighter {
           smashNear(this,this.x,this.y,this.atkTag === 'plunge' ? 42 : 9,10);
           this.z = 0; fx('dust', this.x, this.y, { front: false }); sfx('land');
           if (this.atkTag === 'plunge') { shake(5); groundBurst(this.x, this.y); this.state = 'atk'; this.atkTag = null; this.play('getup'); this.animDone = false; this.vx = 0; }
-          else { this.state = 'idle'; this.atkTag = null; }
+          else { this.state = 'idle'; this.atkTag = null; this.play('land'); }
         }
         break;
       }
@@ -1138,12 +1138,15 @@ let cardT = 0;
 function drawCards(dt) {
   cardT += dt;
   for (const c of cards) {
-    const sh = SHEETS[c.dataset.sheet], frames = sh.anims[c.parentElement.classList.contains('sel') ? 'atk1' : 'idle'];
-    const i = Math.floor(cardT * 7) % frames.length, t = frames[i].texture, fr = t.frame;
-    const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, c.width, c.height);
-    const src = t.source.resource;
-    const k = Math.min(c.width / fr.width, c.height / fr.height) * (fr.width > 150 ? 1.35 : 1), w = fr.width * k, h = fr.height * k;
-    ctx.drawImage(src, fr.x, fr.y, fr.width, fr.height, (c.width - w) / 2, c.height - h, w, h);
+    const {idle,atk1}=SHEETS[c.dataset.sheet].anims;
+    const frames=c.parentElement.classList.contains('sel') ? [...idle,...atk1] : idle;
+    let ms=cardT*1000 % frames.reduce((sum,f)=>sum+f.time,0);
+    const t=frames.find(f=>(ms-=f.time)<0).texture, fr=t.frame;
+    const ctx=c.getContext('2d');
+    ctx.imageSmoothingEnabled=false;
+    ctx.clearRect(0,0,c.width,c.height);
+    ctx.drawImage(t.source.resource,fr.x,fr.y,fr.width,fr.height,
+      c.width/2-Math.round(t.defaultAnchor.x*fr.width),c.height-4-fr.height,fr.width,fr.height);
   }
 }
 

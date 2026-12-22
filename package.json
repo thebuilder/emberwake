@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node inline.mjs",
-    "check": "node --test tools/*.test.mjs"
+    "check": "node --test tools/*.test.mjs",
+    "sprites": "node tools/atlas/scenery.cjs && node tools/atlas/build.cjs"
   },
   "dependencies": {
     "pixi.js": "8.23.0"
