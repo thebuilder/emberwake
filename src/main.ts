@@ -1722,7 +1722,9 @@ function update(dt: number) {
         spawn(q.k, q.side);
         active++;
       }
-      const left = active > 0 || S.queue.some((q) => !q.done);
+      // The result waits for the last bodies to land, because that is when their points are paid.
+      const falling = w.boss && fighters.some((f) => f.team === 1 && f.state !== 'dead');
+      const left = active > 0 || falling || S.queue.some((q) => !q.done);
       if (!left) {
         S.lock = null;
         if (w.boss) { S.mode = 'clear'; S.clearT = 0; banner('STAGE CLEAR', 99); showResult(); }

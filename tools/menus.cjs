@@ -91,6 +91,7 @@ const fight=(page,until=99)=>page.evaluate(until=>{
   await waitShown(page,'clear');await shot(page,'clear');
   const rank=await page.textContent('#rank');assert.match(rank,/^[BCD]$/,'a run from a checkpoint earns a B at most');
   const after=await saved(page);assert.equal(after.stages.ashen.checkpoint,0);assert.ok(after.stages.ashen.best>0);
+  assert.equal(after.stages.ashen.best,Number(await page.textContent('#finalscore')),'the saved best is the score on screen');
   await page.click('#upgrade2');await waitShown(page,'forge');await shot(page,'forge');
   await page.click('#buy-might');await page.click('#forge [data-hero=vael]');await page.click('#buy-vigor');
   const bought=await saved(page);assert.equal(bought.renown,after.renown-4);
