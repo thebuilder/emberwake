@@ -92,7 +92,7 @@ function playthrough({hero,skill,seed}){
     const box=g.cargo.some(c=>c.state==='solid'&&Math.abs(c.x-p.x)<42&&Math.abs(c.y-p.y)<11);
     if(near||p.mount&&foes.some(e=>Math.abs(e.y-p.y)<14&&Math.abs(e.x-p.x)<130)||box&&!foes.length)tap();
   });
-  return {hero,fights,clear:g.S.mode==='clear',wave:g.S.wave,x:Math.round(p.x),y:Math.round(p.y)};
+  return {hero,fights,clear:g.S.mode==='clear',rank:g.S.mode==='clear'?document.getElementById('rank').textContent:'-',wave:g.S.wave,x:Math.round(p.x),y:Math.round(p.y)};
 }
 
 const avg=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
@@ -116,6 +116,7 @@ const avg=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
     const all=done.filter(d=>d.skill===skill);
     console.log(`\n${skill}: finished ${all.filter(d=>d.clear).length}/${all.length}; within three lives ${all.filter(d=>d.clear&&d.fights.reduce((s,f)=>s+f.deaths,0)<3).length}`);
     const stuck=all.filter(d=>!d.clear); if(stuck.length)console.log('  unfinished',stuck.map(d=>`${d.hero}@${d.wave}:${d.x},${d.y}`).join(' '));
+    console.log('ranks',['S','A','B','C','D'].map(r=>r+' '+all.filter(d=>d.rank===r).length).join(', '));
     console.log('fight  secs  dmg blind  deaths  hits  burst  peak  crowd  quiet  hpIn  by');
     const waves=Math.max(...all.flatMap(d=>d.fights.map(f=>f.wave)))+1;
     for(let w=0;w<waves;w++){

@@ -4,9 +4,13 @@ import 'pixi.js/unsafe-eval';
 import { AnimatedSprite, Application, Container, Graphics, Sprite, Texture, TextureSource, Ticker, TilingSprite } from 'pixi.js';
 import { loadLeft, loadSheet } from './sprites.ts';
 import * as BG from './bg.ts';
-import { sfx as playSfx, unlock, music, ambience } from './audio.ts';
+import { sfx as playSfx, unlock, music, ambience, hush } from './audio.ts';
 import { net, initNet, hostGame, joinGame, leaveGame, netSend, netPeers, setLobbyHero } from './net.ts';
 
+import { levels, readLevels, record, save, writeSave } from './save.ts';
+import { finishStage, newRun, reachFight, upgraded } from './progress.ts';
+import { clearCursor, closeForge, moveCursor, openForge, openMenu, pressCursor } from './menu.ts';
+import { pollPad } from './gamepad.ts';
 import type { Sheet } from './sprites.ts';
 import type { Cargo } from './road-cargo.ts';
 import type { Rect, Point } from './grid.ts';
@@ -19,6 +23,7 @@ type Attacker = Point & {face:number;team:number;hs?:number};
 type Damage = {dmg:number; down?:boolean|number; big?:boolean|number; push?:number};
 interface Definition {
   name?:string; title?:string; hp:number; speed:[number,number]; run:number; jump:number;
+  power?:number; // damage multiplier from upgrades
   combo:string[]; ride?:number; magic?:'fire'|'rock'|'bolt'|'hex'; magicPower?:number;
   mat:string; score?:number; boss?:number; heavyGrab?:number; poise?:number; startShards?:number;
   atk:Record<string,Damage>; drop?:{shard?:number;meat?:number};
@@ -54,6 +59,9 @@ const VH = BG.VH;
 let VW:number = BG.VW; // view width in game pixels: grows to fill wide phone screens (see fit())
 const TOP = 156, BOT = 232; // walkable depth band (feet y)
 const STAGE = 2700;
+const STAGE_ID = 'ashen'; // key for saved records
+const PAR = 200; // seconds before the stage rank drops
+const HIT_MEMORY = 1.5; // seconds without a hit before the count toward a knockdown resets
 const G = 620; // gravity px/s^2
 const BOAR_TELL = 0.3; // seconds between an enemy boar's snort and its charge
 const CHARGE_DEPTH = 13; // Mordrake's charge hits exactly the lane it paints
@@ -201,6 +209,7 @@ const S:GameState = { camT:0, flashA:0, kick:0, zoom:0, zoomAt:[0,0], slow:0, ma
 const fighters:Fighter[] = [], hogs:Hog[] = [], items:Pickup[] = [], fxs:FxSprite[] = [];
 let player:Fighter|null = null; // the hero this screen controls
 let mate:Fighter|null = null; // the other hero in online co-op
+let run = newRun(); // what the stage rank is based on
 const heroes:Fighter[] = []; // every player-controlled fighter
 let uid = 1;
 
@@ -255,6 +264,7 @@ export class Fighter {
   hp:number; inv:number; hs:number; stun:number; poise:number; flashT:number;
   holdT:number; grabT:number; dashCd:number; slowT:number; stunT:number;
   hexT:number; hexTick:number; hexDps:number; hexBy:Fighter|null; armorT:number;
+  hitMemory=0;
   juggle:number; pullT:number; pullX:number; pullY:number;
   open:number; warn:number; tell:number; stagger:number; next!:string; teleT!:number; skidT!:number;
   intent:Intent; step:number; buffer:boolean; comboLimit:number;
@@ -303,21 +313,23 @@ export class Fighter {
   hitBox() { return !this.castingBolt && ['atk', 'dash', 'jump', 'bdash'].includes(this.state) && this.atkTag ? this.wbox(this.frame.hit) : null; }
   hurtBox() { return this.wbox(this.frame.hurt); }
   get alive() { return this.state !== 'dead' && this.hp > 0; }
+  get power() { return this.def.power ?? 1; }
   get free() { return FREE.includes(this.state); }
   get hittable() { return this.alive && this.inv <= 0 && ((this.juggle > 0 && this.state === 'down' && this.z > 6) || !['down', 'getup', 'magic', 'throw', 'roar'].includes(this.state)); }
   newAttack(tag: string) { this.shot = false; this.atkTag = tag; this.hitSet.clear(); this.atkId = ++atkSerial; }
   foes() { return fighters.filter((f) => f.team !== this.team && f.alive && f.state !== 'down'); }
 
+  // a foe close behind and none ahead
+  get flanked() {
+    const fs = this.foes().filter((f) => Math.abs(f.y - this.y) < DEPTH + 2);
+    const behind = fs.some((f) => (f.x - this.x) * this.face < 0 && Math.abs(f.x - this.x) < 46);
+    const ahead = fs.some((f) => (f.x - this.x) * this.face > 0 && Math.abs(f.x - this.x) < 62);
+    return behind && !ahead;
+  }
   startAtk(n: number) {
     let tag = this.intent.heavy && this.sheet.anims.atk3 ? 'atk3' : this.def.combo[n - 1];
     if (this.intent.spin) tag = 'heavy';
-    // a foe close behind you and none ahead: swing backwards
-    if (this.team === 0 && n === 1) {
-      const fs = this.foes().filter((f) => Math.abs(f.y - this.y) < DEPTH + 2);
-      const behind = fs.some((f) => (f.x - this.x) * this.face < 0 && Math.abs(f.x - this.x) < 46);
-      const ahead = fs.some((f) => (f.x - this.x) * this.face > 0 && Math.abs(f.x - this.x) < 62);
-      if (behind && !ahead) tag = 'back';
-    }
+    if (this.team === 0 && n === 1 && this.flanked) tag = 'back';
     this.state = 'atk'; this.step = n; this.buffer = false; this.t = 0;
     this.newAttack(tag); this.play(tag, false, this.team === 0 ? this.def.kit?.quick || 1 : 1); this.vx = this.face * (tag === 'back' ? 0 : 40); this.vy = 0;
     // Only the first swing of a combo is announced. The rest follow at full speed.
@@ -361,7 +373,9 @@ export class Fighter {
   }
   takeHit(att: Attacker, data: Damage, cx: number, cy: number) {
     const stone = this.armorT > 0;
-    const dmg = stone ? Math.ceil(data.dmg * 0.5) : data.dmg;
+    const raw = data.dmg * (att instanceof Fighter ? att.power : 1);
+    const dmg = stone ? Math.ceil(raw * 0.5) : raw;
+    if (this.hero) run.taken += Math.min(this.hp, dmg) / this.def.hp;
     this.hp = Math.max(0, this.hp - dmg);
     // stone skin, or Torvin mid-charge: the blow lands but does not stop him
     if (this.team === 0 && this.hp > 0 && !data.big && (stone || (this.state === 'dash' && this.def.kit?.dash.armor))) {
@@ -396,7 +410,7 @@ export class Fighter {
     if (this.poise > 0 && this.state !== 'hurt') { this.poise--; return; }
     this.poise = this.def.poise || 0;
     if (this.state === 'jump') { this.knockdown(dir, 0.6); return; }
-    this.stun++;
+    this.stun++; this.hitMemory = HIT_MEMORY;
     if (this.stun >= 4) { this.knockdown(dir); return; }
     this.state = 'hurt'; this.t = 0; this.atkTag = null; this.warn = 0; this.vx = dir * (data.push || 80); this.vy = 0; this.play('hurt');
   }
@@ -433,6 +447,7 @@ export class Fighter {
     if (this.hs > 0) { this.hs -= dt; return; }
     this.t += dt; this.inv = Math.max(0, this.inv - dt); this.dashCd = Math.max(0, this.dashCd - dt);
     if (this.open > 0) this.open -= dt;
+    if (this.stun && (this.hitMemory -= dt) <= 0) this.stun = 0;
     if (this.tell > 0 && this.state === 'atk') {
       this.tell -= dt;
       if (this.tell <= 0) { this.warn = 0; this.swing(); }
@@ -454,7 +469,8 @@ export class Fighter {
         if (I.jump) return this.startJump();
         if (I.atk && this.hero) {
           const dir = Math.sign(I.mx) || this.face;
-          const barrel = barrelInReach(cargo,this,dir);
+          // Turning away from a foe to lift a barrel would hand it a free hit. Steer toward the barrel to insist.
+          const barrel = (I.mx || !this.flanked) && barrelInReach(cargo,this,dir);
           if (barrel) {
             this.face=dir; this.t=this.vx=this.vy=this.grabT=0;
             this.state='toss'; this.show('land',0);
@@ -515,7 +531,9 @@ export class Fighter {
           if (this.castingBolt && fr === 1 && !this.shot) {
             this.shot = true;
             const gem = this.frame.gem;
-            bolts.push(hexBolt(this, fin ? 'combo' : this.charged ? 'charged' : 'early', gem));
+            const bolt = hexBolt(this, fin ? 'combo' : this.charged ? 'charged' : 'early', gem);
+            bolt.dmg *= this.power;
+            bolts.push(bolt);
             sfx('magic_hex');
           }
           if (this.atkTag === 'heavy' && this.charged && fr === 1 && !this.shot) {
@@ -651,7 +669,7 @@ export class Fighter {
         this.holdOther(22, 0);
         if (entered && fr === 1 && e) {
           const d = this.def.atk.knee;
-          e.hp = Math.max(0, e.hp - d.dmg); S.score += d.dmg * 10;
+          e.hp = Math.max(0, e.hp - d.dmg * this.power); S.score += Math.round(d.dmg * this.power * 10);
           impact(e, this, e.x - this.face * 4, e.y - 26, this.face, false, false);
           if (e.hp <= 0) { this.held = null; e.heldBy = null; e.knockdown(this.face, 1.1); }
         }
@@ -667,7 +685,7 @@ export class Fighter {
           if (entered && fr === 2) {
             this.held = null; e.heldBy = null;
             const d = this.def.atk.throw;
-            e.hp = Math.max(0, e.hp - d.dmg); S.score += d.dmg * 10;
+            e.hp = Math.max(0, e.hp - d.dmg * this.power); S.score += Math.round(d.dmg * this.power * 10);
             e.knockdown(this.face * this.throwDir, 1.45); e.z = 40; e.vz = 120; e.thrown = this; e.thrownHits = new Set();
             shake(4); sfx('heavy');
           }
@@ -683,7 +701,6 @@ export class Fighter {
         if (I.magic && this.team === 0 && S.shards > 0) return this.startMagic();
         this.vx *= Math.pow(0.01, dt); this.move(dt);
         if (this.t > 0.32) { this.state = 'idle'; }
-        if (this.t > 0.9) this.stun = 0;
         break;
       }
       case 'down': {
@@ -701,7 +718,7 @@ export class Fighter {
               this.bounce = 1; this.juggle = 0; this.vz = 85; this.z = 0.1; this.vx *= 0.4;
               shake(this.thrown ? 7 : this.def.boss ? 6 : 4); fx('dust', this.x, this.y, { front: false }); sfx('land');
               debris(this.x, this.y, 6, 0x8a6a56);
-              if (this.thrown) { const d = this.thrown.def.atk.thrown; this.hp = Math.max(0, this.hp - d.dmg * 0.5); this.thrown = null; groundBurst(this.x, this.y); }
+              if (this.thrown) { const d = this.thrown.def.atk.thrown; this.hp = Math.max(0, this.hp - d.dmg * this.thrown.power * 0.5); this.thrown = null; groundBurst(this.x, this.y); }
             } else {
               this.vx = 0; this.t = 0;
               if (this.hp <= 0) this.play('death');
@@ -1170,7 +1187,7 @@ function castMagic(caster: Fighter, lvl: number) {
     const dur = 3 + lvl;
     targets.forEach((t, i) => setTimeoutGame(0.1 + i * 0.06, () => {
       fx('hex', t.x, t.y + 1, { sheet: 'pillar', front: false, scale: 0.8 });
-      t.hexT = dur; t.slowT = Math.max(t.slowT, dur); t.hexDps = (2.5 + lvl * 1.2) * pow; t.hexBy = caster; t.hexTick = 0.3; t.flashT = 0.1;
+      t.hexT = dur; t.slowT = Math.max(t.slowT, dur); t.hexDps = (2.5 + lvl * 1.2) * pow * caster.power; t.hexBy = caster; t.hexTick = 0.3; t.flashT = 0.1;
     }));
   } else {
     // Fire rain: the old screen-clearer. Everything on screen is struck and floored.
@@ -1319,22 +1336,59 @@ function spawn(kind: string, side: number): Fighter {
 
 // ------------------------------------------------------------------ input
 const keys:Record<string,boolean> = {}, input = { atkHeld:false, atk: false, jump: false, magic: false, run: false, stick: [0, 0] };
+const pad = { mx: 0, my: 0, run: false, hold: false }; // controller, see readPad()
 let lastTap = { dir: 0, t: 0 };
 const KEYMAP:Record<string,Action> = { KeyJ: 'atk', KeyZ: 'atk', KeyK: 'jump', KeyX: 'jump', Space: 'jump', KeyL: 'magic', KeyC: 'magic' };
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
   unlock();
+  if (openMenu()) {
+    const row = ['ArrowDown', 'KeyS'].includes(e.code) ? 1 : ['ArrowUp', 'KeyW'].includes(e.code) ? -1 : 0;
+    const side = ['ArrowRight', 'KeyD'].includes(e.code) ? 1 : ['ArrowLeft', 'KeyA'].includes(e.code) ? -1 : 0;
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // browser shortcuts
+    if (row || side) menuStep(side, row);
+    else if (e.code === 'Enter') pressCursor();
+    else if (e.code === 'Escape' || e.code === 'KeyP') menuBack();
+    else if (e.code !== 'Space') return;
+    e.preventDefault();
+    return;
+  }
   keys[e.code] = true;
   if (KEYMAP[e.code]) { input[KEYMAP[e.code]] = true; e.preventDefault(); }
   const d = e.code === 'ArrowRight' || e.code === 'KeyD' ? 1 : e.code === 'ArrowLeft' || e.code === 'KeyA' ? -1 : 0;
   if (d) { const now = performance.now(); input.run = lastTap.dir === d && now - lastTap.t < 260; lastTap = { dir: d, t: now }; }
-  if (e.code === 'Enter') menuConfirm();
-  if (S.mode === 'title' && d) pickHero(HEROES[(HEROES.indexOf(S.hero) + d + HEROES.length) % HEROES.length]);
-  if (e.code === 'KeyP' || e.code === 'Escape') { S.paused = !S.paused && S.mode === 'play'; playSfx('ui_pause'); }
+  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   if (e.code.startsWith('Arrow')) e.preventDefault();
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; const d = ['ArrowRight', 'KeyD', 'ArrowLeft', 'KeyA'].includes(e.code); if (d && !keys.ArrowRight && !keys.KeyD && !keys.ArrowLeft && !keys.KeyA) input.run = false; });
+// Letting go of everything: a key released while the page is in the background never reports it.
+function clearInput() {
+  for (const code in keys) keys[code] = false;
+  Object.assign(input, { atkHeld: false, atk: false, jump: false, magic: false, run: false, stick: [0, 0] });
+  Object.assign(pad, { mx: 0, my: 0, run: false, hold: false });
+  stickId = null; $('stickbase').classList.remove('on');
+}
+const attackHeld = () => !!(keys.KeyJ || keys.KeyZ || input.atkHeld || pad.hold);
+let menuT = 0; // how long the current menu has been open
+function readPad(dt: number) {
+  const p = pollPad(dt);
+  menuT = openMenu() ? menuT + dt : 0;
+  if (!p) { Object.assign(pad, { mx: 0, my: 0, run: false, hold: false }); document.body.classList.remove('gamepad'); return; }
+  if (p.active) document.body.classList.add('gamepad');
+  if (openMenu()) {
+    if (p.dir) menuStep(...p.dir);
+    // A jump pressed as the stage ends must not dismiss the result.
+    if (p.confirm) { if (menuT > 0.5) { unlock(); pressCursor(); } }
+    else if (p.back || (p.pause && S.mode === 'play')) menuBack();
+    else if (p.pause && menuT > 0.5) { unlock(); pressCursor(); }
+    return;
+  }
+  Object.assign(pad, { mx: p.mx, my: p.my, run: p.run, hold: p.hold });
+  for (const k of ['atk', 'jump', 'magic'] as const) if (p[k]) input[k] = true;
+  if (p.pause) togglePause();
+}
 function readMove() {
+  if (pad.mx || pad.my) return { mx: pad.mx, my: pad.my, run: pad.run };
   let mx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
   let my = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
   let run = input.run;
@@ -1375,23 +1429,84 @@ for (const [id, k] of [['bAtk', 'atk'], ['bJump', 'jump'], ['bMagic', 'magic']] 
   b.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
+addEventListener('touchstart', () => document.body.classList.remove('gamepad'), { passive: true });
 
 // ------------------------------------------------------------------ menus
+let castReady = false, startQueued: number|null = null; // the fight to start at once everything is loaded
+const startBtn = $('start') as HTMLButtonElement;
 function pickHero(h: string) {
   playSfx('ui_select');
   cardT = 0;
-  setLobbyHero(h);
+  setLobbyHero(h, levels(h));
   S.hero = h;
   document.querySelectorAll<HTMLElement>('#title [data-hero]').forEach((c) => {
     c.classList.toggle('sel', c.dataset.hero === h);
   });
 }
 document.querySelectorAll<HTMLElement>('.hero').forEach((c) => c.addEventListener('click', () => { unlock(); if (S.hero === c.dataset.hero && net.role !== 'guest') startGame(); else pickHero(c.dataset.hero!); }));
-$('start').addEventListener('click', () => { unlock(); if (net.role !== 'guest') startGame(); });
-$('again').addEventListener('click', () => { unlock(); if (net.role === 'guest') gIn[7]++; else toTitle(); });
+// The title opens on the cover. Its start button leads to the heroes, where the same button starts the fight.
+function showHeroes(on: boolean) { $('title').classList.toggle('home', !on); clearCursor(); drawTitle(); }
+const onCover = () => $('title').classList.contains('home');
+$('start').addEventListener('click', () => { unlock(); if (onCover()) { playSfx('ui_select'); showHeroes(true); } else if (net.role !== 'guest') startGame(); });
+$('back').addEventListener('click', () => { playSfx('ui_pause'); startQueued = null; if (net.role) quitNet(); showHeroes(false); });
+$('again').addEventListener('click', () => { unlock(); if (net.role === 'guest') gIn[7]++; else { toTitle(); showHeroes(true); } });
 $('cont').addEventListener('click', () => { unlock(); if (net.role === 'guest') gIn[7]++; else continueGame(); });
-$('pausebtn').addEventListener('click', () => { if (S.mode === 'play') { S.paused = !S.paused; playSfx('ui_pause'); } });
-function menuConfirm() { if (net.role === 'guest') { gIn[7]++; return; } if (S.mode === 'title') startGame(); else if (S.mode === 'over') continueGame(); else if (S.mode === 'clear') toTitle(); }
+$('pausebtn').addEventListener('click', togglePause);
+// A guest cannot stop the host's game, but can still open the menu for sound or to leave.
+let guestMenu = false;
+function togglePause() {
+  if (S.mode !== 'play') return;
+  if (net.role === 'guest') guestMenu = !guestMenu; else S.paused = !S.paused;
+  playSfx('ui_pause'); clearInput(); clearCursor(); disarm(); drawPause();
+}
+function drawPause() {
+  const guest = net.role === 'guest', open = S.mode === 'play' && (S.paused || guestMenu);
+  $('pause').hidden = !open;
+  document.body.classList.toggle('paused', open);
+  if (!open) return;
+  $('pausenote').textContent = !guest ? '' : S.paused ? 'The host paused the game' : 'The fight goes on while this is open';
+  $('resume').hidden = guest && S.paused;
+  $('restart').hidden = guest;
+}
+// Restart and quit throw progress away, so they take two presses.
+const armed = new Map<HTMLElement, string>();
+function disarm() { for (const [b, label] of armed) b.textContent = label; armed.clear(); }
+function confirmTwice(id: string, act: () => void) {
+  $(id).addEventListener('click', (e) => {
+    const b = e.currentTarget as HTMLElement;
+    if (armed.has(b)) { disarm(); clearCursor(); act(); return; }
+    disarm(); armed.set(b, b.textContent!); b.textContent = 'SURE?'; playSfx('ui_select');
+  });
+}
+$('resume').addEventListener('click', togglePause);
+confirmTwice('restart', () => startGame());
+confirmTwice('quit', () => { guestMenu = false; if (net.role === 'guest') quitNet(); else toTitle(); });
+$('leave').addEventListener('click', () => { if (net.role === 'guest') quitNet(); else toTitle(); });
+$('resumerun').addEventListener('click', () => { unlock(); startGame(record(STAGE_ID).checkpoint); });
+for (const id of ['upgrade', 'upgrade2']) $(id).addEventListener('click', () => { unlock(); playSfx('ui_select'); openForge(S.hero, () => { setLobbyHero(S.hero, levels(S.hero)); drawTitle(); }); });
+function drawTitle() {
+  startBtn.textContent = onCover() ? 'START GAME' : startQueued !== null && !castReady ? 'LOADING...' : 'FIGHT';
+  const { best, hero, rank, checkpoint } = record(STAGE_ID);
+  $('best').hidden = !best;
+  $('best').textContent = `BEST ${String(best).padStart(7, '0')} ${DEFS[hero]?.name?.toUpperCase() ?? ''}${rank ? ' · RANK ' + rank : ''}`;
+  $('resumerun').hidden = !checkpoint || net.role === 'guest';
+  $('resumerun').textContent = checkpoint >= WAVES.length - 1 ? 'CONTINUE: BOSS' : 'CONTINUE: FIGHT ' + (checkpoint + 1);
+  $('upgrade').textContent = save.renown ? `UPGRADES (${save.renown})` : 'UPGRADES';
+}
+function menuStep(side: number, row: number) {
+  if (openMenu() === $('title') && side && !onCover()) pickHero(HEROES[(HEROES.indexOf(S.hero) + side + HEROES.length) % HEROES.length]);
+  else moveCursor(row || side);
+}
+function menuBack() { if (openMenu() === $('forge')) closeForge(); else if (openMenu() === $('title')) { if (!onCover()) $('back').click(); } else if (openMenu() === $('pause') && !$('resume').hidden) togglePause(); }
+// Nobody is playing a page they cannot see. A co-op host only stops when the page is really hidden.
+function background() {
+  clearInput();
+  if (S.mode === 'play' && net.role !== 'guest' && !S.paused && (document.hidden || !net.role)) { togglePause(); if (net.role) { sendT = 0; hostSend(0); } }
+}
+addEventListener('blur', background);
+document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden) background(); });
+// player 2 pressed the button on the game over or stage clear screen
+function menuConfirm() { if (S.mode === 'over') continueGame(); else if (S.mode === 'clear') toTitle(); }
 
 // hero portraits on the title: draw the idle frames straight from the generated sheets
 const cards = [...document.querySelectorAll<HTMLCanvasElement>('.hero canvas')];
@@ -1422,27 +1537,32 @@ function clearWorld() {
   for (const s of fxs) s.destroy(); fxs.length = 0; timers.length = 0;
   bolts.length = 0;
 }
-let castReady = false, startQueued = false;
-function startGame() {
-  if (!castReady) { startQueued = true; startBtn.textContent = 'LOADING...'; return; }
+// from: the fight to continue at, 0 for a fresh run
+function startGame(from = 0) {
+  if (!castReady) { startQueued = from; showHeroes(true); return; }
   playSfx('ui_start');
-  clearWorld();
-  Object.assign(S, { mode: 'play', camX: 0, lock: null, wave: 0, queue: [], score: 0, lives: 2, shards: 1, boss: null, goT: 0, clearT: 0, time: 0, paused: false, magicT: 0, mark: null });
-  heroes.length = 0; mate = null; uid = 1; evq.length = 0;
-  player = addHero(S.hero, 80, 186);
+  clearWorld(); disarm(); clearInput();
+  run = newRun(!from);
+  // continue a short walk before the fight
+  const x = from ? WAVES[from].at - 200 : 80;
+  Object.assign(S, { mode: 'play', camX: clamp(x - VW * 0.42, 0, STAGE - VW), lock: null, wave: from, queue: [], score: 0, lives: 2, shards: 1, boss: null, goT: 0, clearT: 0, time: 0, paused: false, magicT: 0, mark: null });
+  heroes.length = 0; mate = null; evq.length = 0; // ids keep counting, so a co-op guest never mistakes a new fighter for an old one
+  player = addHero(S.hero, x, 186, levels(S.hero));
   S.shards = player.def.startShards || 1;
+  save.hero = S.hero; writeSave();
   $('title').hidden = true; $('over').hidden = true; $('clear').hidden = true; $('bossbar').hidden = true;
   $('hudname').textContent = DEFS[S.hero].name ?? '';
   banner('THE ASHEN ROAD', 2);
 }
-function addHero(kind: string, x: number, y: number) {
+function addHero(kind: string, x: number, y: number, own = readLevels(null)) {
   const h = new Fighter(HEROES.includes(kind) ? kind : 'vael', x, y, 0);
+  h.def = upgraded(h.def, own); h.hp = h.def.hp;
   h.hero = true; h.comboLimit = h.def.combo.length; h.buf = { atk: 0, jump: 0, magic: 0 }; h.mv = { mx: 0, my: 0, run: false, hold: false };
   fighters.push(h); heroes.push(h);
   return h;
 }
-function continueGame() { S.lives = 2; S.score = 0; $('over').hidden = true; S.mode = 'play'; for (const h of heroes) { h.out = false; respawn(h); } }
-function toTitle() { clearWorld(); heroes.length = 0; player = null; mate = null; S.mode = 'title'; $('title').hidden = false; $('clear').hidden = true; $('over').hidden = true; $('bossbar').hidden = true; }
+function continueGame() { run.full = false; S.lives = 2; S.score = 0; $('over').hidden = true; S.mode = 'play'; for (const h of heroes) { h.out = false; respawn(h); } }
+function toTitle() { clearWorld(); disarm(); showHeroes(!!net.role); Object.assign(S, { paused: false, boss: null, mark: null, lock: null, camX: 0 }); $('msg').hidden = true; heroes.length = 0; player = null; mate = null; S.mode = 'title'; $('title').hidden = false; $('clear').hidden = true; $('over').hidden = true; $('bossbar').hidden = true; }
 function respawn(h: Fighter) {
   h.hp = h.def.hp; h.state = 'jump'; h.z = 90; h.vz = 0; h.vx = 0; h.jatk = true; h.atkTag = null; h.tag = ''; h.play('fall');
   h.spr.visible = true; h.inv = 2.5; h.gone = false; h.x = clamp(h.x, S.camX + 30, S.camX + VW - 30);
@@ -1454,6 +1574,7 @@ function banner(text: string, sec: number) { $('msg').textContent = text; $('msg
 // ------------------------------------------------------------------ the frame
 function update(dt: number) {
   S.time += dt;
+  if (S.mode === 'play') run.time += dt;
   if (S.magicT > 0) S.magicT -= dt;
   for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) { const t = timers.splice(i, 1)[0]; t.fn(); }
 
@@ -1461,7 +1582,7 @@ function update(dt: number) {
   if (player) {
     const m = readMove();
     for (const k of ['atk', 'jump', 'magic'] as const) { if (input[k]) player.buf[k] = 0.15; input[k] = false; }
-    player.mv = { mx: m.mx, my: m.my, run: m.run, hold: !!(keys.KeyJ || keys.KeyZ || input.atkHeld) };
+    player.mv = { mx: m.mx, my: m.my, run: m.run, hold: attackHeld() };
   }
   if (net.role === 'host') hostNet();
   for (const h of heroes) {
@@ -1568,6 +1689,7 @@ function update(dt: number) {
       f.gone = false;
       if (f.out) continue;
       f.t = 0;
+      run.falls++;
       if (S.lives > 0) { S.lives--; respawn(f); }
       else { f.out = true; f.spr.visible = false; if (heroes.every((h) => h.out) && S.mode === 'play') { S.mode = 'over'; sfx('over'); $('over').hidden = false; } }
       continue;
@@ -1603,9 +1725,10 @@ function update(dt: number) {
       const left = active > 0 || S.queue.some((q) => !q.done);
       if (!left) {
         S.lock = null;
-        if (w.boss) { S.mode = 'clear'; S.clearT = 0; banner('STAGE CLEAR', 99); }
+        if (w.boss) { S.mode = 'clear'; S.clearT = 0; banner('STAGE CLEAR', 99); showResult(); }
         else { S.goT = 3; sfx('go'); }
         S.wave++;
+        if (S.mode === 'play') { reachFight(save, record(STAGE_ID), S.wave); writeSave(); }
       }
     } else {
       const lead = up.length ? up.reduce((a, h) => a + h.x, 0) / up.length : player.x;
@@ -1621,6 +1744,16 @@ function update(dt: number) {
   if (S.mode === 'clear') { S.clearT += dt; if (S.clearT > 2.5 && $('clear').hidden) { $('clear').hidden = false; $('finalscore').textContent = S.score.toString().padStart(7, '0'); $('msg').hidden = true; } }
   if (S.goT > 0) S.goT -= dt;
   updateFx(dt);
+}
+function showResult() {
+  // Two heroes share the damage, so co-op is not ranked harder than playing alone.
+  const shared = { ...run, taken: run.taken / Math.max(1, heroes.length), falls: run.falls / Math.max(1, heroes.length) };
+  const { rank, renown, newBest } = finishStage(save, record(STAGE_ID), shared, PAR, S.score, player!.kind);
+  writeSave();
+  $('rank').textContent = rank;
+  const sec = Math.round(run.time);
+  $('stats').textContent = `TIME ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} · FALLS ${run.falls}${newBest ? ' · NEW BEST' : ''}`;
+  $('earned').textContent = `+${renown} RENOWN`;
 }
 // effects that also run on a co-op guest
 function updateFx(dt: number) {
@@ -1706,11 +1839,12 @@ app.ticker.add((tk) => {
   ambience(S.mode === 'play' ? 'amb_fire' : null);
   music(S.mode === 'play' ? (S.boss ? 'boss' : 'stage') : S.mode === 'clear' ? 'clear' : S.mode === 'over' ? null : 'title');
   const dt = Math.min(tk.deltaMS / 1000, 1 / 20);
+  readPad(dt);
   if (S.mode === 'title') { drawCards(dt); }
   if (net.role === 'guest') guestFrame(dt);
   else if (S.mode !== 'title' && !S.paused) { const k = S.slow > 0 ? 0.3 : 1; if (S.slow > 0) S.slow -= dt; acc += dt * k; while (acc >= 1 / 120) { update(1 / 120); acc -= 1 / 120; } }
   if (net.role === 'host') hostSend(dt);
-  $('pause').hidden = !S.paused;
+  drawPause();
   document.body.classList.toggle('playing', S.mode === 'play');
   $('hud').hidden = S.mode === 'title' || !player;
   render(dt);
@@ -1731,9 +1865,8 @@ try { new ResizeObserver(fit).observe(document.documentElement); } catch {}
 fit();
 addEventListener('touchstart', () => setTimeout(fit, 0), { once: true, passive: true });
 document.body.classList.remove('loading');
-const startBtn = $('start') as HTMLButtonElement;
-startBtn.textContent = 'START GAME'; startBtn.disabled = false;
-pickHero('vael');
+startBtn.disabled = false; ($('upgrade') as HTMLButtonElement).disabled = false; drawTitle();
+pickHero(HEROES.includes(save.hero) ? save.hero : 'vael');
 Promise.all([loadCast(['gnasher', 'hollow', 'ironjaw', 'warlord', 'hog']), ...HEROES.map((n) => loadLeft(SHEETS[n]))])
   .then(() => Promise.all(Object.values(SHEETS).map((sheet) => sheet.left ? null : loadLeft(sheet))))
   .then(() => {
@@ -1741,10 +1874,9 @@ Promise.all([loadCast(['gnasher', 'hollow', 'ironjaw', 'warlord', 'hog']), ...HE
     // Include boss-only animations after the common fighter tags.
     TAGS = [...new Set(KINDS.flatMap((kind) => Object.keys(SHEETS[kind].anims)))];
     castReady = true;
-    startBtn.textContent = 'START GAME';
-    refreshNetUi();
+    refreshNetUi(); drawTitle();
     window.__game = debugGame;
-    if (startQueued) startGame();
+    if (startQueued !== null) startGame(startQueued);
   });
 
 // ------------------------------------------------------------------ online co-op (see net.ts)
@@ -1759,7 +1891,7 @@ function hostNet() {
   const i = gp.presence.i!.map((v) => Number(v) || 0);
   if (!mate) {
     if (S.mode !== 'play' || !player) { gLast = i; return; }
-    mate = addHero(String(gp.presence.hero), clamp(player.x - 30, S.camX + 30, S.camX + VW - 30), clamp(player.y + 10, TOP, BOT));
+    mate = addHero(String(gp.presence.hero), clamp(player.x - 30, S.camX + 30, S.camX + VW - 30), clamp(player.y + 10, TOP, BOT), readLevels(gp.presence.u));
     respawn(mate); gLast = i; banner('PLAYER 2 JOINS', 2); sfx('go');
     return;
   }
@@ -1820,7 +1952,8 @@ function guestApply(s: Snapshot) {
     if (s.m === 0 || gMode === 0 || gMode === -1) guestReset();
     gMode = s.m; S.mode = MODES[s.m] || 'title';
     $('title').hidden = S.mode !== 'title'; $('over').hidden = S.mode !== 'over'; $('clear').hidden = S.mode !== 'clear';
-    if (S.mode === 'clear') { $('finalscore').textContent = String(s.sc).padStart(7, '0'); $('msg').hidden = true; }
+    if (S.mode !== 'play') guestMenu = false;
+    if (S.mode === 'clear') { for (const id of ['rank', 'stats', 'earned']) $(id).textContent = ''; $('finalscore').textContent = String(s.sc).padStart(7, '0'); $('msg').hidden = true; }
     if (S.mode !== 'play') $('bossbar').hidden = true;
     refreshNetUi();
   }
@@ -1865,6 +1998,7 @@ function guestApply(s: Snapshot) {
   if (player && $('hudname').textContent !== player.def.name) $('hudname').textContent = player.def.name ?? '';
   const boss = s.b ? mir.get(s.b) : null;
   if (boss && !S.boss) { $('bossbar').hidden = false; $('bossname').textContent = boss.def.name ?? ''; }
+  if (!boss && S.boss) $('bossbar').hidden = true;
   S.boss = boss || null;
   for (const e of s.e || []) if (e[0] > gSeq) { gSeq = e[0]; playEv(e); }
 }
@@ -1872,7 +2006,7 @@ function guestFrame(dt: number) {
   S.time += dt;
   // controller: stick/keys as state, button presses as counters so none is lost
   const m = readMove();
-  gIn[0] = m.mx; gIn[1] = m.my; gIn[2] = m.run ? 1 : 0; gIn[3] = keys.KeyJ || keys.KeyZ || input.atkHeld ? 1 : 0;
+  gIn[0] = m.mx; gIn[1] = m.my; gIn[2] = m.run ? 1 : 0; gIn[3] = attackHeld() ? 1 : 0;
   if (input.atk) gIn[4]++; if (input.jump) gIn[5]++; if (input.magic) gIn[6]++;
   input.atk = input.jump = input.magic = false;
   netSend({ i: gIn.slice() });
@@ -1892,7 +2026,7 @@ function guestFrame(dt: number) {
 function quitNet(msg?: string) {
   const was = net.role;
   leaveGame();
-  if (was === 'guest') { guestReset(); gSeq = 0; gN = -1; gHostSeen = 0; gMode = -1; S.mode = 'title'; S.paused = false; $('title').hidden = false; $('over').hidden = true; $('clear').hidden = true; $('bossbar').hidden = true; }
+  if (was === 'guest') { guestMenu = false; drawTitle(); guestReset(); gSeq = 0; gN = -1; gHostSeen = 0; gMode = -1; S.mode = 'title'; S.paused = false; $('title').hidden = false; $('over').hidden = true; $('clear').hidden = true; $('bossbar').hidden = true; }
   refreshNetUi(msg);
 }
 function refreshNetUi(msg?: string) {
@@ -1901,12 +2035,15 @@ function refreshNetUi(msg?: string) {
   $('hostbtn').hidden = !net.ready || !!net.role;
   $('leavebtn').hidden = !net.role;
   $('start').hidden = net.role === 'guest';
-  const jl = $('joinlist'); jl.innerHTML = '';
-  if (net.ready && !net.role) for (const h of net.hosts.slice(0, 3)) {
+  const jl = $('joinlist'), hosts = JSON.stringify([net.ready, net.role, net.hosts.slice(0, 3).map((h) => [h.code, h.hero])]);
+  // Rebuild only on a change, or a tap that lands during the rebuild is lost.
+  if (msg || jl.dataset.hosts !== hosts) jl.innerHTML = '';
+  if ((msg || jl.dataset.hosts !== hosts) && net.ready && !net.role) for (const h of net.hosts.slice(0, 3)) {
     const b = document.createElement('button'); b.className = 'net'; b.textContent = 'JOIN ' + h.code.toUpperCase() + (DEFS[h.hero] && DEFS[h.hero].name ? ' (' + DEFS[h.hero].name!.toUpperCase() + ')' : '');
-    b.addEventListener('click', async () => { unlock(); b.disabled = true; if (!(await joinGame(h.code, S.hero))) refreshNetUi('COULD NOT JOIN'); });
+    b.addEventListener('click', async () => { unlock(); b.disabled = true; if (!(await joinGame(h.code, S.hero, levels(S.hero)))) refreshNetUi('COULD NOT JOIN'); });
     jl.appendChild(b);
   }
+  jl.dataset.hosts = hosts;
   const p2 = net.role === 'host' && netPeers().find((p) => p.presence && p.presence.j);
   $('netmsg').textContent = msg || (!net.ready ? ''
     : net.role === 'host' ? 'HOSTING GAME ' + net.code!.toUpperCase() + (p2 ? ' - PLAYER 2 IS IN. PRESS START' : ' - WAITING FOR PLAYER 2 (YOU CAN START ALONE)')

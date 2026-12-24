@@ -6,19 +6,19 @@ A side-scrolling fantasy brawler built with PixiJS. Fight through five waves on 
 
 Run `npm ci && npm run dev` and open the address it prints, or build it and host the `dist/` folder. It needs a browser with WebGL. The Press Start 2P license ships in `dist/licenses/`.
 
-Choose a hero with the arrow keys and press Enter, or tap a portrait and press Start Game. The heart shows the party's spare lives.
+Press Start Game, choose a hero with the left and right arrow keys or a tap, then press Fight. The heart shows the party's spare lives.
 
-| Action | Keyboard | Touch |
-| --- | --- | --- |
-| Move across the road or change lanes | Arrows or WASD | Left stick |
-| Run | Double-tap left or right | Push the stick fully sideways |
-| Swing or chain a combo | Tap J | Tap ATK |
-| Charge a heavy attack | Keep J pressed after a swing, release after the flash | Keep ATK pressed, then release |
-| Dash attack | Run and press J | Run and tap ATK |
-| Jump or dismount | K | JMP |
-| Plunge | Down and J in the air | Stick down and ATK in the air |
-| Spend shards on magic | L | MAG |
-| Pause | P or Escape | Pause button |
+| Action | Keyboard | Touch | Controller |
+| --- | --- | --- | --- |
+| Move across the road or change lanes | Arrows or WASD | Left stick | Left stick or D-pad |
+| Run | Double-tap left or right | Push the stick fully sideways | Push the stick fully sideways, or hold RB or RT |
+| Swing or chain a combo | Tap J | Tap ATK | Tap X |
+| Charge a heavy attack | Keep J pressed after a swing, release after the flash | Keep ATK pressed, then release | Keep X pressed, then release |
+| Dash attack | Run and press J | Run and tap ATK | Run and tap X |
+| Jump or dismount | K | JMP | A |
+| Plunge | Down and J in the air | Stick down and ATK in the air | Stick down and X in the air |
+| Spend shards on magic | L | MAG | Y |
+| Pause | P or Escape | Pause button | Start |
 
 - **Vael** is a barbarian with a three-hit claymore combo. His lunge floors the first foe it reaches. A full charge sends fire down the road.
 - **Torvin** can power through a hit and launch enemies with his double-bladed battleaxe. His charged slam shakes the ground.
@@ -29,11 +29,17 @@ Vael, Torvin and Sirra use two hands in their ground attacks. Maelis holds her s
 
 Walk into a foe to grab them, then attack to knee them. Hold a direction and attack to throw them into other enemies. Walk into a riderless bramblehog to mount it and attack to gore.
 
-Face a nearby red barrel and tap attack to throw it down the lane. This takes priority over a dash at close range. Break crates for roast turkey, which restores up to 45 HP, and jars for magic shards. You can steer around them, jump over them, or ride through them. Enemies can break obstacles too.
+Face a nearby red barrel and tap attack to throw it down the lane. This takes priority over a dash at close range. With a foe close behind you and none ahead, you strike backwards instead. Break crates for roast turkey, which restores up to 45 HP, and jars for magic shards. You can steer around them, jump over them, or ride through them. Enemies can break obstacles too.
 
 The first fight sends goblins one at a time. The second overlaps them in pairs, three in all. The third brings a spear fighter and a goblin, followed by a lone rider. Ironjaw introduces flanking in the fourth fight. The fifth is the full warband: two spears in front, brutes and a goblin from both sides, then a rider whose boar you can take. At most three are on the road at once. Clearing the road early brings the next foe on sooner.
 
 Enemies raise their weapon before they swing, and a hit during that pause interrupts everyone except Ironjaw and Mordrake. A red glow means a heavy blow, a boar about to charge or an opening swing from Mordrake. His red ground marks match what he hits: leave the lane or ring, or jump over his charge and whirl.
+
+## Progress and upgrades
+
+Clearing a fight saves a checkpoint, and Continue on the title starts from there. Finishing the stage gives a rank from S to D based on damage taken, falls and time. A run from a checkpoint or after a continue earns a B at most. Ranks and newly reached fights pay renown, which buys each hero more health, more damage or an extra starting shard. Progress and sound levels are kept in the browser's local storage, separately for each stage. `src/save.ts` reads and repairs the saved data, and `src/progress.ts` holds the rank and upgrade rules.
+
+The pause menu has restart, quit and sound levels. The game pauses when you leave the page. A co-op guest can open the menu without stopping the fight.
 
 ## Build and test
 
@@ -52,9 +58,13 @@ Run `npm run dev` for the development server. Open `/tools/preview.html?n=vael,s
 
 For the optional browser smoke test, install Playwright in the development environment, set `CHROMIUM_PATH` if using a system Chromium and run `node tools/gameplay.cjs` after building. The test serves `dist/` in memory and checks both directions of every hero’s walk and sprint, hit reactions, knockdowns, recovery, deaths, the boss’s jumping axe swing, throws, magic, mounts, enemy approaches, health pickups and the wave sequence.
 
+`node tools/menus.cjs` checks the pause menu, saves, upgrades, controller, co-op menus and phone layouts in the same way. Pass a folder to keep its screenshots.
+
 To check difficulty after changing an encounter, build and run `node tools/balance.cjs`. It plays the whole stage with every hero at two skill levels and reports time, damage, deaths and pacing for each fight. Pass a build folder, a run count and a window width to compare builds or screen shapes. The scripted players are for comparing versions and do not replace a playtest.
 
 ## Artwork and animation
+
+The title art in `src/art/title/` was generated with ElevenLabs (gpt-image-2.5-sunburst), one picture for each phone orientation.
 
 This version reconstructs the lost arcade build from the prototype, conversation and visual references. Its generated source illustrations and motion sequences are new.
 
