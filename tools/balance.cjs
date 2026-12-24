@@ -1,33 +1,33 @@
 // Plays the whole stage with scripted heroes and reports what each fight costs.
-// node tools/balance.cjs [html=dist/emberwake.html] [runs=10] [width=1152]
+// node tools/balance.cjs [html=dist/emberwake.html] [runs=10] [width=1152] [stage=1]
 // "new" mashes and rarely dodges; "steady" reads most attacks and spends magic on groups.
 const {chromium}=require('playwright');
-const [html='dist/emberwake.html',runs='10',width='1152']=process.argv.slice(2);
+const [html='dist/emberwake.html',runs='10',width='1152',stage='1']=process.argv.slice(2);
 const HEROES=['vael','torvin','sirra','maelis'];
 const SKILLS={
   new:{react:.3,notice:.32,tap:.3,dodge:.15,read:.35,panic:.3},
   steady:{react:.12,notice:.22,tap:.22,dodge:.5,read:.75,panic:.45,plan:true},
 };
 
-function playthrough({hero,skill,seed}){
+function playthrough({hero,skill,seed,stage}){
   const g=__game;
   let n=seed*7919+13; Math.random=()=>(n=n*16807%2147483647)/2147483647;
   let m=seed*104729+7; const roll=()=>(m=m*16807%2147483647)/2147483647;
-  g.start(hero); g.S.paused=true; // only sim() advances the clock
+  g.start(hero,stage-1); g.S.paused=true; // only sim() advances the clock
   g.S.lives=99;
   const p=g.player, fights=[]; let f=null;
   const hit=p.takeHit;
   p.takeHit=function(att,...rest){
     const was=this.hp; hit.call(this,att,...rest);
     if(!f)return;
-    const by=(att.kind??'boar')+(att.def?.boss?':'+(att.atkTag??att.state):''), lost=was-this.hp;
+    const by=(att.kind??(att.state?(att.state==='charge'?'charge':'boar'):'arrow'))+(att.def?.boss?':'+(att.atkTag??att.state):''), lost=was-this.hp;
     const lead=att.kind?att.state==='atk'&&att.step<2?att.t:9:goreAt.has(att)?att.t-goreAt.get(att):9;
     if(lead<.25&&lost)f.blind+=lost;
     f.damage+=lost; f.by[by]=(f.by[by]||0)+lost; f.hits++;
     f.streak=g.S.time-f.lastHit<1.6?f.streak+lost:lost; f.lastHit=g.S.time;
     f.burst=Math.max(f.burst,f.streak);
   };
-  let whirls=0,whirling=false;
+  let whirls=0,whirling=false,marks=0,lastMark=null;
   const goreAt=new Map();
   let move=[0,0],run=false,nextThink=0,nextTap=0,seen=new Map(),lives=99;
   const judge=(key,odds)=>{if(!seen.has(key))seen.set(key,roll()<odds);return seen.get(key)};
@@ -58,19 +58,23 @@ function playthrough({hero,skill,seed}){
       const away=y=>(y-156<24?1:232-y<24?-1:p.y>=y?1:-1);
       const hurt=p.hp/p.def.hp;
       const boss=S.boss, mark=S.mark;
+      if(mark&&mark!==lastMark){lastMark=mark;marks++}
       const danger=foes.find(e=>e.state==='atk'&&e.atkTag&&(e.t>skill.notice||e.def.boss&&e.atkTag==='heavy')&&Math.abs(e.x-p.x)<e.def.ai.range+26&&Math.abs(e.y-p.y)<20);
+      const aim=foes.find(e=>e.state==='draw'&&e.t>skill.notice&&Math.abs(e.y-p.y)<13&&(p.x-e.x)*e.face>0);
       const charge=foes.find(e=>e.mount&&e.mount.state==='gore'&&e.mount.t-(goreAt.get(e.mount)??0)>skill.notice&&Math.abs(e.y-p.y)<17);
       const food=g.items.find(i=>i.kind==='meat'&&hurt<.75&&Math.abs(i.x-p.x)<260)
         ||g.items.find(i=>i.kind==='shard'&&Math.abs(i.x-p.x)<(foes.length?60:200));
       const crate=!foes.length&&g.cargo.find(c=>c.state==='solid'&&c.loot&&c.x>p.x-20&&c.x-p.x<140&&(c.loot==='shard'?skill.plan&&S.shards<4:hurt<.8)&&(S.lock===null||c.x<S.camX+500));
       const target=foes.filter(e=>e.entered).sort((a,b)=>Math.abs(a.x-p.x)+2*Math.abs(a.y-p.y)-Math.abs(b.x-p.x)-2*Math.abs(b.y-p.y))[0];
-      if(mark&&boss&&(boss.state!=='btele'||boss.t>skill.notice)&&judge(boss.next==='spin'?'a'+boss.id+'whirl'+whirls:'m'+boss.id+boss.next+Math.round((t-boss.t)*2),skill.read)){
+      if(mark&&boss&&(boss.state!=='btele'||boss.t>skill.notice)&&(!boss.mount||mark.t>skill.notice||boss.mount.tell<.45)&&judge(boss.next==='spin'?'a'+boss.id+'whirl'+whirls:boss.mount?'r'+marks:'m'+boss.id+boss.next+Math.round((t-boss.t)*2),skill.read)){
         const my=mark.kind==='lane'?away(mark.y):Math.abs(p.y-mark.y)<22?away(mark.y):0;
         const cx=mark.follow?mark.follow.x:mark.x;
         const mx=mark.kind==='lane'||mark.follow?0:Math.abs(p.x-cx)<74?(p.x-cx||1)>0?(p.x<S.camX+530?1:-1):(p.x>S.camX+40?-1:1):0;
         move=mark.kind==='lane'&&Math.abs(p.y-mark.y)>22?[0,0]:[mx,my];
       } else if((danger&&judge('a'+danger.id+(danger.def.boss&&danger.atkTag==='heavy'?'whirl'+whirls:danger.atkId),danger.atkTag==='heavy'?skill.read:skill.dodge))||(charge&&judge('h'+charge.id+Math.round(t),skill.dodge))){
         move=[danger?Math.sign(p.x-danger.x)||1:0,away((danger||charge).y)];
+      } else if(aim&&judge('d'+aim.id+Math.round((t-aim.t)*4),skill.read)){
+        move=[0,away(aim.y)];
       } else if(food)go(food.x,food.y);
       else if(target){
         const e=target, body=e.mount||e, dir=Math.sign(body.x-p.x)||1, reach=hero==='sirra'?58:hero==='maelis'&&skill.plan?96:44;
@@ -97,7 +101,7 @@ function playthrough({hero,skill,seed}){
 const avg=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
 (async()=>{
   const jobs=[];
-  for(const name in SKILLS)for(const hero of HEROES)for(let seed=1;seed<=+runs;seed++)jobs.push({name,hero,seed,skill:SKILLS[name]});
+  for(const name in SKILLS)for(const hero of HEROES)for(let seed=1;seed<=+runs;seed++)jobs.push({name,hero,seed,stage:+stage,skill:SKILLS[name]});
   const done=[], browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']});
   try {
     await Promise.all(Array.from({length:4},async()=>{

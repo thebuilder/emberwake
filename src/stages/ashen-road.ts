@@ -2,6 +2,7 @@ import type { Stage } from './types.ts';
 
 const length = 2700;
 export const ashenRoad:Stage = {
+  id: 'ashen',
   name: 'THE ASHEN ROAD',
   length,
   waves: [

@@ -3,6 +3,7 @@ import type { Stage } from './types.ts';
 
 const length = 3000;
 export const drownedFen:Stage = {
+  id: 'fen',
   name: 'THE DROWNED FEN',
   length,
   waves: [

@@ -43,7 +43,7 @@ interface BossPlan {
 }
 interface Brain {
   cd:number; side:number; reside:number; hang:number; yoff:number; back:number;
-  jatk?:boolean; phase?:number; last?:string|null;
+  jatk?:boolean; phase?:number; foot?:number; last?:string|null;
 }
 interface GameState {
   mode:string; stage:number; hero:string; camX:number; camT:number; lock:number|null; wave:number;
@@ -116,12 +116,12 @@ const DEFS:Record<string,Definition> = {
   reedshot: { sheet: 'hollow', tint: 0x7fd08a, hp: 28, speed: [80, 50], run: 170, jump: 280, combo: ['atk1'], score: 250, mat: 'bone', drop: { shard: 0.4 },
     atk: { atk1: { dmg: 5 }, dash: { dmg: 5 } },
     ai: { range: 60, combo: 1, cd: [1.5, 2.6], tell: [0.2, 0.2], bow: { near: 95, far: 190, draw: 0.95, dmg: 9 } } },
-  brack: { name: 'Huntmaster Brack', sheet: 'torvin', tint: 0xb0a070, hp: 380, speed: [86, 56], run: 285, jump: 280, combo: ['atk1', 'atk3'], ride: 1, score: 6000, poise: 2, mat: 'flesh',
+  brack: { name: 'Huntmaster Brack', sheet: 'torvin', tint: 0xb0a070, hp: 320, speed: [86, 56], run: 285, jump: 280, combo: ['atk1', 'atk3'], ride: 1, score: 6000, poise: 2, mat: 'flesh',
     boss: { moves: ['combo', 'dash'], hold: 105, roars: [
       { below: 0.62, text: 'HIS BOAR BOLTS!', unseat: true, calls: [] },
       { below: 0.3, text: 'THE HORN SOUNDS', enrage: true, calls: [['rider', -1]] },
     ] },
-    atk: { atk1: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, dash: { dmg: 16, down: 1 } },
+    atk: { atk1: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, dash: { dmg: 15, down: 1 } },
     ai: { range: 48, combo: 2, cd: [0.8, 1.6], tell: [0.3, 0.3] } },
 };
 // The loaded stage. loadStage() swaps these together with the scenery.
@@ -395,7 +395,7 @@ export class Fighter {
       // open: those hits fill his stagger meter four times faster, and a full meter floors him.
       const open = this.open > 0;
       // In the saddle only heavy blows, plunges and barrels shake him loose.
-      this.stagger += this.mount ? dmg * (data.down ? 1.3 : open ? 0.6 : 0.3) : dmg * (open ? 2 : 0.5) * (data.big ? 1.5 : 1);
+      this.stagger += this.mount ? dmg * (data.down ? 1.3 : open ? 1 : 0.4) : dmg * (open ? 2 : 0.5) * (data.big ? 1.5 : 1);
       const fall = this.stagger >= 55 && this.z < 4;
       impact(this, att, cx, cy, dir, fall, fall && big);
       if (fall) { this.knockdown(dir, 0.7); return; }
@@ -425,6 +425,7 @@ export class Fighter {
   }
   dismount() {
     const h = this.mount; if (!h) return;
+    if (this.def.boss && this.ai) this.ai.foot = 9; // time on foot before he goes back for the boar
     h.rider = null; h.cd = 1.2; this.mount = null;
     h.tell = 0;
     if (!h.dead) { h.state = 'flee'; h.t = 0; h.fleeDir = -this.face; }
@@ -435,7 +436,7 @@ export class Fighter {
     if (this.entered) this.x = clamp(this.x, S.camX + 18, S.camX + VW - 18);
     else if (this.x > S.camX + 18 && this.x < S.camX + VW - 18) { this.entered = true; const cry = { gnasher: 'goblin_taunt', hollow: 'bone_rattle', ironjaw: 'brute_growl', reedshot: 'bone_rattle' }[this.kind]; if (cry && this.team === 1 && Math.random() < 0.5) sfx(cry); }
     if (!this.entered || this.z > 0) return;
-    if (this.state !== 'dash') poolStep(stage.pools,this,oldX,oldY,TOP,BOT,this.ai && this.free ? this.def.speed[1]*dt : 0);
+    if (this.state !== 'dash') poolStep(stage.pools,this,oldX,oldY,TOP,BOT,this.free && (this.ai || !this.intent.my) ? this.def.speed[1]*dt : 0);
     if (this.state === 'dash' || this.def.boss) smashNear(this,this.x,this.y,10,9);
     else if (this.free || this.state === 'atk') return blockStep(cargo,this,oldX,oldY);
   }
@@ -514,7 +515,7 @@ export class Fighter {
         const g = this.grabbable(); // walking or running into a foe grabs them
         this.grabT = g ? this.grabT + dt : 0;
         if (g && this.grabT > 0.12) { this.grabT = 0; return this.startGrab(g); }
-        if (this.def.ride && !(this.def.boss && this.ai?.phase === 1)) for (const h of hogs) if (!h.rider && h.cd <= 0 && !h.dead && Math.abs(h.x - this.x) < 29 && Math.abs(h.y - this.y) < 9) { this.mountOn(h); break; }
+        if (this.def.ride && !(this.def.boss && (this.ai?.phase === 1 || this.ai?.foot))) for (const h of hogs) if (!h.rider && h.cd <= 0 && !h.dead && Math.abs(h.x - this.x) < 29 && Math.abs(h.y - this.y) < 9) { this.mountOn(h); break; }
         break;
       }
       case 'toss': {
@@ -753,9 +754,11 @@ export class Fighter {
         const bow = this.def.ai!.bow!;
         if (this.t < bow.draw) break;
         arrows.push(looseArrow(this, bow.dmg)); sfx('arrow_shot');
-        this.recoil();
+        this.state = 'loose'; this.play('atk1');
+        if (this.ai) this.ai.cd = rand(...this.def.ai!.cd);
         break;
       }
+      case 'loose': if (this.animDone) this.state = 'idle'; break;
       case 'getup': if (this.animDone) { this.state = 'idle'; this.inv = this.team === 0 ? 0.9 : 0.25; } break;
       case 'magic': {
         if (!this.cast && this.t > 0.32) { this.cast = true; castMagic(this, this.magicLvl); }
@@ -770,7 +773,6 @@ export class Fighter {
       }
     }
   }
-  recoil() { this.state = 'idle'; this.tag = ''; this.play('atk1'); this.tag = 'land'; if (this.ai && this.def.ai) this.ai.cd = rand(...this.def.ai.cd); }
   // Came down in a pool. Returns false on dry ground.
   splash() {
     if (!poolAt(stage.pools, this.x, this.y)) return false;
@@ -948,7 +950,7 @@ function slamQuake(f: Fighter, full: boolean) {
 class Hog {
   id:number; sheet:Sheet; spr:AnimatedSprite; shadow:Sprite; reins:Graphics;
   x:number; y:number; z:number; face:number; tx!:number; ty!:number;
-  state:string; tag:string; t:number; cd:number; hs:number; tell=0; rider:Fighter|null;
+  state:string; tag:string; t:number; cd:number; hs:number; tell=0; stopX=0; rider:Fighter|null;
   hitSet:Set<Fighter>; animDone=false; dead=false; fleeDir=0;
   lastHand?:Rect; lastBit?:Rect;
   constructor(x: number, y: number) {
@@ -968,16 +970,17 @@ class Hog {
     return this.state === 'gore' ? this.wbox(this.frame.hit) : this.state === 'charge' ? this.wbox({ x: -20, y: -44, w: 66, h: 44 }) : null;
   }
   hurtBox() { return this.wbox(this.frame.hurt); }
-  // Brack's charge: a painted lane, then a run to the edge of the screen.
-  charge(tell: number) {
+  // Brack's charge: a painted lane, a run past the hero, then a skid that leaves him open.
+  charge(tell: number, past: number) {
     const r = this.rider!;
+    this.stopX = past;
     this.state = 'charge'; this.t = 0; this.tell = tell; this.hitSet.clear(); this.tag = ''; this.play('gore'); this.spr.gotoAndStop(0); sfx('oink'); sfx('warn');
     r.warn = 1; S.mark = { kind: 'lane', x: this.x, y: this.y, dir: this.face, t: 0 };
   }
   endCharge(edge: boolean) {
     const r = this.rider; S.mark = null; this.state = 'idle'; this.cd = 0.5;
     if (!r) return;
-    r.warn = 0; r.open = r.enraged ? 0.9 : 1.3;
+    r.warn = 0; r.open = r.enraged ? 1.6 : 2.2;
     if (r.ai) r.ai.cd = r.open + 0.3;
     if (edge) { shake(5); debris(this.x, this.y, 8, 0x8a6a56); }
   }
@@ -1008,7 +1011,7 @@ class Hog {
       this.x += this.face * 370 * dt;
       if (Math.random() < dt * 40) fx('dust', this.x - this.face * 24, this.y, { front: false });
       const edge = this.x < S.camX + 24 || this.x > S.camX + VW - 24;
-      if (edge || this.t > 3) this.endCharge(edge);
+      if (edge || (this.x - this.stopX) * this.face > 0) this.endCharge(edge);
     } else if (this.state === 'gore') {
       const f = this.spr.currentFrame;
       this.x += this.face * (f === 1 || f === 2 ? 330 : 30) * dt;
@@ -1411,7 +1414,8 @@ function thinkBoss(f: Fighter, dt: number) {
   if (roar && f.hp / f.def.hp < roar.below) { ai.phase = (ai.phase ?? 0) + 1; return f.startRoar(roar); }
   if (h) return rideDown(f, h, p);
   // A dropped rider goes back for his boar, unless it has bolted for good.
-  const loose = f.def.ride && ai.phase !== 1 && hogs.find((o) => !o.rider && !o.dead && o.x > S.camX + 20 && o.x < S.camX + VW - 20);
+  ai.foot = Math.max(0, (ai.foot ?? 0) - dt);
+  const loose = f.def.ride && ai.phase !== 1 && !ai.foot && hogs.find((o) => !o.rider && !o.dead && o.x > S.camX + 20 && o.x < S.camX + VW - 20);
   if (loose && Math.abs(p.x - f.x) > 50) {
     I.mx = Math.abs(loose.x - f.x) > 6 ? Math.sign(loose.x - f.x) : 0; I.my = Math.abs(loose.y - f.y) > 3 ? Math.sign(loose.y - f.y) : 0;
     return;
@@ -1445,7 +1449,7 @@ function thinkBoss(f: Fighter, dt: number) {
   } else f.telegraph(pick, pick === 'spin' ? 0.7 : pick === 'dash' ? 0.75 : 0.5, p);
 }
 
-// Brack in the saddle: trot into the hero's lane at a distance, paint it, then ride it to the far edge.
+// Brack in the saddle: trot into the hero's lane at a distance, paint it, then ride through.
 function rideDown(f: Fighter, h: Hog, p: Fighter) {
   const I = f.intent, ai = f.ai!, dx = p.x - h.x, dy = p.y - h.y, d = Math.abs(dx);
   I.face = Math.sign(dx) || h.face;
@@ -1454,7 +1458,7 @@ function rideDown(f: Fighter, h: Hog, p: Fighter) {
   const side = -I.face, room = side > 0 ? S.camX + VW - 40 - h.x : h.x - S.camX - 40;
   if (d < 150 && room > 0) I.mx = side; else if (d > 300) I.mx = -side;
   if (ai.cd <= 0 && Math.abs(dy) < 6 && (d >= 130 || room <= 0) && !['down', 'getup', 'dead', 'sunk'].includes(p.state)) {
-    h.face = I.face; I.mx = I.my = 0; h.charge(f.enraged ? 0.55 : 0.75);
+    h.face = I.face; I.mx = I.my = 0; h.charge(f.enraged ? 0.6 : 0.8, p.x + h.face * 110);
   }
 }
 

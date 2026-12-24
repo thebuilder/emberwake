@@ -11,6 +11,7 @@ export interface Wave {
 }
 export type Landmark = 'hut'|'cart'|'tree'|'ruin'|'gate'|'wall';
 export interface Stage {
+  id:string;          // stable: saves are keyed by it
   name:string;
   length:number;
   waves:Wave[];
