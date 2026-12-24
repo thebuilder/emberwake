@@ -180,6 +180,16 @@ function fitScreen() {
 }
 fitScreen();
 addEventListener('resize', fitScreen);
+// The game and its art are separate files. If one never arrives, offer a reload instead of loading forever.
+function loadFailed() {
+  const start = document.getElementById('start');
+  if (window.__game) return;
+  start.textContent = 'TRY AGAIN';
+  start.disabled = false;
+  start.addEventListener('click', (e) => { e.stopImmediatePropagation(); location.reload(); }, { capture: true });
+}
+addEventListener('unhandledrejection', loadFailed);
+addEventListener('error', loadFailed, true);
 </script>
 <script type="module" src="/src/main.ts"></script>
 </body>

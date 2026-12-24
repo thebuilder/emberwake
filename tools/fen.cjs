@@ -1,0 +1,104 @@
+// Browser checks for the stage system and the Drowned Fen. Build first, then run node tools/fen.cjs.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const {serveDist}=require('./serve-dist.cjs');
+(async()=>{
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']});
+try {
+const context=await browser.newContext({viewport:{width:1152,height:648}});
+const errors=[];
+const open=async url=>{
+  const p=await context.newPage();
+  p.on('pageerror',e=>errors.push(e));
+  await serveDist(p);
+  await p.goto(url);
+  await p.waitForFunction(()=>window.__game);
+  return p;
+};
+const p=await open('http://localhost:4173/');
+await p.click('#stagepick');
+assert.equal(await p.textContent('#stagepick'),'STAGE 2: THE DROWNED FEN');
+await p.keyboard.press('ArrowUp');
+assert.equal(await p.textContent('#stagepick'),'STAGE 1: THE ASHEN ROAD');
+await p.evaluate(()=>{
+  const g=__game, test=(ok,s)=>{if(!ok)throw Error(s)};
+  let seed=547; Math.random=()=>(seed=seed*16807%2147483647)/2147483647;
+  const begin=(hero='vael')=>{g.start(hero,1);g.S.paused=true;g.S.wave=2;g.S.lock=0;for(const c of g.cargo)c.state='broken'};
+  const drop=(f,p)=>{Object.assign(f,{x:p.x,y:p.y,entered:true,ai:null});f.knockdown(1,.5);f.vx=0};
+  // Water: small foes are gone, heavy ones and heroes climb out on dry ground.
+  begin();
+  const pool=g.stage.pools[0];
+  for(const [kind,lost] of [['gnasher',26],['hollow',38],['reedshot',28],['ironjaw',25]]){
+    const e=g.spawn(kind,1), full=e.hp; drop(e,pool); let sunk=false;
+    g.sim(2.2,()=>{sunk||=e.state==='sunk'});
+    test(sunk&&e.hp===full-lost,kind+' in the water '+e.hp);
+    test(g.fighters.includes(e)===(kind==='ironjaw'),kind+' afterwards');
+    if(kind==='ironjaw')test(e.y>pool.y+10&&e.spr.visible,'ironjaw climbs out');
+  }
+  begin('sirra');
+  const h=g.player; drop(h,pool); h.inv=0; g.sim(2);
+  test(h.hp===h.def.hp-15&&h.spr.visible&&h.y>pool.y+10,'hero climbs out');
+  h.hp=10; drop(h,pool); g.sim(3);
+  test(g.S.lives===1&&h.hp===h.def.hp,'hero drowns once');
+  // The arrow keeps the lane it was drawn on, and a hit spoils the shot.
+  for(const gap of [0,8,11]){
+    begin(); const a=g.spawn('reedshot',1);
+    Object.assign(a,{entered:true,x:460,y:200}); Object.assign(g.player,{x:250,y:200}); a.ai.cd=0;
+    let shot=false;
+    g.sim(2.2,()=>{g.player.y=a.state==='draw'||shot?a.y+gap:a.y; shot||=g.arrows.length>0; if(shot)a.ai.cd=9});
+    test(shot&&(g.player.hp<100)===(gap<9),'arrow at '+gap);
+  }
+  begin(); const a=g.spawn('reedshot',1);
+  Object.assign(a,{entered:true,x:460,y:g.player.y=200}); g.player.x=250; a.ai.cd=0;
+  g.sim(.4); test(a.state==='draw','draws');
+  a.takeHit(g.player,{dmg:1},a.x,a.y); g.sim(.3); test(!g.arrows.length&&a.state!=='draw','interrupted');
+  // Brack: his lane is what he hits, a heavy blow unseats him, and his boar can be taken after the first phase.
+  for(const [gap,z,struck] of [[0,0,true],[12,0,true],[16,0,false],[0,60,false]]){
+    begin(); const b=g.spawn('brack',1), m=b.mount; test(m&&g.S.boss===b,'arrives mounted');
+    Object.assign(m,{x:480,y:200,face:-1}); b.entered=true; b.ai=null; Object.assign(g.player,{x:250,y:200+gap});
+    m.charge(.3,120);
+    g.sim(1.4,()=>{g.player.y=200+gap; if(z)Object.assign(g.player,{z,state:'idle'})});
+    test((g.player.hp<100)===struck,'charge at '+gap+' height '+z);
+    test(!g.S.mark&&m.state==='idle','charge ends');
+  }
+  begin(); const b=g.spawn('brack',1), m=b.mount;
+  g.sim(3); b.takeHit(g.player,{dmg:22,down:1},b.x,b.y); test(b.mount,'one heavy blow is not enough');
+  b.takeHit(g.player,{dmg:22,down:1},b.x,b.y); test(!b.mount&&!m.rider,'unseated');
+  g.god(); b.hp=b.def.hp*.5; g.sim(5); test(b.ai.phase===1&&!b.mount,'on foot in the second phase');
+  let riders=0; b.hp=b.def.hp*.25; g.sim(6,()=>{riders=Math.max(riders,g.fighters.filter(f=>f.kind==='gnasher').length)});
+  test(b.ai.phase===2&&riders===1&&b.enraged,'horn calls one rider');
+});
+// Clearing the first stage leads into the Fen with score, shards and an extra life.
+await p.evaluate(()=>{const g=__game;g.S.paused=false;g.start('maelis');g.S.paused=true;g.warp(2371);g.sim(1);g.S.score=1234;g.S.shards=3;g.S.boss.hp=0;g.S.boss.knockdown(1);g.sim(5)});
+assert.equal(await p.evaluate(()=>__game.S.mode),'clear');
+assert.equal(await p.textContent('#again'),'NEXT STAGE');
+await p.evaluate(()=>{__game.S.paused=false});
+await p.click('#again');
+const next=await p.evaluate(()=>{const {S,stage,player,cargo}=__game;return {mode:S.mode,id:stage.id,score:S.score,shards:S.shards,lives:S.lives,hero:player.kind,hp:player.hp,wave:S.wave,cargo:cargo.length}});
+assert.deepEqual(next,{mode:'play',id:'fen',score:next.score,shards:3,lives:3,hero:'maelis',hp:85,wave:0,cargo:20});
+assert.ok(next.score>=1234);
+await p.evaluate(()=>{const g=__game;g.S.paused=true;g.warp(2671);g.sim(1);g.S.boss.hp=0;g.S.boss.knockdown(1);g.sim(5)});
+assert.equal(await p.textContent('#again'),'PLAY AGAIN');
+await p.close();
+// A guest follows the host from one stage to the next and sees the arrows.
+const host=await open('http://localhost:4173/?mocknet');
+await host.click('#hostbtn');
+const guest=await open('http://localhost:4173/?mocknet');
+await guest.waitForSelector('#joinlist button');
+await guest.click('#joinlist button');
+await host.bringToFront();
+await host.evaluate(()=>__game.start('vael',0));
+await host.waitForFunction(()=>__game.mate);
+await guest.bringToFront();
+await guest.waitForFunction(()=>__game.player&&__game.stage.id==='ashen');
+await host.bringToFront();
+await host.evaluate(()=>{const g=__game;g.warp(2371);g.sim(1);g.S.boss.hp=0;g.S.boss.knockdown(1);g.sim(5)});
+await host.click('#again');
+await host.waitForFunction(()=>__game.stage.id==='fen'&&__game.mate&&__game.heroes.length===2);
+await host.waitForTimeout(400);
+await guest.bringToFront();
+await guest.waitForFunction(()=>__game.stage.id==='fen'&&__game.player&&__game.mate&&__game.cargo.length===20);
+assert.deepEqual(errors,[]);
+console.log('stage pick, water, arrows, Brack, stage change and co-op passed');
+} finally { await browser.close(); }
+})().catch(e=>{console.error(e);process.exit(1)});

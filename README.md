@@ -4,7 +4,7 @@ A side-scrolling fantasy brawler built with PixiJS. Fight through five waves on 
 
 ## Play
 
-Download [the standalone game](dist/emberwake.html) and open it in a browser with WebGL enabled. The build includes the art, sound, music and Press Start 2P font. The font license is embedded in the HTML.
+Run `npm ci && npm run dev` and open the address it prints, or build it and host the `dist/` folder. It needs a browser with WebGL. The Press Start 2P license ships in `dist/licenses/`.
 
 Choose a hero with the arrow keys and press Enter, or tap a portrait and press Start Game. The heart shows the party's spare lives.
 
@@ -35,6 +35,16 @@ The first fight sends goblins one at a time. The second overlaps them in pairs, 
 
 Enemies raise their weapon before they swing, and a hit during that pause interrupts everyone except Ironjaw and Mordrake. A red glow means a heavy blow, a boar about to charge or an opening swing from Mordrake. His red ground marks match what he hits: leave the lane or ring, or jump over his charge and whirl.
 
+### The Drowned Fen (rough version)
+
+Press up or down on the title screen, or tap the stage name, to start on the second stage. Clearing the Ashen Road also leads there, with your score, shards and a spare life.
+
+- **Black pools:** walking stops at the edge. Goblins, Hollows and Reedshots that are thrown or knocked in are gone. Ironjaw and bosses lose 25 HP and heroes lose 15 before they climb out.
+- **Reedshot:** an archer who paints his lane yellow while he draws. Leave the lane, jump, or put a crate in the way. A hit spoils the shot.
+- **Huntmaster Brack:** he charges down a red lane, then skids and leaves himself open. Heavy blows, plunges and barrels knock him off his boar. At 62% health it bolts and you can take it. At 30% he calls a rider.
+
+The Fen borrows existing art: the Ashen Road in moonlight, a green Hollow as Reedshot and a recolored Torvin as Brack.
+
 ## Build and test
 
 The game runtime in `src/` uses strict TypeScript. Both `npm run check` and `npm run build` run `npm run typecheck` first. The offline sprite builders and test scripts use JavaScript. Use Node 24 to run the tests directly against the TypeScript source.
@@ -46,13 +56,15 @@ npm run check
 npm run build
 ```
 
-The checked-in sheets are ready to use. Run the sprite step when changing the art, animation sequences or gameplay slices. The build refreshes `dist/emberwake.html`. The large chunk warning is expected for a game with embedded assets.
+The checked-in sheets are ready to use. Run the sprite step when changing the art, animation sequences or gameplay slices. The build writes a static site to `dist/`, which is not committed. Every sheet, sound and track is its own file with a hash in its name, and sheets ship as lossless WebP. The title waits for the hero sheets and the road. The enemies, the boar, the opposite profiles and the sound load while the player chooses. `dist/` must be served over HTTP, for example with `npm run preview`. Opening `index.html` from disk does not work.
 
 Run `npm run dev` for the development server. Open `/tools/preview.html?n=vael,sirra&t=idle,walk,run,atk1,ride&z=2` for contact sheets or `/tools/sheets.html#boxes` for collision slices. In the console, `__game.boxes()` shows hit and hurt boxes, `__game.warp(940)` skips ahead, and `__game.god()` grants extra health.
 
-For the optional browser smoke test, install Playwright in the development environment, set `CHROMIUM_PATH` if using a system Chromium and run `node tools/gameplay.cjs` after building. The test loads the bundled HTML in memory and checks both directions of every hero’s walk and sprint, hit reactions, knockdowns, recovery, deaths, the boss’s jumping axe swing, throws, magic, mounts, enemy approaches, health pickups and the wave sequence.
+For the optional browser smoke test, install Playwright in the development environment, set `CHROMIUM_PATH` if using a system Chromium and run `node tools/gameplay.cjs` after building. The test serves `dist/` in memory and checks both directions of every hero’s walk and sprint, hit reactions, knockdowns, recovery, deaths, the boss’s jumping axe swing, throws, magic, mounts, enemy approaches, health pickups and the wave sequence.
 
-To check difficulty after changing an encounter, build and run `node tools/balance.cjs`. It plays the whole stage with every hero at two skill levels and reports time, damage, deaths and pacing for each fight. Pass an HTML file, a run count and a window width to compare builds or screen shapes. The scripted players are for comparing versions and do not replace a playtest.
+`node tools/fen.cjs` runs the same kind of test for the stage system and the Fen, including a two-tab co-op game that moves from one stage to the next.
+
+To check difficulty after changing an encounter, build and run `node tools/balance.cjs`. It plays the whole stage with every hero at two skill levels and reports time, damage, deaths and pacing for each fight. Pass a build folder, a run count, a window width and a stage number to compare builds, screen shapes or stages. The scripted players are for comparing versions and do not replace a playtest.
 
 ## Artwork and animation
 
@@ -72,7 +84,7 @@ This version reconstructs the lost arcade build from the prototype, conversation
 - `shadow.cjs` projects each pose onto the road before the attack effects are added. The masks share an atlas with the fighters. The two profiles cast in the same direction. The bramblehog uses two masks per frame. Ironjaw has separate left and right drawings for movement, strikes and reactions.
 - `tools/atlas/build.cjs` packs PNGs and Aseprite JSON Hash sheets into `src/art/arcade/`. Attack windows and relative hit boxes come from `sample-sheets/*.json`. Origins register the feet. Seat slices match the saddle to the rider. The mage's gem pixels set the bolt origin.
 - `tools/atlas/scenery.cjs` bakes the images in `tools/atlas/scenery/` into the sky, road and props in `src/art/road/`. `verge.cjs` builds the pine ridges and rocky roadside that overlap the back of the lane. The stage uses 576 × 324 world pixels at 16∶9, with widths from 450 to 780 on other screens.
-- `src/main.ts` runs the game at 120 simulation steps per second. `src/road-cargo.ts` stores the 20 obstacle locations, collision rules, barrel physics and compact co-op state. `src/hex-bolt.ts` handles projectile travel and target ordering. `src/sprites.ts` loads the illustrated sheets and draws impact effects. Earlier prototype drawings and puppet tools remain in the repository for reference.
+- `src/main.ts` runs the game at 120 simulation steps per second. `src/stages/` has one file per stage with its fights, landmarks, obstacles, pools and text, and `loadStage()` in `main.ts` swaps them. `src/pools.ts` keeps walkers out of the water and `src/arrow.ts` flies arrows. `src/road-cargo.ts` has the collision rules, barrel physics and compact co-op state. `src/hex-bolt.ts` handles projectile travel and target ordering. `src/sprites.ts` loads the illustrated sheets and draws impact effects. Earlier prototype drawings and puppet tools remain in the repository for reference.
 
 ## Co-op
 

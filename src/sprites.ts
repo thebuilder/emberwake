@@ -1,6 +1,7 @@
 import { Assets, Rectangle, Spritesheet, Texture } from 'pixi.js';
 
 import type { SpritesheetData } from 'pixi.js';
+import { loadImage } from './image.ts';
 import { Grid, K, M, add, box, dn, kb, kp, ramp, shade } from './grid.ts';
 import type { Rect, Point } from './grid.ts';
 
@@ -131,6 +132,10 @@ const urls = import.meta.glob<string>('./art/arcade/*.png',{eager:true,import:'d
 const ART = Object.fromEntries(Object.entries(art).map(([file,json]) => [
   file.split('/').pop()!.split('.')[0], {json,url:urls[file.replace('.json','.png')]}
 ]));
+// The opposite profile is a separate sheet. The title only needs the first one.
+export async function loadLeft(sheet:Sheet) {
+  if (ART[sheet.name+'-left']) sheet.left = await loadSheet(sheet.name+'-left', false);
+}
 export async function loadSheet(name:string, includeCanvas = true): Promise<Sheet> {
   let json:Atlas|undefined, texture:Texture|undefined;
   if (import.meta.env.DEV) {
@@ -142,8 +147,7 @@ export async function loadSheet(name:string, includeCanvas = true): Promise<Shee
   }
   if (!json && ART[name]) {
     json = ART[name].json;
-    const img = new Image(); img.src = ART[name].url; await img.decode();
-    texture = Texture.from(img);
+    texture = Texture.from(await loadImage(ART[name].url));
   }
   let canvas = null;
   if (texture && includeCanvas) {
@@ -201,6 +205,5 @@ export async function loadSheet(name:string, includeCanvas = true): Promise<Shee
       boxes[tag.name].push({ shadows, hurt: rel(sliceAt('hurt', i)), hit: rel(sliceAt('hit', i)), seat: rel(sliceAt('seat', i), true), rein: rel(sliceAt('rein', i), true), gem: json.meta.gems?.[i] });
     }
   }
-  const left = ART[name+'-left'] ? await loadSheet(name+'-left', false) : null;
-  return { name, anims, boxes, json, canvas, left };
+  return { name, anims, boxes, json, canvas, left: null };
 }

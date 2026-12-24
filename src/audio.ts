@@ -7,15 +7,14 @@ type Loop = {s:AudioBufferSourceNode; g:GainNode};
 let ctx: AudioContext|null = null, master: GainNode, noiseBuf: AudioBuffer, musicGain: GainNode;
 let cur:Loop|null=null, curName:string|null=null;
 declare global { interface Window { webkitAudioContext?: typeof AudioContext } }
-// the clips are inlined as data: URLs; decode them directly, because the artifact page's
-// content security policy refuses fetch() on data: URLs (which left every clip silently unloaded)
 async function bytes(url:string) {
-  if (url.startsWith('data:')) { const b = atob(url.slice(url.indexOf(',') + 1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
-  return (await fetch(url)).arrayBuffer();
+  const res = await fetch(url);
+  if (!res.ok) throw Error(`${res.status} ${url}`);
+  return res.arrayBuffer();
 }
 async function loadAll() {
-  // music and ambience first so the theme starts quickly, then the effects, four at a time
-  const first = (k:string) => (MUSIC.includes(k) || k.startsWith('amb_') ? 0 : 1);
+  // the theme first, then the road, the effects and last the tracks for the end of the stage, four at a time
+  const first = (k:string) => (k === 'title' ? 0 : k === 'stage' || k.startsWith('amb_') ? 1 : MUSIC.includes(k) ? 3 : 2);
   const keys = Object.keys(URLS).sort((a, b) => first(a) - first(b));
   const one = async (k:string) => { try { bufs[k] = await ctx!.decodeAudioData(await bytes(URLS[k])); if (k === curName) { curName = null; music(k); } if (k === ambName) { ambName = null; ambience(k); } } catch {} };
   const work = async () => { while (keys.length) await one(keys.shift()!); };

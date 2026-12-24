@@ -7,7 +7,7 @@ import {containers, blockStep, barrelInReach, startLift, lift, fly, packCargo, r
 import { hexBolt, advanceBolt } from './hex-bolt.ts';
 import 'pixi.js/unsafe-eval';
 import { AnimatedSprite, Application, Container, Graphics, Sprite, Texture, TextureSource, Ticker, TilingSprite } from 'pixi.js';
-import { loadSheet } from './sprites.ts';
+import { loadLeft, loadSheet } from './sprites.ts';
 import * as BG from './bg.ts';
 import { sfx as playSfx, unlock, music, ambience } from './audio.ts';
 import { net, initNet, hostGame, joinGame, leaveGame, netSend, netPeers, setLobbyHero } from './net.ts';
@@ -141,8 +141,10 @@ $('screen').prepend(app.canvas);
 app.canvas.id = 'cv';
 
 const SHEETS:Record<string,Sheet> = {};
-await Promise.all(['vael', 'torvin', 'sirra', 'maelis', 'gnasher', 'hollow', 'ironjaw', 'warlord', 'hog', 'fx', 'pillar'].map(async (n) => (SHEETS[n] = await loadSheet(n))));
-for (const kind in DEFS) if (DEFS[kind].sheet) SHEETS[kind] = SHEETS[DEFS[kind].sheet!];
+const HEROES = ['vael', 'torvin', 'sirra', 'maelis'];
+const loadCast = (names:string[]) => Promise.all(names.map(async (n) => { SHEETS[n] = await loadSheet(n); }));
+// The title needs one profile of each hero. Everyone else arrives while the player chooses (see castReady).
+await loadCast([...HEROES, 'fx', 'pillar']);
 
 const root = new Container();
 app.stage.addChild(root);
@@ -396,7 +398,7 @@ export class Fighter {
       const open = this.open > 0;
       // In the saddle only heavy blows, plunges and barrels shake him loose.
       this.stagger += this.mount ? dmg * (data.down ? 1.3 : open ? 1 : 0.4) : dmg * (open ? 2 : 0.5) * (data.big ? 1.5 : 1);
-      const fall = this.stagger >= 55 && this.z < 4;
+      const fall = this.stagger >= 55 && (!!this.mount || this.z < 4);
       impact(this, att, cx, cy, dir, fall, fall && big);
       if (fall) { this.knockdown(dir, 0.7); return; }
       if (open && !this.mount && !['down', 'getup'].includes(this.state)) { this.state = 'hurt'; this.t = 0; this.atkTag = null; this.vx = dir * 40; this.vy = 0; this.play('hurt'); }
@@ -436,7 +438,8 @@ export class Fighter {
     if (this.entered) this.x = clamp(this.x, S.camX + 18, S.camX + VW - 18);
     else if (this.x > S.camX + 18 && this.x < S.camX + VW - 18) { this.entered = true; const cry = { gnasher: 'goblin_taunt', hollow: 'bone_rattle', ironjaw: 'brute_growl', reedshot: 'bone_rattle' }[this.kind]; if (cry && this.team === 1 && Math.random() < 0.5) sfx(cry); }
     if (!this.entered || this.z > 0) return;
-    if (this.state !== 'dash') poolStep(stage.pools,this,oldX,oldY,TOP,BOT,this.free && (this.ai || !this.intent.my) ? this.def.speed[1]*dt : 0);
+    // A fall is allowed to end in the water: splash() handles that landing.
+    if (!['dash', 'down', 'jump'].includes(this.state)) poolStep(stage.pools,this,oldX,oldY,TOP,BOT,this.free && (this.ai || !this.intent.my) ? this.def.speed[1]*dt : 0);
     if (this.state === 'dash' || this.def.boss) smashNear(this,this.x,this.y,10,9);
     else if (this.free || this.state === 'atk') return blockStep(cargo,this,oldX,oldY);
   }
@@ -1541,7 +1544,6 @@ for (const [id, k] of [['bAtk', 'atk'], ['bJump', 'jump'], ['bMagic', 'magic']] 
 addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
 
 // ------------------------------------------------------------------ menus
-const HEROES = ['vael', 'torvin', 'sirra', 'maelis'];
 function pickHero(h: string) {
   playSfx('ui_select');
   cardT = 0;
@@ -1589,7 +1591,9 @@ function clearWorld() {
   for (const s of fxs) s.destroy(); fxs.length = 0; timers.length = 0;
   bolts.length = 0; arrows.length = 0;
 }
+let castReady = false, startQueued = false;
 function startGame() {
+  if (!castReady) { startQueued = true; startBtn.textContent = 'LOADING...'; return; }
   playSfx('ui_start');
   clearWorld(); loadStage(S.stage);
   Object.assign(S, { mode: 'play', camX: 0, lock: null, wave: 0, queue: [], score: 0, lives: 2, shards: 1, boss: null, goT: 0, clearT: 0, time: 0, paused: false, magicT: 0, mark: null });
@@ -1921,11 +1925,23 @@ document.body.classList.remove('loading');
 const startBtn = $('start') as HTMLButtonElement;
 startBtn.textContent = 'START GAME'; startBtn.disabled = false;
 pickHero('vael'); pickStage(0);
+Promise.all([loadCast(['gnasher', 'hollow', 'ironjaw', 'warlord', 'hog']), ...HEROES.map((n) => loadLeft(SHEETS[n]))])
+  .then(() => Promise.all(Object.values(SHEETS).map((sheet) => sheet.left ? null : loadLeft(sheet))))
+  .then(() => {
+    for (const kind in DEFS) if (DEFS[kind].sheet) SHEETS[kind] = SHEETS[DEFS[kind].sheet!];
+    HTAGS = Object.keys(SHEETS.hog.anims);
+    // Include boss-only animations after the common fighter tags.
+    TAGS = [...new Set(KINDS.flatMap((kind) => Object.keys(SHEETS[kind].anims)))];
+    castReady = true;
+    startBtn.textContent = 'START GAME';
+    refreshNetUi();
+    window.__game = debugGame;
+    if (startQueued) startGame();
+  });
 
 // ------------------------------------------------------------------ online co-op (see net.ts)
-const KINDS = Object.keys(DEFS), HTAGS = Object.keys(SHEETS.hog.anims);
-// Include boss-only animations after the common fighter tags.
-const TAGS = [...new Set(KINDS.flatMap(kind => Object.keys(SHEETS[kind].anims)))];
+const KINDS = Object.keys(DEFS);
+let HTAGS:string[] = [], TAGS:string[] = []; // filled once every sheet is loaded
 const MODES = ['title', 'play', 'over', 'clear'];
 let gLast:number[]|null = null; // host: last controller counters seen from the guest
 // host, every tick: the guest drops in, plays, or leaves
@@ -2078,7 +2094,7 @@ function quitNet(msg?: string) {
 }
 function refreshNetUi(msg?: string) {
   const row = $('netrow'); if (!row) return;
-  row.hidden=!net.ready && !msg;
+  row.hidden=!castReady || (!net.ready && !msg);
   $('hostbtn').hidden = !net.ready || !!net.role;
   $('leavebtn').hidden = !net.role;
   $('start').hidden = net.role === 'guest';
@@ -2119,4 +2135,3 @@ const debugGame = {
 };
 
 declare global { interface Window { __game:typeof debugGame } }
-window.__game=debugGame;

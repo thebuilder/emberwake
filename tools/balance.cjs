@@ -1,8 +1,9 @@
 // Plays the whole stage with scripted heroes and reports what each fight costs.
-// node tools/balance.cjs [html=dist/emberwake.html] [runs=10] [width=1152] [stage=1]
+// node tools/balance.cjs [dir=dist] [runs=10] [width=1152] [stage=1]
 // "new" mashes and rarely dodges; "steady" reads most attacks and spends magic on groups.
 const {chromium}=require('playwright');
-const [html='dist/emberwake.html',runs='10',width='1152',stage='1']=process.argv.slice(2);
+const {serveDist}=require('./serve-dist.cjs');
+const [dir='dist',runs='10',width='1152',stage='1']=process.argv.slice(2);
 const HEROES=['vael','torvin','sirra','maelis'];
 const SKILLS={
   new:{react:.3,notice:.32,tap:.3,dodge:.15,read:.35,panic:.3},
@@ -109,7 +110,7 @@ const avg=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
       const host='http://w'+Math.random().toString(36).slice(2)+'.test/';
       const page=await (await browser.newContext({viewport:{width:+width,height:648}})).newPage();
       page.on('pageerror',e=>console.error(e.message));
-      await page.route('**/*',r=>r.request().url()===host?r.fulfill({contentType:'text/html',path:html}):r.abort());
+      await serveDist(page,{dir,origin:host});
       await page.goto(host);
       await page.waitForFunction(()=>window.__game);
       for(let job;job=jobs.shift();)done.push({...await page.evaluate(playthrough,job),skill:job.name});

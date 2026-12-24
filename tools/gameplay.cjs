@@ -1,5 +1,6 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
+const {serveDist}=require('./serve-dist.cjs');
 (async()=>{
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']});
 try {
@@ -7,7 +8,7 @@ const p=await browser.newPage({viewport:{width:1152,height:648}})
 const errors=[]
 p.on('pageerror',err=>{errors.push(err);console.error(err.message)})
 await p.route('https://**',route=>route.abort())
-await p.route('http://localhost:4173/**',r=>r.fulfill({contentType:'text/html',path:'dist/emberwake.html'}))
+await serveDist(p)
 await p.goto('http://localhost:4173/')
 await p.waitForFunction(()=>window.__game,null,{timeout:10000})
 await p.evaluate(()=>document.fonts.ready)
@@ -31,10 +32,9 @@ for(const [width,height] of [[390,844],[1152,648]]){
 }
 // The title keeps its final layout while the game script is still loading.
 {
-  const html=require('node:fs').readFileSync('dist/emberwake.html','utf8')
-  const shell=html.slice(0,html.lastIndexOf('<script type="module">'))
   const loading=await browser.newPage()
-  await loading.route('http://localhost:4173/**',r=>r.fulfill({contentType:'text/html',body:shell}))
+  await serveDist(loading)
+  await loading.route('**/assets/*.js',r=>new Promise(()=>{})) // never arrives
   const layout=page=>page.evaluate(async()=>{
     await document.fonts.ready
     return [...document.querySelectorAll('#screen,#title h1,.hero,#start')].map(el=>{
@@ -44,7 +44,8 @@ for(const [width,height] of [[390,844],[1152,648]]){
   })
   for(const [width,height] of [[390,844],[844,390],[1152,648]]){
     await loading.setViewportSize({width,height})
-    await loading.goto('http://localhost:4173/')
+    await loading.goto('http://localhost:4173/',{waitUntil:'commit'})
+    await loading.waitForFunction(()=>document.querySelector('#screen')?.style.transform)
     await p.setViewportSize({width,height})
     await p.waitForFunction(w=>Math.abs(document.querySelector('#screen').getBoundingClientRect().right-w)<40,width)
     assert.deepEqual(await layout(loading),await layout(p),'Title moved after loading at '+width)
