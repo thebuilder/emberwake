@@ -31,7 +31,9 @@ Walk into a foe to grab them, then attack to knee them. Hold a direction and att
 
 Face a nearby red barrel and tap attack to throw it down the lane. This takes priority over a dash at close range. Break crates for roast turkey, which restores up to 45 HP, and jars for magic shards. You can steer around them, jump over them, or ride through them. Enemies can break obstacles too.
 
-The first two fights introduce goblins individually and then as a pair. The third brings a spear fighter and a goblin, followed by a lone rider. Ironjaw introduces flanking in the fourth fight. The fifth lets three enemies onto the road at once before you reach the boss at the gate.
+The first fight sends goblins one at a time. The second overlaps them in pairs, three in all. The third brings a spear fighter and a goblin, followed by a lone rider. Ironjaw introduces flanking in the fourth fight. The fifth is the full warband: two spears in front, brutes and a goblin from both sides, then a rider whose boar you can take. At most three are on the road at once. Clearing the road early brings the next foe on sooner.
+
+Enemies raise their weapon before they swing, and a hit during that pause interrupts everyone except Ironjaw and Mordrake. A red glow means a heavy blow, a boar about to charge or an opening swing from Mordrake. His red ground marks match what he hits: leave the lane or ring, or jump over his charge and whirl.
 
 ## Build and test
 
@@ -49,6 +51,8 @@ The checked-in sheets are ready to use. Run the sprite step when changing the ar
 Run `npm run dev` for the development server. Open `/tools/preview.html?n=vael,sirra&t=idle,walk,run,atk1,ride&z=2` for contact sheets or `/tools/sheets.html#boxes` for collision slices. In the console, `__game.boxes()` shows hit and hurt boxes, `__game.warp(940)` skips ahead, and `__game.god()` grants extra health.
 
 For the optional browser smoke test, install Playwright in the development environment, set `CHROMIUM_PATH` if using a system Chromium and run `node tools/gameplay.cjs` after building. The test loads the bundled HTML in memory and checks both directions of every hero’s walk and sprint, hit reactions, knockdowns, recovery, deaths, the boss’s jumping axe swing, throws, magic, mounts, enemy approaches, health pickups and the wave sequence.
+
+To check difficulty after changing an encounter, build and run `node tools/balance.cjs`. It plays the whole stage with every hero at two skill levels and reports time, damage, deaths and pacing for each fight. Pass an HTML file, a run count and a window width to compare builds or screen shapes. The scripted players are for comparing versions and do not replace a playtest.
 
 ## Artwork and animation
 

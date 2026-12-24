@@ -166,7 +166,7 @@ const result=await p.evaluate(()=>{
  }
  test(chop.size===4,'incomplete boss jump')
  test(boss.state==='bskid'&&boss.tag==='slam'&&boss.spr.currentFrame===0,'boss landing')
- test(g.player.hp===before-20&&g.player.state==='down','missing jump impact')
+ test(g.player.hp===before-18&&g.player.state==='down','missing jump impact')
  for(let i=0;i<160;i++)boss.update(1/120)
  test(boss.tag==='slam'&&boss.spr.currentFrame===4&&boss.open>0,'boss swing recovery')
  for(const hero of ['vael','torvin','sirra','maelis']){
@@ -308,7 +308,7 @@ const result=await p.evaluate(()=>{
    })
    test(enemies.size===2&&g.S.wave===1&&g.S.lock===null&&g.S.lives===2,'opening clear for '+hero)
  }
- // Second encounter overlaps two familiar opponents without a rear ambush.
+ // Second encounter overlaps two familiar opponents, then sends a third, without a rear ambush.
  for(const hero of out){
    g.start(hero);g.warp(650)
    let nextTap=0
@@ -324,7 +324,7 @@ const result=await p.evaluate(()=>{
      }
    })
    const [first,second]=arrivals.values()
-   test(arrivals.size===2&&second-first>2.7&&g.S.wave===2&&g.S.lives===2,hero+' second wave')
+   test(arrivals.size===3&&second-first>.5&&g.S.wave===2&&g.S.lives===2,hero+' second wave')
  }
  // Delay clearing the infantry to ensure the rider actually waits.
  const live=()=>g.fighters.filter(f=>f.team===1&&f.alive)
@@ -338,7 +338,7 @@ const result=await p.evaluate(()=>{
  defeat(live()[0]);g.sim(.1)
  test(g.S.wave===3&&g.S.lock===null,'rider clear')
  // Fill the later fights to the cap, then clear each group and reach the gate.
- for(const [x,cap,total] of [[1500,2,4],[1910,3,5]]){
+ for(const [x,cap,total] of [[1500,2,4],[1910,3,6]]){
    g.start();g.warp(x);g.god();g.sim(9)
    test(live().length===cap,'enemy cap at '+x)
    live().forEach(defeat);g.sim(.1)
@@ -348,6 +348,34 @@ const result=await p.evaluate(()=>{
  }
  g.warp(2370);g.sim(.6)
  test(g.S.boss?.kind==='warlord','boss at gate')
+ // Every opening swing is held long enough to see, and heavy ones glow.
+ for(const [kind,heavy,least] of [['gnasher',false,.25],['hollow',false,.32],['ironjaw',false,.4],['ironjaw',true,.6],['warlord',false,.4]]){
+   g.start();g.S.wave=3;g.player.x=80
+   const e=g.spawn(kind,1)
+   Object.assign(e,{ai:{},x:300,y:200});e.intent.heavy=heavy
+   e.startAtk(1)
+   test(e.warn===(heavy||e.def.boss?1:0),kind+' glow')
+   let sec=0
+   while(!e.hitBox()&&sec<2){e.update(1/120);sec+=1/120}
+   test(sec>=least&&sec<1&&!e.warn,kind+' swing after '+sec.toFixed(2))
+   e.startAtk(1);e.poise=0
+   if(!e.def.boss){e.takeHit(g.player,{dmg:1},e.x,e.y);test(e.state==='hurt'&&!e.warn,kind+' interrupted')}
+ }
+ // A rider must come into view before charging, even at a hero on that edge.
+ g.start();g.S.wave=3;g.S.lock=0;g.player.x=550
+ const ambusher=g.spawn('rider',1)
+ g.sim(4,()=>{if(ambusher.mount?.state==='gore')test(ambusher.entered,'charge from off screen')})
+ test(ambusher.entered,'rider waits off screen')
+ // Mordrake hits the ground he paints, above and below him, and a jump clears it.
+ for(const hero of out)for(const [move,depth] of [['dash',13],['spin',18]])for(const side of [-1,1])for(const [gap,air,struck] of [[1,0,true],[depth-1,0,true],[depth+2,0,false],[1,60,false]]){
+   g.start(hero);g.S.wave=5;g.S.lock=0
+   for(const c of g.cargo)c.state='broken'
+   const b=g.spawn('warlord',1),h=g.player;Object.assign(b,{entered:true,x:move==='dash'?440:250,y:194,ai:null})
+   Object.assign(h,{x:200,y:194+side*gap})
+   b.telegraph(move,.7,h)
+   g.sim(1.8,()=>{if(air)Object.assign(h,{state:'idle',z:air})})
+   test((h.hp<h.def.hp)===struck,hero+' '+move+' at '+side*gap+' height '+air)
+ }
  // Exercise AI-driven approaches instead of forcing the animation tag.
  for(const kind of ['gnasher','hollow','ironjaw','warlord']){
    g.start();g.S.wave=3;g.S.lock=0
