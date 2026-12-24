@@ -26,7 +26,8 @@ interface Definition {
     dash:{kind:'blink'|'charge'|'lunge'|'pierce';act:number;rec:number;cd:number;speed:number;armor?:number};
     wave?:number; quake?:number; quick?:number; bolt?:number;
   };
-  ai?:{range:number;combo:number;cd:[number,number];jumpy?:number;heavy?:number;spin?:number;dash?:number};
+  // tell: seconds an enemy holds its raised weapon before a swing. Heavy swings use the second value and glow red.
+  ai?:{range:number;combo:number;cd:[number,number];tell:[number,number];jumpy?:number;heavy?:number;spin?:number;dash?:number};
 }
 interface Brain {
   cd:number; side:number; reside:number; hang:number; yoff:number; back:number;
@@ -54,6 +55,8 @@ let VW:number = BG.VW; // view width in game pixels: grows to fill wide phone sc
 const TOP = 156, BOT = 232; // walkable depth band (feet y)
 const STAGE = 2700;
 const G = 620; // gravity px/s^2
+const BOAR_TELL = 0.3; // seconds between an enemy boar's snort and its charge
+const CHARGE_DEPTH = 13; // Mordrake's charge hits exactly the lane it paints
 const DEPTH = 14; // how far apart in depth two fighters can be and still connect
 const $ = (id:string) => document.getElementById(id)!;
 const rand = (a:number, b:number) => a + Math.random() * (b - a);
@@ -84,16 +87,16 @@ const DEFS:Record<string,Definition> = {
     kit: { dash: { kind: 'blink', act: 0.16, rec: 0.12, cd: 1.1, speed: 0 }, bolt: 1 } },
   gnasher: { hp: 26, speed: [88, 56], run: 180, jump: 290, combo: ['atk1', 'atk2'], ride: 1, score: 100, mat: 'flesh', drop: { shard: 0.45 },
     atk: { atk1: { dmg: 5 }, atk2: { dmg: 6 }, jatk: { dmg: 8, down: 1 }, dash: { dmg: 6 } },
-    ai: { range: 37, combo: 2, cd: [0.9, 1.9], jumpy: 0.35 } },
+    ai: { range: 37, combo: 2, cd: [0.9, 1.9], tell: [0.14, 0.14], jumpy: 0.35 } },
   hollow: { hp: 38, speed: [74, 46], run: 170, jump: 280, combo: ['atk1'], score: 200, mat: 'bone', drop: { shard: 0.25 },
     atk: { atk1: { dmg: 9 }, atk2: { dmg: 7 }, jatk: { dmg: 8, down: 1 }, dash: { dmg: 8 } },
-    ai: { range: 68, combo: 1, cd: [1.1, 2.1] } },
+    ai: { range: 68, combo: 1, cd: [1.1, 2.1], tell: [0.1, 0.1] } },
   ironjaw: { hp: 95, speed: [64, 42], run: 170, jump: 255, combo: ['atk1'], score: 400, poise: 1, mat: 'metal', heavyGrab: 1, drop: { meat: 1 },
     atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 14, down: 1 }, dash: { dmg: 12, down: 1 } },
-    ai: { range: 52, combo: 1, heavy: 0.45, cd: [1.3, 2.3] } },
-  warlord: { name: 'Warlord Mordrake', hp: 420, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 5000, poise: 2, boss: 1, mat: 'metal',
-    atk: { atk1: { dmg: 12 }, atk2: { dmg: 12 }, atk3: { dmg: 20, down: 1 }, heavy: { dmg: 22, down: 1, big: 1 }, jatk: { dmg: 16, down: 1 }, dash: { dmg: 16, down: 1 } },
-    ai: { range: 76, combo: 2, heavy: 0.3, spin: 0.25, dash: 0.5, cd: [0.8, 1.6] } },
+    ai: { range: 52, combo: 1, heavy: 0.45, cd: [1.3, 2.3], tell: [0.26, 0.36] } },
+  warlord: { name: 'Warlord Mordrake', hp: 380, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 5000, poise: 2, boss: 1, mat: 'metal',
+    atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 16, down: 1 }, dash: { dmg: 16, down: 1 } },
+    ai: { range: 76, combo: 2, heavy: 0.3, spin: 0.25, dash: 0.5, cd: [0.8, 1.6], tell: [0.3, 0.3] } },
 };
 interface Wave {
   at:number;
@@ -104,11 +107,11 @@ interface Wave {
 }
 const WAVES:Wave[] = [
   { at: 200, maxActive: 1, spawn: [['gnasher', 1, 0], ['gnasher', 1, 1.5]] },
-  { at: 650, maxActive: 2, spawn: [['gnasher', 1, 0], ['gnasher', 1, 2.8]] },
+  { at: 650, maxActive: 2, spawn: [['gnasher', 1, 0], ['gnasher', 1, 2.8], ['gnasher', 1, 5]] },
   // Learn the spear's reach before taking on a mounted opponent alone.
   { at: 1070, maxActive: 2, spawn: [['hollow', 1, 0], ['gnasher', 1, 3], ['rider', 1, 4, true]] },
   { at: 1500, maxActive: 2, flank: true, spawn: [['ironjaw', 1, 0], ['gnasher', -1, 3], ['hollow', 1, 5], ['gnasher', 1, 8]] },
-  { at: 1910, maxActive: 3, flank: true, spawn: [['ironjaw', -1, 0], ['hollow', 1, 1.5], ['ironjaw', 1, 4], ['gnasher', 1, 6], ['gnasher', -1, 8]] },
+  { at: 1910, maxActive: 3, flank: true, spawn: [['hollow', 1, 0], ['hollow', 1, 1.2], ['gnasher', -1, 4], ['ironjaw', -1, 5], ['ironjaw', 1, 7], ['rider', 1, 8.5]] },
   { at: STAGE - 330, maxActive: 4, flank: true, boss: true, spawn: [['warlord', 1, 0]] },
 ];
 
@@ -253,7 +256,7 @@ export class Fighter {
   holdT:number; grabT:number; dashCd:number; slowT:number; stunT:number;
   hexT:number; hexTick:number; hexDps:number; hexBy:Fighter|null; armorT:number;
   juggle:number; pullT:number; pullX:number; pullY:number;
-  open:number; warn:number; stagger:number; next!:string; teleT!:number; skidT!:number;
+  open:number; warn:number; tell:number; stagger:number; next!:string; teleT!:number; skidT!:number;
   intent:Intent; step:number; buffer:boolean; comboLimit:number;
   hitSet:Set<Fighter>; atkTag:string|null=null; atkId=0; shot=false;
   mount:Hog|null; held:Fighter|null=null; heldBy:Fighter|null=null;
@@ -277,7 +280,7 @@ export class Fighter {
     this.face = team ? -1 : 1; this.hp = this.def.hp; this.state = 'idle'; this.t = 0; this.inv = 0; this.hs = 0;
     this.stun = 0; this.poise = this.def.poise || 0; this.flashT = 0; this.holdT = 0; this.grabT = 0;
     this.dashCd = 0; this.slowT = 0; this.stunT = 0; this.hexT = 0; this.hexTick = 0; this.hexDps = 0; this.hexBy = null; this.armorT = 0; this.juggle = 0; this.pullT = 0; this.pullX = 0; this.pullY = 0;
-    this.open = 0; this.warn = 0; this.stagger = 0; // boss: punish window, attack warning, stagger meter
+    this.open = 0; this.warn = 0; this.tell = 0; this.stagger = 0; // boss: punish window, attack warning, stagger meter
     this.intent = { mx: 0, my: 0, atk: false, hold: false, jump: false, magic: false, run: false, heavy: false, face: 0 };
     this.step = 0; this.buffer = false; this.comboLimit = 3; this.hitSet = new Set(); this.mount = null; this.lastFrame = -1;
     this.entered = team === 0;
@@ -317,7 +320,11 @@ export class Fighter {
     }
     this.state = 'atk'; this.step = n; this.buffer = false; this.t = 0;
     this.newAttack(tag); this.play(tag, false, this.team === 0 ? this.def.kit?.quick || 1 : 1); this.vx = this.face * (tag === 'back' ? 0 : 40); this.vy = 0;
-    if (!this.castingBolt) this.swing();
+    // Only the first swing of a combo is announced. The rest follow at full speed.
+    const tell = this.ai && n === 1 ? this.def.ai!.tell : null, heavy = ['atk3', 'heavy'].includes(tag);
+    this.tell = tell ? tell[heavy ? 1 : 0] * (this.enraged ? 0.75 : 1) : 0;
+    if (this.tell && (heavy || this.def.boss)) this.warn = 1;
+    if (!this.tell && !this.castingBolt) this.swing();
   }
   startJump() {
     this.state = 'jump'; this.vz = this.def.jump; this.z = Math.max(this.z, 0.1); this.atkTag = null; this.jatk = false;
@@ -341,7 +348,8 @@ export class Fighter {
   knockdown(dir: number, power = 1) {
     if (this.mount) this.dismount();
     this.releaseGrab();
-    if (this.def.boss) { S.mark = null; this.warn = 0; this.open = 0; this.stagger = 0; }
+    this.warn = 0;
+    if (this.def.boss) { S.mark = null; this.open = 0; this.stagger = 0; }
     this.state = 'down'; this.t = 0; this.bounce = 0; this.atkTag = null; this.heldBy = null;
     this.vz = 190 * power; this.z = Math.max(this.z, 1); this.vx = dir * 150 * power; this.vy = 0; this.stun = 0;
     this.show('down',this.z>6 ? 1 : 0);
@@ -390,7 +398,7 @@ export class Fighter {
     if (this.state === 'jump') { this.knockdown(dir, 0.6); return; }
     this.stun++;
     if (this.stun >= 4) { this.knockdown(dir); return; }
-    this.state = 'hurt'; this.t = 0; this.atkTag = null; this.vx = dir * (data.push || 80); this.vy = 0; this.play('hurt');
+    this.state = 'hurt'; this.t = 0; this.atkTag = null; this.warn = 0; this.vx = dir * (data.push || 80); this.vy = 0; this.play('hurt');
   }
   mountOn(h: Hog) {
     this.mount = h; h.rider = this; h.face = this.face; this.state = 'ride'; this.atkTag = null;
@@ -425,6 +433,11 @@ export class Fighter {
     if (this.hs > 0) { this.hs -= dt; return; }
     this.t += dt; this.inv = Math.max(0, this.inv - dt); this.dashCd = Math.max(0, this.dashCd - dt);
     if (this.open > 0) this.open -= dt;
+    if (this.tell > 0 && this.state === 'atk') {
+      this.tell -= dt;
+      if (this.tell <= 0) { this.warn = 0; this.swing(); }
+      return;
+    }
     tickSprite(this.spr, dt);
     const I = this.intent;
     this.holdT = I.hold ? this.holdT + dt : 0;
@@ -542,7 +555,7 @@ export class Fighter {
         if (this.z <= 0) {
           this.z = 0; S.mark = null; this.warn = 0;
           this.play('slam');
-          slamQuake(this, true); areaHit(this, this.x + this.face * 12, this.y, 54, 13, { dmg: 20, down: 1, big: 1 });
+          slamQuake(this, true); areaHit(this, this.x + this.face * 12, this.y, 54, 13, { dmg: 18, down: 1, big: 1 });
           if (this.enraged) flameLine(this);
           this.state = 'bskid'; this.t = 0; this.skidT = this.enraged ? 1.1 : 1.35; this.open = this.skidT; this.vx = 0;
         }
@@ -722,7 +735,7 @@ export class Fighter {
     this.face = Math.sign(target.x - this.x) || this.face; this.tx = target.x; this.ty = target.y;
     this.tag = ''; this.play('charge', true); sfx('warn');
     if (next === 'dash') S.mark = { kind: 'lane', x: this.x, y: this.y, dir: this.face, t: 0 };
-    if (next === 'spin') S.mark = { kind: 'ring', x: this.x, y: this.y, rx: 60, t: 0, follow: this };
+    if (next === 'spin') S.mark = { kind: 'ring', x: this.x, y: this.y, rx: 104, t: 0, follow: this };
   }
   bossGo() {
     if (this.next === 'leap') {
@@ -879,7 +892,7 @@ function slamQuake(f: Fighter, full: boolean) {
 class Hog {
   id:number; sheet:Sheet; spr:AnimatedSprite; shadow:Sprite; reins:Graphics;
   x:number; y:number; z:number; face:number; tx!:number; ty!:number;
-  state:string; tag:string; t:number; cd:number; hs:number; rider:Fighter|null;
+  state:string; tag:string; t:number; cd:number; hs:number; tell=0; rider:Fighter|null;
   hitSet:Set<Fighter>; animDone=false; dead=false; fleeDir=0;
   lastHand?:Rect; lastBit?:Rect;
   constructor(x: number, y: number) {
@@ -896,12 +909,23 @@ class Hog {
   wbox(b: Rect|null) { if (!b) return null; return { x: this.face > 0 ? this.x + b.x : this.x - b.x - b.w, y: this.y + b.y, w: b.w, h: b.h }; }
   hitBox() { return this.state === 'gore' && this.rider ? this.wbox(this.frame.hit) : null; }
   hurtBox() { return this.wbox(this.frame.hurt); }
-  gore() { this.state = 'gore'; this.hitSet.clear(); this.play('gore'); sfx('oink'); }
+  gore() {
+    this.state = 'gore'; this.hitSet.clear(); this.play('gore'); sfx('oink');
+    // An enemy's boar lowers its head and holds before it bolts.
+    this.tell = this.rider?.ai ? BOAR_TELL : 0;
+    if (this.tell) this.rider!.warn = 1;
+  }
   update(dt: number) {
     if (this.hs > 0) { this.hs -= dt; return; }
     this.t += dt; this.cd = Math.max(0, this.cd - dt);
-    tickSprite(this.spr, dt);
     const r = this.rider;
+    if (this.state === 'gore' && this.tell > 0 && r) {
+      this.tell -= dt;
+      if (this.tell <= 0) r.warn = 0;
+      this.syncRider();
+      return;
+    }
+    tickSprite(this.spr, dt);
     if (this.state === 'gore') {
       const f = this.spr.currentFrame;
       this.x += this.face * (f === 1 || f === 2 ? 330 : 30) * dt;
@@ -1174,6 +1198,8 @@ function think(f: Fighter, dt: number) {
   if (f.state === 'jump') { if (ai.jatk && f.vz < 60) I.atk = true; return; }
   if (f.state === 'ride' && f.mount) {
     const h = f.mount;
+    // Ride into view first. Waiting at charge range could leave the boar off screen.
+    if (!f.entered) { I.mx = Math.sign(S.camX + VW / 2 - f.x); return; }
     I.face = Math.sign(dxp) || -1;
     I.my = Math.abs(dyp) > 2 ? Math.sign(dyp) * 0.8 : 0;
     const want = 125;
@@ -1271,7 +1297,7 @@ function thinkBoss(f: Fighter, dt: number) {
   if (pick === 'combo') {
     if (d > f.def.ai.range + 9) { I.mx = Math.sign(dxp); ai.cd = 0; ai.last = null; return; }
     f.face = Math.sign(dxp) || f.face; I.atk = true; f.comboLimit = f.enraged ? 3 : 2 + Math.floor(Math.random() * 2);
-  } else f.telegraph(pick, pick === 'spin' ? 0.6 : pick === 'dash' ? 0.75 : 0.5, p);
+  } else f.telegraph(pick, pick === 'spin' ? 0.7 : pick === 'dash' ? 0.75 : 0.5, p);
 }
 
 // ------------------------------------------------------------------ spawning
@@ -1478,9 +1504,14 @@ function update(dt: number) {
     if (a instanceof Fighter && a.atkTag === 'heavy' && a.team === 0) data = { ...data, dmg: Math.round(data.dmg * (a.charged ? 1.6 : 0.7)), big: a.charged ? 1 : 0 };
     for (const t of fighters) {
       if (t.team === a.team || !t.hittable || a.hitSet.has(t) || (a instanceof Hog && t === a.rider)) continue;
-      if (Math.abs(t.y - a.y) > DEPTH + (t.def.boss || (a instanceof Fighter && a.def.boss) ? 4 : 0)) continue;
+      const depth = a instanceof Fighter && a.state === 'bdash' ? CHARGE_DEPTH : DEPTH + (t.def.boss || (a instanceof Fighter && a.def.boss) ? 4 : 0);
+      if (Math.abs(t.y - a.y) > depth) continue;
       let hu = t.hurtBox();
-      let o = overlap(hb, hu);
+      // Mordrake's whirl and charge strike everyone standing on the painted ground, whatever the height of
+      // the axe in that drawing. A jump clears them.
+      const sweep = a instanceof Fighter && a.def.boss && (a.state === 'bdash' || a.atkTag === 'heavy');
+      if (sweep && !t.mount && t.z >= 30) continue;
+      let o = overlap(sweep && hu ? { ...hb, y: hu.y, h: hu.h } : hb, hu);
       if (!o && t.mount) o = overlap(hb, t.mount.hurtBox());
       if (!o) continue;
       let d = data;
@@ -1557,6 +1588,9 @@ function update(dt: number) {
     }
     if (S.lock !== null) {
       let active = fighters.filter((f) => f.team === 1 && f.alive).length;
+      // Clearing the road early brings the next foe on without a long wait.
+      const next = S.queue.find((q) => !q.done);
+      if (!active && next) next.t = Math.min(next.t, 0.6);
       for (const q of S.queue) {
         if (q.done) continue;
         q.t -= dt;
@@ -1617,10 +1651,10 @@ function drawMark(dt: number) {
   const a = 0.35 + 0.35 * (Math.floor(m.t * 12) % 2);
   if (m.kind === 'ring') {
     const x = m.follow ? m.follow.x : m.x, y = m.follow ? m.follow.y : m.y;
-    mark.ellipse(x, y, m.rx!, m.rx! * 0.26).fill({ color: 0xff2a1a, alpha: a * 0.35 }).stroke({ width: 2, color: 0xff4a2a, alpha: a + 0.2 });
+    mark.ellipse(x, y, m.rx!, Math.min(DEPTH + 4, m.rx! * 0.26)).fill({ color: 0xff2a1a, alpha: a * 0.35 }).stroke({ width: 2, color: 0xff4a2a, alpha: a + 0.2 });
   } else {
     const x0 = m.dir! > 0 ? m.x : S.camX, x1 = m.dir! > 0 ? S.camX + VW : m.x;
-    mark.rect(x0, m.y - 9, x1 - x0, 14).fill({ color: 0xff2a1a, alpha: a * 0.3 }).stroke({ width: 1, color: 0xff4a2a, alpha: a });
+    mark.rect(x0, m.y - CHARGE_DEPTH, x1 - x0, CHARGE_DEPTH * 2).fill({ color: 0xff2a1a, alpha: a * 0.45 }).stroke({ width: 1, color: 0xff4a2a, alpha: a });
   }
 }
 let showBoxes = false;
