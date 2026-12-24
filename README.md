@@ -1,79 +1,75 @@
-# Emberwake (prototype)
+# Emberwake
 
-An original side-scrolling fantasy beat 'em up on PixiJS 8.23 (2D only). One stage (the Ashen Road), four heroes with their own move sets and specials,
-three enemy types, a rideable bramblehog, shard magic, four waves and a boss (Warlord Mordrake).
+A side-scrolling fantasy brawler built with PixiJS. Fight through five waves on the Ashen Road, steal a bramblehog and face Warlord Mordrake at the gate.
 
-- `src/main.js` game: fighters, state machine, combat, AI, waves, camera, HUD, touch, screen fit
-- `src/puppet.js` the humanoid puppets: skeleton, poses per animation, shaded body parts, weapons, two-hand grip (IK)
-- `src/grid.js` the pixel canvas with shaded capsules/plates, contours, outlines and swing smears
-- `src/sprites.js` packs frames into sheets (plus the hog and effects) and loads sheets
-- `src/bg.js` backdrop layers and props, `src/audio.js` recorded music and effects in `src/audio/` with a synth fallback
-- `sample-sheets/` every generated sheet exported as PNG + JSON, to look at or use as a template
+## Play
 
-Run: `npm install && npx vite`. Single-file build: `npm run build` gives `dist/emberwake.html`.
-Controls: arrows or WASD move, J attack, K jump, L magic, double-tap a direction to run.
-Move list (same on touch: stick + ATK/JMP/MAG):
-- Tap J: 3-hit combo (slash, rising backhand, overhead finisher that knocks down).
-- Hold J after a swing: charge. The hero glows, embers pull in and a ring on the ground tightens; at full charge it flashes
-  white with a ping. Release for a heavy (Vael spins and hits both sides, Torvin slams the ground with a quake). A full charge
-  hits 1.6x harder with a bigger quake, an early release is weaker.
-- Foe right behind you and none ahead: J swings backwards.
-- Run + J: dash slash. Jump + J: down-slash (standing) or flying kick (moving). Down + J in the air: plunge.
-- Walk into a foe: grab. J = knee (twice), third J or forward + J = throw ahead, back + J = throw behind. Thrown foes bowl over others.
-- Walk into a riderless hog to mount it: J = gore, K = hop off.
-Debug in the console: `__game.boxes()` draws hit (red) and hurt (blue) boxes, `__game.god()`, `__game.warp(x)`,
-`__game.exportSheet('vael')` downloads a sheet's PNG + JSON.
+Download [the standalone game](dist/emberwake.html) and open it in a browser with WebGL enabled. The build includes the art, sound, music and Press Start 2P font. The font license is embedded in the HTML.
 
-## How the sprite sheets work
+Choose a hero with the arrow keys and press Enter, or tap a portrait and press Start Game. The heart shows the party's spare lives.
 
-Each character is one PNG (a grid of equal-size frames) plus one JSON in **Aseprite's "JSON Hash" export format**:
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move across the road or change lanes | Arrows or WASD | Left stick |
+| Run | Double-tap left or right | Push the stick fully sideways |
+| Swing or chain a combo | Tap J | Tap ATK |
+| Charge a heavy attack | Keep J pressed after a swing, release after the flash | Keep ATK pressed, then release |
+| Dash attack | Run and press J | Run and tap ATK |
+| Jump or dismount | K | JMP |
+| Plunge | Down and J in the air | Stick down and ATK in the air |
+| Spend shards on magic | L | MAG |
+| Pause | P or Escape | Pause button |
 
-- `frames` holds each frame's rectangle and its `duration` in ms.
-- `meta.frameTags` names the animations: `idle, walk, atk1, atk2, atk3, dash, jump, fall, jatk, hurt, down, getup, magic, ride`
-  (the hog uses `idle, run, gore, hurt`; effects use `spark, dust, shard, meat, flame, fire, rock`).
-- `meta.slices` carries per-frame gameplay boxes, one Aseprite slice each:
-  - `origin`: a 1x1 box on the feet. It becomes the sprite's pivot, so frames can be any size.
-  - `hurt`: where the fighter can be hit.
-  - `hit`: where the attack deals damage. Only active frames have it; a key with a 0x0 box means "off".
-  - `seat`: the rider's hip on `ride` frames, and the saddle on the hog, used to sit riders on mounts.
-  As in Aseprite, a slice key applies from its frame until the next key.
+- **Vael** is a barbarian with a three-hit claymore combo. His lunge floors the first foe it reaches. A full charge sends fire down the road.
+- **Torvin** can power through a hit and launch enemies with his double-bladed battleaxe. His charged slam shakes the ground.
+- **Sirra** chains four quick spear strikes and can pierce a line of enemies.
+- **Maelis** strikes twice with her staff and fires a hex bolt on the third attack. A fully charged bolt slows and hits up to three enemies. Neither cast costs shards. Her shard spell curses enemies.
 
-At load time `loadSheet()` builds a Pixi `Spritesheet`, turns each tag into an `AnimatedSprite` frame list with the
-per-frame durations, sets each texture's anchor from `origin`, and stores the boxes relative to the feet so they flip
-with the fighter. The fight code never knows whether the art was generated or hand drawn.
+Vael, Torvin and Sirra use two hands in their ground attacks. Maelis holds her staff in one hand for strikes and casting. On a bramblehog, Vael straps the claymore to his back and takes the reins in both hands. The other riders keep a weapon in one hand.
 
-## Dropping in hand-drawn art (Aseprite)
+Walk into a foe to grab them, then attack to knee them. Hold a direction and attack to throw them into other enemies. Walk into a riderless bramblehog to mount it and attack to gore.
 
-1. Draw each animation on the timeline and tag it with the names above. Set frame durations to taste.
-2. Add slices named `origin`, `hurt` and `hit` (and `seat` for riders/mounts) and set a key on each frame
-   (Slice tool, then move or resize the slice per frame). Turn `hit` off on frames that should not deal damage.
-3. File > Export Sprite Sheet: Layout "By rows", Output "JSON Data" with **Hash**, and tick Tags and Slices.
-   Name the files after the character, for example `vael.png` and `vael.json`.
-4. Put them in `public/assets/`. In dev (`npx vite`) the loader picks real files over the generated placeholders.
-   For a single-file build, import the PNG/JSON in `loadSheet()` (Vite inlines them as data URLs).
+Face a nearby red barrel and tap attack to throw it down the lane. This takes priority over a dash at close range. Break crates for roast turkey, which restores up to 45 HP, and jars for magic shards. You can steer around them, jump over them, or ride through them. Enemies can break obstacles too.
 
-Frame size is free (the placeholders use 128x132 for heroes), but keep the feet on the `origin` slice and keep a
-consistent pixel scale across characters. Gameplay numbers (damage, speed, AI range) live in `DEFS` in `main.js`.
+The first two fights introduce goblins individually and then as a pair. The third brings a spear fighter and a goblin, followed by a lone rider. Ironjaw introduces flanking in the fourth fight. The fifth lets three enemies onto the road at once before you reach the boss at the gate.
 
-## How animation and combat work
+## Build and test
 
-- Every fighter (hero or enemy) runs the same state machine: `idle/walk -> atk (combo step) -> idle`, `jump -> jatk`,
-  `dash`, `hurt`, `down -> getup`, `magic`, `ride`, `dead`. Enemies just get their button presses from an AI brain.
-- Attacks chain when attack is pressed during a swing and the swing reaches its recovery frame.
-- Each tick, the active `hit` box of every attacker is tested against `hurt` boxes of the other team, only if both
-  stand on roughly the same depth line (belt-scroll depth). One hit per target per swing.
-- Feel: hit-stop (85 ms, up to 170 ms on big hits), screen shake plus a directional kick, a white flash on the victim,
-  debris that matches the target (blood, bone chips, metal sparks), a zoom punch on knockdowns and slow motion on the last kill.
-- The artifact viewer forbids eval, so `main.js` imports `pixi.js/unsafe-eval` first.
+The game runtime in `src/` uses strict TypeScript. Both `npm run check` and `npm run build` run `npm run typecheck` first. The offline sprite builders and test scripts use JavaScript. Use Node 24 to run the tests directly against the TypeScript source.
 
-## Boss, heroes, phone fit, co-op (v7)
+```sh
+npm ci
+npm run sprites
+npm run check
+npm run build
+```
 
-- **Boss (warlord)**: super armor plus a stagger meter (fills faster while he is `open`), telegraphed moves with ground
-  warnings (`btele` then `bleap` / `bdash` / spin), recovery windows (`bskid`, `open`), and `roar` phases at 62% and 30% hp.
-- **Heroes**: vael, torvin, sirra (spear, lightning `bolt`), maelis (staff, strong `hex` magic, starts with 2 shards).
-- **Phone fit**: view height is fixed at 216, view width is dynamic (300..520, `fit()` in main.js); backgrounds are built at `BG.MAXW`.
-- **Online co-op** (`src/net.js`): host-authoritative, over the artifact viewer's `room` capability using presence only.
-  The host publishes a compact snapshot (20 Hz in play), the guest publishes its controller state with press counters and
-  mirrors the snapshot; effects replay from a rolling event queue. Publish the artifact with `capabilities: {room: {}}`.
-  Local test: run `npx vite`, open two tabs at `/?mocknet` (BroadcastChannel stands in for the room), HOST in one, JOIN in the other.
-  Lives are shared; a second player can drop in at any time.
+The checked-in sheets are ready to use. Run the sprite step when changing the art, animation sequences or gameplay slices. The build refreshes `dist/emberwake.html`. The large chunk warning is expected for a game with embedded assets.
+
+Run `npm run dev` for the development server. Open `/tools/preview.html?n=vael,sirra&t=idle,walk,run,atk1,ride&z=2` for contact sheets or `/tools/sheets.html#boxes` for collision slices. In the console, `__game.boxes()` shows hit and hurt boxes, `__game.warp(940)` skips ahead, and `__game.god()` grants extra health.
+
+For the optional browser smoke test, install Playwright in the development environment, set `CHROMIUM_PATH` if using a system Chromium and run `node tools/gameplay.cjs` after building. The test loads the bundled HTML in memory and checks both directions of every hero’s walk and sprint, hit reactions, knockdowns, recovery, deaths, the boss’s jumping axe swing, throws, magic, mounts, enemy approaches, health pickups and the wave sequence.
+
+## Artwork and animation
+
+This version reconstructs the lost arcade build from the prototype, conversation and visual references. Its generated source illustrations and motion sequences are new.
+
+- The original five-by-five sheets in `tools/atlas/source/` provide single-handed poses and enemy moves. The `-left.png` suffix denotes the opposite profile. The two-handed guard, travel and strike poses use five-by-four sheets with two rows per facing. `two-hand.cjs` registers the hips and combines these with the alternate grip and airborne drawings.
+- `claymore.cjs` registers the crossguard independently in both profiles. It draws the same 51-pixel blade along each pose's axis and preserves the illustrated hands and hilt. The tip enters the ground during the plunge landing. Vael keeps the sword flat against the road as he gets back up.
+- `vael-riding.png` contains both riding profiles. `scabbard.cjs` builds the sheathed claymore along one axis as the rider leans. The other riders use `riders-new.png`, `riders.png` and `riders-left.png`. The boar uses four columns and three rows. Keep silhouettes separated on green for the connected-component extractor.
+- `riding.cjs` combines the seated poses and `*-mount.png` drawings. Frames 0 and 1 are idle and run. Each of the boar’s four `gore` frames selects the matching rider frame at index 2 through 5, even during hit-stop. The boar controls damage.
+- `airborne.cjs` registers each `*-air.png` sheet at the hips. The top two rows face right and the bottom two face left. The first row of each pair supplies strikes and plunges. The second supplies kicks or two-handed guards for Hollow and the Warlord. Hollow also uses `hollow-grip-walk.png` and `hollow-grip-run.png` for two-handed spear movement.
+- `reactions.cjs` registers the two rows per facing in `*-hit.png` and the extra poses in `heroes-collapse.png` and `foes-collapse.png`. The two collapse sheets use one row per fighter, with the right profile first. The game selects knockdown frames by vertical velocity and bounce count. At the second contact a defeated fighter plays `death`. A survivor rests, then plays `getup`. Plunge landings and leap preparation use a separate `brace` animation.
+- `warlord-slam.png` adds the overhead axe arc and planted impact to Mordrake’s leap. The game selects the airborne drawings by vertical speed, plays `slam` on touchdown and keeps the existing area damage on that landing. `trails.cjs` draws the blade arc behind the clean sprite.
+- `tools/atlas/cast.cjs` sets fighter heights and stride lengths. Each fighter’s `walk` and `run` values set the world distance for a full two-step cycle at each pace. Sidesteps cover half of `stride`. `motion.cjs` assigns drawing IDs to movement and special actions. `riding.cjs` registers the illustrated riders to the saddle and connects the reins to each hand and bridle. The two views share a clock and combat windows. `views.cjs` registers the art and selects grips. A negative pose ID selects the opposite view for a backstrike or spin. Signed travel selects planted feet, including reverse steps.
+- `steps.cjs` registers complete hero and enemy poses by the hips and planted boot. Each `*-walk.png` contains eight frames facing right in the first two rows and eight facing left in the last two. The four columns show contact, weight transfer, passing and push-off. Each `*-run.png` follows the same layout with flight, landing, passing and toe-off poses. Both flight poses have nine transparent rows beneath the boots so the shadow separates while the origin stays on the road. A sprint from rest begins on landing. Heroes change lanes with four poses each in `depth.png` and `depth-left.png`. Enemies use four compact poses from the walk cycle for lane changes. The game selects the pose by distance traveled and keeps the same phase through turns.
+- `strikes.cjs` registers the full-body poses in `*-strike.png`. The top two rows face right and the bottom two face left. Cells 0 through 7 in each profile map to drawing IDs 30 through 37. A null registration excludes an unusable drawing, including the double-ended spear and the crossed axe grip. Each entry in a move corresponds to one combat beat from the sample sheet. A list divides that beat between several drawings while preserving its duration and collision boxes. `meta.beats` maps the displayed frame back to its beat for combo inputs, spin hits and spell releases.
+- `sabaton.cjs` draws Sirra’s rear boot in the left profile. It turns out in guard and rises onto the toe during push-off. The atlas builder adds canvas space behind her when needed and keeps the original hip and spear positions.
+- `shadow.cjs` projects each pose onto the road before the attack effects are added. The masks share an atlas with the fighters. The two profiles cast in the same direction. The bramblehog uses two masks per frame. Ironjaw has separate left and right drawings for movement, strikes and reactions.
+- `tools/atlas/build.cjs` packs PNGs and Aseprite JSON Hash sheets into `src/art/arcade/`. Attack windows and relative hit boxes come from `sample-sheets/*.json`. Origins register the feet. Seat slices match the saddle to the rider. The mage's gem pixels set the bolt origin.
+- `tools/atlas/scenery.cjs` bakes the images in `tools/atlas/scenery/` into the sky, road and props in `src/art/road/`. `verge.cjs` builds the pine ridges and rocky roadside that overlap the back of the lane. The stage uses 576 × 324 world pixels at 16∶9, with widths from 450 to 780 on other screens.
+- `src/main.ts` runs the game at 120 simulation steps per second. `src/road-cargo.ts` stores the 20 obstacle locations, collision rules, barrel physics and compact co-op state. `src/hex-bolt.ts` handles projectile travel and target ordering. `src/sprites.ts` loads the illustrated sheets and draws impact effects. Earlier prototype drawings and puppet tools remain in the repository for reference.
+
+## Co-op
+
+Use matching builds. The host simulates the game and sends snapshots at 20 Hz. Both players share spare lives. Live online sessions require the original viewer's room capability. To test locally, open two tabs at `/?mocknet` on the same development server, host in one and join in the other. This uses BroadcastChannel within the browser.
