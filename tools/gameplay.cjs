@@ -52,6 +52,22 @@ for(const [width,height] of [[390,844],[1152,648]]){
   }
   await loading.close()
 }
+// A blocked script or a stray error from the host page must not stop the game from starting.
+{
+  const other=await browser.newPage()
+  await serveDist(other)
+  await other.route('https://**',route=>route.abort())
+  await other.addInitScript(()=>{
+    Promise.reject(Error('from an extension'))
+    addEventListener('DOMContentLoaded',()=>{const s=document.createElement('script');s.src='https://toolbar.test/a.js';document.head.append(s)})
+  })
+  await other.goto('http://localhost:4173/')
+  await other.waitForFunction(()=>window.__game)
+  await other.click('#start')
+  await other.waitForTimeout(300)
+  assert.equal(await other.evaluate(()=>window.__game?.S.mode),'play','Start works beside a blocked script')
+  await other.close()
+}
 const result=await p.evaluate(()=>{
  const g=__game,out=[]
  let seed=547; Math.random=()=> (seed=seed*16807%2147483647)/2147483647

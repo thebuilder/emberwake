@@ -181,13 +181,19 @@ function fitScreen() {
 fitScreen();
 addEventListener('resize', fitScreen);
 // The game and its art are separate files. If one never arrives, offer a reload instead of loading forever.
-function loadFailed() {
+function loadFailed(e) {
+  // Scripts from elsewhere, such as a host's toolbar or a browser extension, are not the game's problem.
+  const from = e.target?.src || e.target?.href || e.filename;
+  if (window.__game || (from && !from.startsWith(location.origin))) return;
   const start = document.getElementById('start');
-  if (window.__game) return;
   start.textContent = 'TRY AGAIN';
   start.disabled = false;
-  start.addEventListener('click', (e) => { e.stopImmediatePropagation(); location.reload(); }, { capture: true });
 }
+document.getElementById('start').addEventListener('click', (e) => {
+  // The game sets its own label once it can be played, and the button is then the game's again.
+  if (e.currentTarget.textContent !== 'TRY AGAIN') return;
+  e.stopImmediatePropagation(); location.reload();
+}, { capture: true });
 addEventListener('unhandledrejection', loadFailed);
 addEventListener('error', loadFailed, true);
 </script>
