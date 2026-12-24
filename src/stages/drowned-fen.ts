@@ -6,6 +6,7 @@ export const drownedFen:Stage = {
   id: 'fen',
   name: 'THE DROWNED FEN',
   length,
+  par: 150,
   waves: [
     // Two goblins beside the first pool: throw one in.
     { at: 250, maxActive: 2, spawn: [['gnasher', 1, 0], ['gnasher', 1, 2]] },

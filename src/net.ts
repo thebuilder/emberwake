@@ -7,6 +7,7 @@
 // For local testing without the viewer, open two tabs with ?mocknet: a BroadcastChannel stands in for the room.
 
 import type { PackedCargo } from './road-cargo.ts';
+import type { Levels } from './save.ts';
 
 export type Effect =
   | ['s',string] | ['b',string,number] | ['k',number] | ['fl',number,number]
@@ -24,7 +25,7 @@ export interface Snapshot {
   it:[id:number,kind:number,x:number,y:number,z:number,blink:number][];
   e:ReplayEvent[]; p:[number,number];
 }
-interface Presence {host?:string|null; hero?:string|null; j?:number; i?:number[]; s?:Snapshot}
+interface Presence {host?:string|null; hero?:string|null; j?:number; i?:number[]; s?:Snapshot; u?:Levels}
 interface Peer {peer:string; sameTab:boolean; isMe:boolean; presence:Presence; seen?:number}
 type Listener = (data:{peers:Peer[]})=>void;
 interface Room {
@@ -104,11 +105,11 @@ export async function hostGame(hero:string) {
   notify();
   return true;
 }
-export async function joinGame(code:string, hero:string) {
+export async function joinGame(code:string, hero:string, upgrades:Levels) {
   if (!lobby || net.role) return false;
   try { game = await lobby.join('ew-' + code); } catch { return false; }
   net.role = 'guest'; net.code = code;
-  game.presence({ j: 1, hero, i: [0, 0, 0, 0, 0, 0, 0, 0] }).catch(() => {});
+  game.presence({ j: 1, hero, u: upgrades, i: [0, 0, 0, 0, 0, 0, 0, 0] }).catch(() => {});
   notify();
   return true;
 }
@@ -120,4 +121,4 @@ export function leaveGame() {
 }
 export function netSend(patch:Presence) { if (game) game.presence(patch).catch(() => {}); }
 export function netPeers() { try { return game ? game.peers().filter((p) => !p.sameTab) : []; } catch { return []; } }
-export function setLobbyHero(hero:string) { if (lobby && net.role === 'host') lobby.presence({ hero }).catch(() => {}); if (game && net.role === 'guest') game.presence({ hero }).catch(() => {}); }
+export function setLobbyHero(hero:string, upgrades:Levels) { if (lobby && net.role === 'host') lobby.presence({ hero }).catch(() => {}); if (game && net.role === 'guest') game.presence({ hero, u: upgrades }).catch(() => {}); }

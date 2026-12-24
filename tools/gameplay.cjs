@@ -15,12 +15,13 @@ await p.evaluate(()=>document.fonts.ready)
 for(const [width,height] of [[390,844],[1152,648]]){
   await p.setViewportSize({width,height})
   await p.waitForFunction(portrait=>document.body.classList.contains('portrait')===portrait,height>width)
+  if(await p.evaluate(()=>document.querySelector('#title').classList.contains('home')))await p.click('#start')
   let origin
   for(const hero of ['torvin','sirra','maelis','vael']){
     await p.keyboard.press('ArrowRight')
     const {selected,layout}=await p.evaluate(()=>({
       selected:[...document.querySelectorAll('#specialty span')].filter(el=>getComputedStyle(el).visibility==='visible').map(el=>el.dataset.hero),
-      layout:[...document.querySelectorAll('#title h1,.hero,#specialty,#start')].map(el=>{
+      layout:[...document.querySelectorAll('#pick h2,.hero,#specialty,#start')].map(el=>{
         const {x,y,width,height}=el.getBoundingClientRect()
         return [x,y,width,height]
       }),
@@ -37,7 +38,7 @@ for(const [width,height] of [[390,844],[1152,648]]){
   await loading.route('**/assets/*.js',r=>new Promise(()=>{})) // never arrives
   const layout=page=>page.evaluate(async()=>{
     await document.fonts.ready
-    return [...document.querySelectorAll('#screen,#title h1,.hero,#start')].map(el=>{
+    return [...document.querySelectorAll('#screen,#title,#title h1,#start')].map(el=>{
       const {x,y,width,height}=el.getBoundingClientRect()
       return [x,y,width,height]
     })
@@ -47,6 +48,7 @@ for(const [width,height] of [[390,844],[1152,648]]){
     await loading.goto('http://localhost:4173/',{waitUntil:'commit'})
     await loading.waitForFunction(()=>document.querySelector('#screen')?.style.transform)
     await p.setViewportSize({width,height})
+    await p.evaluate(()=>{if(!document.querySelector('#title').classList.contains('home'))document.querySelector('#back').click()})
     await p.waitForFunction(w=>Math.abs(document.querySelector('#screen').getBoundingClientRect().right-w)<40,width)
     assert.deepEqual(await layout(loading),await layout(p),'Title moved after loading at '+width)
   }
@@ -63,6 +65,7 @@ for(const [width,height] of [[390,844],[1152,648]]){
   })
   await other.goto('http://localhost:4173/')
   await other.waitForFunction(()=>window.__game)
+  await other.click('#start')
   await other.click('#start')
   await other.waitForTimeout(300)
   assert.equal(await other.evaluate(()=>window.__game?.S.mode),'play','Start works beside a blocked script')

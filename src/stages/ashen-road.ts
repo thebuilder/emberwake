@@ -5,6 +5,7 @@ export const ashenRoad:Stage = {
   id: 'ashen',
   name: 'THE ASHEN ROAD',
   length,
+  par: 200,
   waves: [
     { at: 200, maxActive: 1, spawn: [['gnasher', 1, 0], ['gnasher', 1, 1.5]] },
     { at: 650, maxActive: 2, spawn: [['gnasher', 1, 0], ['gnasher', 1, 2.8], ['gnasher', 1, 5]] },

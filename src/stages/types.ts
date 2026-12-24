@@ -14,6 +14,7 @@ export interface Stage {
   id:string;          // stable: saves are keyed by it
   name:string;
   length:number;
+  par:number;         // seconds before the stage rank drops
   waves:Wave[];
   bossIntro:string;
   clearText:string;   // shown on the STAGE CLEAR screen
