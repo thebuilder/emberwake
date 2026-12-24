@@ -1,4 +1,5 @@
 import { Texture, Rectangle } from 'pixi.js';
+import { loadImage } from './image.ts';
 import sunset from './art/road/vista.png';
 import verge from './art/road/verge.png';
 import cobbles from './art/road/road.png';
@@ -8,10 +9,7 @@ import rects from './art/road/props.json';
 export const VW=576, VH=324, MAXW=780;
 export const HORIZON=146, OFFSET=56;
 async function load(url:string) {
-  const img = new Image();
-  img.src=url;
-  await img.decode();
-  const t=Texture.from(img);
+  const t=Texture.from(await loadImage(url));
   t.source.scaleMode='nearest';
   return t;
 }

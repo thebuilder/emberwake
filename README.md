@@ -4,7 +4,7 @@ A side-scrolling fantasy brawler built with PixiJS. Fight through five waves on 
 
 ## Play
 
-Download [the standalone game](dist/emberwake.html) and open it in a browser with WebGL enabled. The build includes the art, sound, music and Press Start 2P font. The font license is embedded in the HTML.
+Run `npm ci && npm run dev` and open the address it prints, or build it and host the `dist/` folder. It needs a browser with WebGL. The Press Start 2P license ships in `dist/licenses/`.
 
 Choose a hero with the arrow keys and press Enter, or tap a portrait and press Start Game. The heart shows the party's spare lives.
 
@@ -44,11 +44,11 @@ npm run check
 npm run build
 ```
 
-The checked-in sheets are ready to use. Run the sprite step when changing the art, animation sequences or gameplay slices. The build refreshes `dist/emberwake.html`. The large chunk warning is expected for a game with embedded assets.
+The checked-in sheets are ready to use. Run the sprite step when changing the art, animation sequences or gameplay slices. The build writes a static site to `dist/`, which is not committed. Every sheet, sound and track is its own file with a hash in its name, and sheets ship as lossless WebP. The title waits for the hero sheets and the road. The enemies, the boar, the opposite profiles and the sound load while the player chooses. `dist/` must be served over HTTP, for example with `npm run preview`. Opening `index.html` from disk does not work.
 
 Run `npm run dev` for the development server. Open `/tools/preview.html?n=vael,sirra&t=idle,walk,run,atk1,ride&z=2` for contact sheets or `/tools/sheets.html#boxes` for collision slices. In the console, `__game.boxes()` shows hit and hurt boxes, `__game.warp(940)` skips ahead, and `__game.god()` grants extra health.
 
-For the optional browser smoke test, install Playwright in the development environment, set `CHROMIUM_PATH` if using a system Chromium and run `node tools/gameplay.cjs` after building. The test loads the bundled HTML in memory and checks both directions of every hero’s walk and sprint, hit reactions, knockdowns, recovery, deaths, the boss’s jumping axe swing, throws, magic, mounts, enemy approaches, health pickups and the wave sequence.
+For the optional browser smoke test, install Playwright in the development environment, set `CHROMIUM_PATH` if using a system Chromium and run `node tools/gameplay.cjs` after building. The test serves `dist/` in memory and checks both directions of every hero’s walk and sprint, hit reactions, knockdowns, recovery, deaths, the boss’s jumping axe swing, throws, magic, mounts, enemy approaches, health pickups and the wave sequence.
 
 ## Artwork and animation
 
