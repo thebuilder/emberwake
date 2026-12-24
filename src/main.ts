@@ -1,4 +1,3 @@
-import pixelFont from '@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2?url';
 import { STAGES } from './stages/index.ts';
 import type { Wave } from './stages/index.ts';
 import { poolAt, poolStep, climbOut } from './pools.ts';
@@ -60,9 +59,8 @@ type Pickup = Point & PickupArt & {id:number;kind:string;z:number;vz:number;t:nu
 type FxSprite = AnimatedSprite & {dead?:boolean};
 type Ember = Sprite & {vx:number;vy:number};
 
-const typeface=new FontFace('Press Start 2P','url('+pixelFont+')');
-document.fonts.add(typeface);
-typeface.load().catch(()=>{}); // the offline monospace fallback is also playable
+// Defined inline in index.html so it can size the title while this bundle is still loading.
+declare function fitScreen(): { width:number; scale:number };
 TextureSource.defaultOptions.scaleMode = 'nearest';
 const VH = BG.VH;
 let VW:number = BG.VW; // view width in game pixels: grows to fill wide phone screens (see fit())
@@ -1537,7 +1535,6 @@ for (const [id, k] of [['bAtk', 'atk'], ['bJump', 'jump'], ['bMagic', 'magic']] 
   b.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
-if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
 
 // ------------------------------------------------------------------ menus
 const HEROES = ['vael', 'torvin', 'sirra', 'maelis'];
@@ -1903,34 +1900,22 @@ app.ticker.add((tk) => {
 });
 
 // ------------------------------------------------------------------ screen fit (phone first)
-const screen = $('screen'), pad = $('pad');
 function fit() {
-  const vw = window.innerWidth, vh = window.innerHeight;
-  const touch = document.body.classList.contains('touch');
-  const portrait = vh > vw * 1.05;
-  // pick the view width so the picture fills the screen: wider on long landscape phones, a closer
-  // (narrower) view in portrait so the fighters are not tiny
-  const availH = portrait ? vh * (touch ? 0.58 : 0.95) : vh;
-  const want = Math.round((VH * vw) / availH / 2) * 2;
-  const nw = portrait ? clamp(want, 450, BG.VW) : clamp(want, BG.VW, BG.MAXW);
-  const s = Math.min(vw / nw, availH / VH);
-  const left = (vw - nw * s) / 2;
-  const top = portrait ? (touch ? Math.max(0, Math.min(vh * 0.12, (availH - VH * s) / 2)) : (vh - VH * s) / 2) : (vh - VH * s) / 2;
-  pad.style.top = portrait ? top + VH * s + 'px' : '0px';
-  document.body.classList.toggle('portrait', portrait);
-  screen.style.width = nw + 'px';
-  screen.style.transform = `translate(${left}px, ${top}px) scale(${s})`;
+  const { width: nw, scale: s } = fitScreen();
   const res = Math.min(4, Math.max(1, Math.ceil(s * (window.devicePixelRatio || 1))));
   if (app.renderer.resolution !== res || nw !== VW) {
     VW = nw; app.renderer.resize(VW, VH, res);
     S.camX = clamp(S.camX, 0, STAGE - VW); if (S.lock !== null) S.lock = Math.min(S.lock, STAGE - VW);
   }
 }
+removeEventListener('resize', fitScreen); // fit() takes over from the loading screen
 addEventListener('resize', fit);
 try { new ResizeObserver(fit).observe(document.documentElement); } catch {}
 fit();
 addEventListener('touchstart', () => setTimeout(fit, 0), { once: true, passive: true });
-$('boot').hidden = true;
+document.body.classList.remove('loading');
+const startBtn = $('start') as HTMLButtonElement;
+startBtn.textContent = 'START GAME'; startBtn.disabled = false;
 pickHero('vael'); pickStage(0);
 
 // ------------------------------------------------------------------ online co-op (see net.ts)

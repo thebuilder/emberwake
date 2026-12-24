@@ -5,10 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
 <title>Emberwake</title>
 <style>
+/* Embedded here so the title has its typeface before the game script arrives. */
+@font-face{font-family:'Press Start 2P';font-display:block;src:url('/node_modules/@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2') format('woff2')}
 :root{color-scheme:dark;--bg:#0c0710;--ink:#f4e6cc;--dim:#a88f8a;--ember:#ff8a3a;--gold:#ffd25a;--blood:#d8402e;--px:'Press Start 2P',ui-monospace,monospace}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font-family:var(--px);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #screen{position:absolute;left:0;top:0;width:576px;height:324px;transform-origin:0 0;overflow:hidden;background:#120a18}
+/* never paint the unscaled layout: fitScreen() sets the inline style */
+#screen:not([style]){visibility:hidden}
 #screen #cv{position:absolute;inset:0;width:100%!important;height:100%!important;image-rendering:pixelated;display:block}
 [hidden]{display:none!important}
 /* HUD, laid out in 384x216 game pixels */
@@ -56,7 +60,6 @@ button.big{font:inherit;font-size:8px;color:#1a0a08;background:var(--gold);borde
 .ov h2{margin:0;font-size:14px;font-weight:400;color:var(--gold);text-shadow:2px 2px 0 #6a1a10}
 .ov p{margin:0;font-size:6px;color:var(--dim);line-height:1.8;max-width:300px}
 #finalscore{color:var(--ink);font-size:10px}
-#boot{position:absolute;inset:0;display:grid;place-items:center;font-size:7px;color:var(--dim)}
 /* touch pad, in real CSS pixels */
 #pad{position:fixed;left:0;right:0;bottom:0;top:0;pointer-events:none;display:none}
 body.touch.playing #pad{display:block}
@@ -100,6 +103,8 @@ body.touch .tkeys{display:block}
 #specialty .sel{visibility:visible}
 #start{padding:6px 15px;background:linear-gradient(#ffe49c 0 12%,#ffc855 12% 86%,#f89d35 86%);border:1px solid #ffda78;box-shadow:0 2px #a5401e,0 0 0 1px #1c0c18}
 #start:hover{filter:brightness(1.14)}
+.loading #start{animation:none;filter:grayscale(.6) brightness(.7);cursor:default}
+.loading .hero{pointer-events:none}
 .keys,.tkeys,#netmsg{color:#d9bab2;line-height:1.65}
 .keys kbd{color:#ffdd92}
 #netrow{margin:0}
@@ -108,9 +113,9 @@ body.portrait .keys{max-width:300px}
 
 </style>
 </head>
-<body>
+<body class="loading">
 <div id="screen">
-  <div id="hud">
+  <div id="hud" hidden>
     <div id="plate"><span id="hudname">VAEL</span><span id="lives" aria-label="Spare lives">2</span><div id="hpbox"><div id="hp"></div></div><div id="shards"></div></div>
     <div id="p2" hidden><span id="p2name"></span><div id="hp2box"><div id="hp2"></div></div></div>
     <div id="score">0000000</div>
@@ -135,20 +140,47 @@ body.portrait .keys{max-width:300px}
       <span data-hero="sirra">Reed Lance · 4 fast hits and a piercing thrust<br>Chain lightning stuns enemies</span>
       <span data-hero="maelis">Hedge Witch · 2 staff strikes and a hex bolt<br>Her curse slows enemies and drains their health</span>
     </div>
-    <button id="start" class="big">START GAME</button>
-    <div id="netrow"><button id="hostbtn" class="net" hidden>HOST CO-OP</button><span id="joinlist"></span><button id="leavebtn" class="net" hidden>LEAVE</button><div id="netmsg"></div></div>
+    <button id="start" class="big" disabled>LOADING...</button>
+    <div id="netrow" hidden><button id="hostbtn" class="net" hidden>HOST CO-OP</button><span id="joinlist"></span><button id="leavebtn" class="net" hidden>LEAVE</button><div id="netmsg"></div></div>
     <div class="keys"><kbd>ARROWS</kbd> move &middot; <kbd>J</kbd> attack &middot; <kbd>K</kbd> jump &middot; <kbd>L</kbd> magic<br>Double-tap to run &middot; <kbd>J</kbd> near a red barrel to throw</div>
     <div class="tkeys">Tap a hero to choose &middot; Tap again to play<br>Use ATK beside a red barrel to throw it</div>
   </div>
   <div id="over" class="ov" hidden><h2>FALLEN</h2><p id="overtext"></p><button id="cont" class="big">CONTINUE</button></div>
   <div id="clear" class="ov" hidden><h2>STAGE CLEAR</h2><p id="cleartext"></p><div id="finalscore"></div><button id="again" class="big">PLAY AGAIN</button></div>
   <div id="pause" class="ov" hidden><h2>PAUSED</h2><p>Tap the pause button or press P</p></div>
-  <div id="boot">LOADING...</div>
 </div>
 <div id="pad">
   <div id="stickzone"><div id="stickbase"><div id="knob"></div></div></div>
   <div id="btns"><button id="bMagic">MAG</button><button id="bJump">JMP</button><button id="bAtk">ATK</button></div>
 </div>
+<script>
+// Runs before the large game bundle downloads, so the title is laid out at its final size from the first
+// paint. The game calls the same function on resize. Sizes match VW, VH and MAXW in src/bg.ts.
+if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+function fitScreen() {
+  const VW = 576, VH = 324, MAXW = 780;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const touch = document.body.classList.contains('touch');
+  const portrait = vh > vw * 1.05;
+  // pick the view width so the picture fills the screen: wider on long landscape phones, a closer
+  // (narrower) view in portrait so the fighters are not tiny
+  const availH = portrait ? vh * (touch ? 0.58 : 0.95) : vh;
+  const want = Math.round((VH * vw) / availH / 2) * 2;
+  const width = portrait ? clamp(want, 450, VW) : clamp(want, VW, MAXW);
+  const scale = Math.min(vw / width, availH / VH);
+  const left = (vw - width * scale) / 2;
+  const top = portrait ? (touch ? Math.max(0, Math.min(vh * 0.12, (availH - VH * scale) / 2)) : (vh - VH * scale) / 2) : (vh - VH * scale) / 2;
+  const screen = document.getElementById('screen');
+  document.getElementById('pad').style.top = portrait ? top + VH * scale + 'px' : '0px';
+  document.body.classList.toggle('portrait', portrait);
+  screen.style.width = width + 'px';
+  screen.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
+  return { width, scale };
+}
+fitScreen();
+addEventListener('resize', fitScreen);
+</script>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

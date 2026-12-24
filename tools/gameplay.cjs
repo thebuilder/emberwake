@@ -29,6 +29,28 @@ for(const [width,height] of [[390,844],[1152,648]]){
     assert.deepEqual(layout,origin,'Title moved for '+hero+' at '+width)
   }
 }
+// The title keeps its final layout while the game script is still loading.
+{
+  const html=require('node:fs').readFileSync('dist/emberwake.html','utf8')
+  const shell=html.slice(0,html.lastIndexOf('<script type="module">'))
+  const loading=await browser.newPage()
+  await loading.route('http://localhost:4173/**',r=>r.fulfill({contentType:'text/html',body:shell}))
+  const layout=page=>page.evaluate(async()=>{
+    await document.fonts.ready
+    return [...document.querySelectorAll('#screen,#title h1,.hero,#start')].map(el=>{
+      const {x,y,width,height}=el.getBoundingClientRect()
+      return [x,y,width,height]
+    })
+  })
+  for(const [width,height] of [[390,844],[844,390],[1152,648]]){
+    await loading.setViewportSize({width,height})
+    await loading.goto('http://localhost:4173/')
+    await p.setViewportSize({width,height})
+    await p.waitForFunction(w=>Math.abs(document.querySelector('#screen').getBoundingClientRect().right-w)<40,width)
+    assert.deepEqual(await layout(loading),await layout(p),'Title moved after loading at '+width)
+  }
+  await loading.close()
+}
 const result=await p.evaluate(()=>{
  const g=__game,out=[]
  let seed=547; Math.random=()=> (seed=seed*16807%2147483647)/2147483647
