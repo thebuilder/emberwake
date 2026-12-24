@@ -128,6 +128,7 @@ body.portrait .keys{max-width:300px}
       <button class="hero" data-hero="sirra"><canvas width="112" height="96" data-sheet="sirra"></canvas><b>SIRRA</b></button>
       <button class="hero" data-hero="maelis"><canvas width="112" height="96" data-sheet="maelis"></canvas><b>MAELIS</b></button>
     </div>
+    <button id="stagepick" class="net" aria-label="Change stage"></button>
     <div id="specialty" aria-live="polite">
       <span data-hero="vael" class="sel">Barbarian · 3-hit claymore combo and lunge<br>Fire rain knocks enemies down</span>
       <span data-hero="torvin">Stonehand · 2 axe blows and an armoured charge<br>Anvil drop pulls enemies in and launches them</span>
@@ -139,8 +140,8 @@ body.portrait .keys{max-width:300px}
     <div class="keys"><kbd>ARROWS</kbd> move &middot; <kbd>J</kbd> attack &middot; <kbd>K</kbd> jump &middot; <kbd>L</kbd> magic<br>Double-tap to run &middot; <kbd>J</kbd> near a red barrel to throw</div>
     <div class="tkeys">Tap a hero to choose &middot; Tap again to play<br>Use ATK beside a red barrel to throw it</div>
   </div>
-  <div id="over" class="ov" hidden><h2>FALLEN</h2><p>The Ashen Road claims another blade.</p><button id="cont" class="big">CONTINUE</button></div>
-  <div id="clear" class="ov" hidden><h2>STAGE CLEAR</h2><p>Mordrake's warband is broken. The road east lies open.</p><div id="finalscore"></div><button id="again" class="big">PLAY AGAIN</button></div>
+  <div id="over" class="ov" hidden><h2>FALLEN</h2><p id="overtext"></p><button id="cont" class="big">CONTINUE</button></div>
+  <div id="clear" class="ov" hidden><h2>STAGE CLEAR</h2><p id="cleartext"></p><div id="finalscore"></div><button id="again" class="big">PLAY AGAIN</button></div>
   <div id="pause" class="ov" hidden><h2>PAUSED</h2><p>Tap the pause button or press P</p></div>
   <div id="boot">LOADING...</div>
 </div>

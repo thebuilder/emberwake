@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import {
   containers, blockStep, barrelInReach, startLift, lift, fly, packCargo, readCargo,
 } from '../src/road-cargo.ts';
+import { STAGES } from '../src/stages/index.ts';
+
+const road = () => containers(STAGES[0].cargo);
 
 test('footprints stop inward steps, allow sliding and let pushed fighters escape', () => {
-  const objects = containers();
+  const objects = road();
   for (const p of objects) {
     for (const dir of [-1, 1]) {
       const edge = p.x + dir * (p.radius + 9);
@@ -27,7 +30,7 @@ test('footprints stop inward steps, allow sliding and let pushed fighters escape
 });
 
 for (const dir of [-1,1]) {
-  const objects = containers(), p = objects[1];
+  const objects = road(), p = objects[1];
   const f = {x: p.x - dir * 25, y: p.y, state: 'toss', t: .1, team: 0};
   test('interrupted lift restores barrel facing ' + dir, () => {
     const before = {...p};
@@ -44,7 +47,7 @@ for (const dir of [-1,1]) {
 }
 
 test('barrel arcs up, lands and leaves debris at the impact point in co-op', () => {
-  const objects = containers(), p = objects[1], guest = containers();
+  const objects = road(), p = objects[1], guest = road();
   assert.ok(objects.length <= 32, 'one bit per object in the broken mask');
   objects.at(-1).state = 'broken';
   startLift(p, {x:p.x-25,y:p.y,state:'toss',t:.21,team:0}, 1);
@@ -66,6 +69,6 @@ test('barrel arcs up, lands and leaves debris at the impact point in co-op', () 
   assert.equal(guest[p.id].x, Math.round(p.x));
   assert.equal(guest[p.id].state, 'broken');
   assert.equal(guest.at(-1).state, 'broken');
-  readCargo(guest, packCargo(containers()));
-  assert.deepEqual(guest, containers());
+  readCargo(guest, packCargo(road()));
+  assert.deepEqual(guest, road());
 });
