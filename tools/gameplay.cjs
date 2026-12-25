@@ -1,5 +1,6 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
+const {serveDist}=require('./serve-dist.cjs');
 (async()=>{
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']});
 try {
@@ -7,19 +8,20 @@ const p=await browser.newPage({viewport:{width:1152,height:648}})
 const errors=[]
 p.on('pageerror',err=>{errors.push(err);console.error(err.message)})
 await p.route('https://**',route=>route.abort())
-await p.route('http://localhost:4173/**',r=>r.fulfill({contentType:'text/html',path:'dist/emberwake.html'}))
+await serveDist(p)
 await p.goto('http://localhost:4173/')
 await p.waitForFunction(()=>window.__game,null,{timeout:10000})
 await p.evaluate(()=>document.fonts.ready)
 for(const [width,height] of [[390,844],[1152,648]]){
   await p.setViewportSize({width,height})
   await p.waitForFunction(portrait=>document.body.classList.contains('portrait')===portrait,height>width)
+  if(await p.evaluate(()=>document.querySelector('#title').dataset.step==='cover')){await p.click('#title');await p.click('#start')}
   let origin
   for(const hero of ['torvin','sirra','maelis','vael']){
     await p.keyboard.press('ArrowRight')
     const {selected,layout}=await p.evaluate(()=>({
       selected:[...document.querySelectorAll('#specialty span')].filter(el=>getComputedStyle(el).visibility==='visible').map(el=>el.dataset.hero),
-      layout:[...document.querySelectorAll('#title h1,.hero,#specialty,#start')].map(el=>{
+      layout:[...document.querySelectorAll('#pick h2,.hero,#specialty,#choose')].map(el=>{
         const {x,y,width,height}=el.getBoundingClientRect()
         return [x,y,width,height]
       }),
@@ -29,27 +31,62 @@ for(const [width,height] of [[390,844],[1152,648]]){
     assert.deepEqual(layout,origin,'Title moved for '+hero+' at '+width)
   }
 }
-// The title keeps its final layout while the game script is still loading.
+// The title keeps its final layout while the game script is still loading, and a press does nothing yet.
 {
-  const html=require('node:fs').readFileSync('dist/emberwake.html','utf8')
-  const shell=html.slice(0,html.lastIndexOf('<script type="module">'))
-  const loading=await browser.newPage()
-  await loading.route('http://localhost:4173/**',r=>r.fulfill({contentType:'text/html',body:shell}))
+  const loading=await browser.newPage(), ready=await browser.newPage()
+  await serveDist(ready)
+  await serveDist(loading)
+  await loading.route('**/assets/*.js',r=>new Promise(()=>{})) // never arrives
   const layout=page=>page.evaluate(async()=>{
     await document.fonts.ready
-    return [...document.querySelectorAll('#screen,#title h1,.hero,#start')].map(el=>{
+    return [...document.querySelectorAll('#screen,#title,#title h1,#press')].map(el=>{
       const {x,y,width,height}=el.getBoundingClientRect()
       return [x,y,width,height]
     })
   })
   for(const [width,height] of [[390,844],[844,390],[1152,648]]){
     await loading.setViewportSize({width,height})
-    await loading.goto('http://localhost:4173/')
-    await p.setViewportSize({width,height})
-    await p.waitForFunction(w=>Math.abs(document.querySelector('#screen').getBoundingClientRect().right-w)<40,width)
-    assert.deepEqual(await layout(loading),await layout(p),'Title moved after loading at '+width)
+    await loading.goto('http://localhost:4173/',{waitUntil:'commit'})
+    await loading.waitForFunction(()=>document.querySelector('#screen')?.style.transform)
+    await loading.click('#title')
+    assert.equal(await loading.isVisible('#loadbar'),true)
+    assert.equal(await loading.isVisible('#title button'),false,'no button before the game is ready')
+    await ready.setViewportSize({width,height})
+    await ready.goto('http://localhost:4173/')
+    await ready.waitForFunction(()=>window.__game)
+    assert.equal(await ready.isVisible('#loadbar'),false)
+    assert.deepEqual(await layout(loading),await layout(ready),'Title moved after loading at '+width)
   }
-  await loading.close()
+  await loading.close(); await ready.close()
+}
+// Art that never arrives says so and offers another try.
+{
+  const broken=await browser.newPage()
+  await serveDist(broken)
+  await broken.route('**/assets/hog*.webp',r=>r.abort())
+  await broken.goto('http://localhost:4173/')
+  await broken.waitForSelector('#retry',{state:'visible',timeout:15000})
+  await broken.unroute('**/assets/hog*.webp')
+  await broken.click('#retry')
+  await broken.waitForFunction(()=>window.__game)
+  assert.equal(await broken.isVisible('#retry'),false)
+  await broken.close()
+}
+// A blocked script or a stray error from the host page must not stop the game from starting.
+{
+  const other=await browser.newPage()
+  await serveDist(other)
+  await other.route('https://**',route=>route.abort())
+  await other.addInitScript(()=>{
+    Promise.reject(Error('from an extension'))
+    addEventListener('DOMContentLoaded',()=>{const s=document.createElement('script');s.src='https://toolbar.test/a.js';document.head.append(s)})
+  })
+  await other.goto('http://localhost:4173/')
+  await other.waitForFunction(()=>window.__game)
+  for(const press of ['#title','#start','#choose','#fight'])await other.click(press)
+  await other.waitForTimeout(300)
+  assert.equal(await other.evaluate(()=>window.__game?.S.mode),'play','Start works beside a blocked script')
+  await other.close()
 }
 const result=await p.evaluate(()=>{
  const g=__game,out=[]
@@ -239,7 +276,7 @@ const result=await p.evaluate(()=>{
      test(h.free,'toss recovery')
    }
    for(let [id,x,y,loot] of [[0,144,167,'shard'],[2,392,226,'meat']]){
-     g.start(hero);g.S.wave=1;g.player.x=x-32;g.player.y=y
+     g.start(hero);g.S.wave=1;g.player.x=x-32;g.player.y=y;g.cargo[id].loot=loot
      g.sim(.35,(i,k,t)=>{i.atk=t===0})
      test(g.cargo[id].state==='broken'&&g.items.length===1&&g.items[0].kind===loot,'smash '+hero+id)
    }
@@ -360,7 +397,7 @@ const result=await p.evaluate(()=>{
  defeat(live()[0]);g.sim(.1)
  test(g.S.wave===3&&g.S.lock===null,'rider clear')
  // Fill the later fights to the cap, then clear each group and reach the gate.
- for(const [x,cap,total] of [[1500,2,4],[1910,3,6]]){
+ for(const [x,cap,total] of [[1500,3,4],[1910,4,6]]){
    g.start();g.warp(x);g.god();g.sim(9)
    test(live().length===cap,'enemy cap at '+x)
    live().forEach(defeat);g.sim(.1)
@@ -398,6 +435,40 @@ const result=await p.evaluate(()=>{
    g.sim(1.8,()=>{if(air)Object.assign(h,{state:'idle',z:air})})
    test((h.hp<h.def.hp)===struck,hero+' '+move+' at '+side*gap+' height '+air)
  }
+ // A dash runs on its feet and kicks up dust, then ends on the strike.
+ for(const hero of out)for(const face of [-1,1]){
+   g.start(hero)
+   for(const c of g.cargo)c.state='broken'
+   const h=g.player,strides=new Set();Object.assign(h,{x:250,y:194,face})
+   let dust=0,last
+   h.startDash()
+   g.sim(.75,()=>{
+     if(h.tag==='dash')strides.add(last=h.spr.currentFrame)
+     dust=Math.max(dust,g.fxs.length)
+   })
+   test(strides.size===5,hero+' dash strides '+[...strides])
+   test(last===4,hero+' dash ends on '+last)
+   test(dust>=2,hero+' dash dust '+dust)
+   test(h.state==='idle'&&h.tag==='idle',hero+' dash recovery '+h.tag)
+ }
+ // Maelis is drawn crossing the gap instead of floating where she lands.
+ g.start('maelis')
+ {
+   const h=g.player,seen=[];Object.assign(h,{x:200,y:194,face:1})
+   h.startDash()
+   g.sim(.2,()=>seen.push(h.drawX))
+   test(seen[0]<220&&seen.at(-1)===h.x&&seen.every((x,i)=>!i||x>=seen[i-1]),'maelis blink path')
+ }
+ // The second blow of a combo connects with a goblin, not the air above him.
+ for(const hero of out)for(const face of [-1,1]){
+   g.start(hero);g.S.wave=5;g.S.lock=0
+   for(const c of g.cargo)c.state='broken'
+   const h=g.player,foe=g.spawn('gnasher',1);Object.assign(h,{x:250,y:194,face})
+   Object.assign(foe,{entered:true,x:250+face*42,y:194,ai:null,hp:999})
+   h.state='atk';h.t=0;h.newAttack('atk2');h.play('atk2',true)
+   g.sim(.3)
+   test(foe.hp<999,hero+' second hit misses a goblin')
+ }
  // Exercise AI-driven approaches instead of forcing the animation tag.
  for(const kind of ['gnasher','hollow','ironjaw','warlord']){
    g.start();g.S.wave=3;g.S.lock=0
@@ -414,7 +485,7 @@ const result=await p.evaluate(()=>{
    test(runFrames.size===8&&walking,kind+' run into walk '+runFrames.size)
  }
  // The roast settles on its platter, heals once and takes its shadow with it.
- g.start();g.S.wave=1;g.player.x=360;g.player.y=226;g.player.hp=40
+ g.start();g.S.wave=1;g.player.x=360;g.player.y=226;g.player.hp=40;g.cargo[2].loot='meat'
  g.sim(.8,(i,k,t)=>{i.atk=t===0})
  const dish=g.items[0]
  test(dish.kind==='meat'&&dish.spr.width===36&&dish.z===0&&dish.shadow.visible,'turkey plate')

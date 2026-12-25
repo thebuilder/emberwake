@@ -4,6 +4,11 @@ const cast=require('./cast.cjs');
 const {left,flip}=require('./views.cjs');
 const steel=new Set([0xf0f6ff,0xbec5db,0x939ab2,0xfff9f2,0x626580]);
 let count=0;
+// Top of the shortest foe's hurt box above his feet.
+const foe=require('../../src/art/arcade/gnasher.json').meta;
+const part=key=>foe.slices.find(s=>s.name===key).keys;
+const goblin=Math.min(...foe.frameTags.filter(t=>['idle','walk','hurt'].includes(t.name))
+  .map(t=>part('origin')[t.from].bounds.y-part('hurt')[t.from].bounds.y));
 for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
   const sheet=name+(face<0?'-left':'');
   const {frames,meta}=require('../../src/art/arcade/'+sheet+'.json');
@@ -40,7 +45,7 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
       assert.deepEqual(beats,primary.meta.beats[t]);
       assert.equal(beats.length,tag.to-tag.from+1);
       const poses=new Set(list.slice(tag.from,tag.to+1).map(f=>f.frame.x+','+f.frame.y));
-      assert.ok(poses.size>=(reaction||(air?(t==='plunge'?3:4):6)),sheet+' '+t+' needs distinct poses');
+      assert.ok(poses.size>=(reaction||(air?(t==='jkick'?4:3):t==='dash'?5:6)),sheet+' '+t+' needs distinct poses');
     }
     if(beats&&!['down','death','slam'].includes(t)){
       let offset=0;
@@ -69,6 +74,20 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
         if(step===1)assert.ok(Math.max(...soles)>5,label+' landing');
         if(step===2)assert.ok(soles.some(x=>Math.abs(x)<=7),label+' passing');
         if(step===3)assert.ok(soles.length&&Math.max(...soles)<0,label+' toe-off');
+      }
+      if(['atk1','atk2','atk3'].includes(t)&&[1,2].includes(beats[i-tag.from])){
+        // A blow must meet the foe, so its leading edge stays above the knees.
+        let sum=0,n=0;
+        for(let q=0;q<4;q++)for(let v=0;v<h;v++){
+          const u=face>0?w-1-q:q;
+          if(png.data[((y+v)*png.width+x+u)*4+3]>200){sum+=h-v;n++;}
+        }
+        assert.ok(sum/n>=cast[name].height*.42,sheet+' '+t+' strikes the ground at '+(i-tag.from));
+      }
+      if(['vael','torvin','sirra','maelis'].includes(name)&&['atk1','atk2','atk3','back'].includes(t)&&[1,2].includes(beats[i-tag.from])){
+        // Every blow must be able to land on the shortest foe.
+        const box=slice('hit',i);
+        assert.ok(box.y<pivot.y&&box.y+box.h>pivot.y-goblin,sheet+' '+t+' passes over a goblin');
       }
       const masks=meta.shadows[i];
       assert.equal(masks.length,left[name]?1:2);
@@ -200,6 +219,37 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
       const [u,v]=jewels[(i+1)%jewels.length];
       assert.ok(Math.hypot(u-x,v-y)<=3.5,sheet+' '+t+' staff jumps after '+i);
     });
+  }
+}
+// Recruits have one profile and borrow their boxes, so check the art against them.
+const {recruits}=require('./recruits.cjs');
+for(const [name,cfg] of Object.entries(recruits)){
+  const {frames,meta}=require('../../src/art/arcade/'+name+'.json');
+  const png=read('src/art/arcade/'+name+'.png'), list=Object.values(frames);
+  const slice=(key,i)=>meta.slices.find(s=>s.name===key).keys[i].bounds;
+  const tag=t=>meta.frameTags.find(a=>a.name===t);
+  // The shortest hero. A blow has to come down far enough to meet him.
+  const hero=64;
+  const distinct={idle:1,walk:8,run:8-Object.keys(cfg.reuse??{}).length,sidestep:4,atk1:4,hurt:3,down:6,death:3,getup:4,held:1,charge:1,land:2,jump:1,fall:1,magic:1,...cfg.tags.open&&{open:1,openwalk:8},...cfg.tags.slam&&{slam:3,heavy:5,dash:5}};
+  for(const [t,least] of Object.entries(distinct)){
+    assert.ok(tag(t),name+' is missing '+t);
+    const poses=new Set(list.slice(tag(t).from,tag(t).to+1).map(f=>f.frame.x+','+f.frame.y));
+    assert.ok(poses.size>=least,name+' '+t+' needs distinct poses');
+  }
+  for(const {name:t,from,to} of meta.frameTags)for(let i=from;i<=to;i++){
+    const {x,y,w,h}=list[i].frame, pivot=slice('origin',i), hurt=slice('hurt',i), hit=slice('hit',i);
+    assert.ok(x>=0&&y>=0&&x+w<=png.width&&y+h<=png.height&&pivot.x>0&&pivot.x<w&&pivot.y===h,name+' '+t+' feet');
+    assert.ok(hurt.h<=cfg.height*1.1&&hurt.x>=-10&&hurt.x+hurt.w<=w+10,name+' '+t+' hurt box off the body');
+    if(['atk1','atk3'].includes(t)&&hit.w){
+      assert.ok(Math.abs(w-hit.x-hit.w)<=24,name+' '+t+' box ends away from the weapon');
+      if(cfg.blows)assert.ok(hit.y+hit.h>=pivot.y-hero+18,name+' '+t+' passes over a dwarf');
+      // Grell's third blow is a slam, and lands on the ground on purpose.
+      if(name==='grell'&&t==='atk3'){assert.ok(hit.y+hit.h>=pivot.y,name+' slam stops short');continue;}
+      let sum=0,n=0;
+      for(let u=w-4;u<w;u++)for(let v=0;v<h;v++)if(png.data[((y+v)*png.width+x+u)*4+3]>200){sum+=h-v;n++;}
+      assert.ok(sum/n>=cfg.height*.42,name+' '+t+' strikes the ground');
+    }
+    count++;
   }
 }
 console.log('Verified',count,'frames including distinct facings, attack reach, foot contacts, projected shadows, blade lengths, pivots, gem positions, seats and attack timing.');

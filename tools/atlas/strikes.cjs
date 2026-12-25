@@ -2,6 +2,7 @@ const extract=require('./extract.cjs');
 const {scale}=require('./pixels.cjs');
 const {flip}=require('./views.cjs');
 const {blade}=require('./claymore.cjs');
+const {strides}=require('./swings.cjs');
 
 // Sheet cells 0..7 become poses 30..37. Each row gives the fitted height
 // and the right/left origins measured from the trailing side of the art.
@@ -42,59 +43,67 @@ function strikes(name){
 
 // One entry per original combat beat. Within a beat, drawings share the
 // same gameplay slices. Negative poses use the opposite profile.
+// Poses 70..77 come from swings.cjs. Contact beats use level or rising
+// drawings, so a hit lands on the foe instead of in the ground. Only the two
+// charged slams that shake the ground still end low.
 const moves={
   vael:{
-    atk1:[[37,30],11,[31,33],[37,24]],
-    atk2:[[36,33],31,11,[37,24]],
-    atk3:[[10,30,13],11,33,[36,33,31],[37,24]],
+    atk1:[[37,70],71,[32,72],[37,24]],
+    atk2:[[37,31],71,[72,73],[37,24]],
+    atk3:[[10,30,73],71,32,[72,31,37],[37,24]],
+    heavy:[32,71,-32,-71,32,[72,37,24]],
   },
   torvin:{
-    atk1:[[31,30],32,33,[37,24]],
-    atk2:[33,32,35,[31,37,24]],
-    atk3:[[30,34,35],32,36,[33,37],24],
-    heavy:[[30,34,35],36,[33,37],[30,24]],
+    atk1:[[31,70],71,72,[37,24]],
+    atk2:[70,71,[72,73],[37,24]],
+    atk3:[[30,34,73],71,72,[32,37],24],
+    heavy:[[30,34,35],36,33,[37,24]],
   },
   maelis:{
-    atk1:[[10,35],32,33,[37,30]],
-    atk2:[36,33,31,[37,30,0]],
-    atk3:[[10,34,35],11,32,[31,37],[30,0]],
-    heavy:[[10,34,35],11,[32,31],[37,30,0]],
+    atk1:[[30,70],71,72,[37,0]],
+    atk2:[70,71,[72,73],[37,0]],
+    atk3:[[10,34,35],71,32,[31,37],0],
+    heavy:[[10,34,35],71,[32,31],[37,0]],
   },
   gnasher:{
-    atk1:[[30,34,35],32,33,[37,24]],
-    atk2:[[37,34,35],32,36,[33,37,24]],
-    atk3:[[30,34,35],32,36,[33,37],24],
-    heavy:[[30,34,35],36,[33,37],24],
+    atk1:[[30,70],71,72,[37,0]],
+    atk2:[[74,75],76,[76,72],[77,0]],
+    atk3:[[30,34,35],71,72,[77,37],24],
+    heavy:[[30,34,35],72,[77,37],24],
   },
   ironjaw:{
-    atk1:[[30,31],32,33,[37,30,0]],
-    atk2:[[37,31],11,36,[33,30,0]],
-    atk3:[[30,34,35],36,14,[36,37],[30,0]],
-    heavy:[[30,34,35],36,[14,36],[37,30,0]],
+    atk1:[[30,70],71,72,[37,30,0]],
+    atk2:[[37,74],75,76,[77,30,0]],
+    atk3:[[30,34,74],75,76,[77,37],[30,0]],
+    heavy:[[30,34,35],36,36,[37,30,0]],
   },
   warlord:{
-    atk1:[[37,34,31],32,35,[33,37,24]],
-    atk2:[[33,35],32,31,[37,24]],
-    atk3:[[37,34,31],32,36,[33,35,37],24],
+    atk1:[[37,34,70],71,72,[31,37,24]],
+    atk2:[[37,70],71,[72,73],[31,37,24]],
+    atk3:[[70,34,73],71,72,[32,35,37],24],
+    heavy:[32,71,-32,-71,32,[72,37,24]],
   },
 };
 for(const name of ['sirra','hollow']){
   moves[name]={
-    atk1:[[37,30,31],32,33,[37,30,24]],
-    atk2:[37,33,36,[33,30,24]],
-    atk3:[[30,37,name==='sirra'?13:31],32,33,[36,33,37],[30,24]],
+    atk1:[[37,30,70],32,72,[37,30,24]],
+    atk2:[[37,70],71,73,[72,30,24]],
+    atk3:[[30,70,name==='sirra'?73:31],71,32,[72,31,37],[30,24]],
+    heavy:[32,72,-32,-72,32,[71,37,24]],
   };
 }
 
 function attack(name,tag,frames){
   let poses=moves[name][tag];
   if(name!=='ironjaw'){
-    if(tag==='jatk')poses=name==='warlord'?[60,[61,62,41]]:[40,[41,42,43,42]];
+    if(tag==='jatk')poses=name==='warlord'?[60,[61,62,41]]:[40,[41,name==='gnasher'?76:75]];
+    // The downward drawings belong to the plunge alone.
     if(tag==='plunge')poses=[[41,42,43]];
     if(tag==='jkick'&&!['warlord','hollow'].includes(name))poses=[44,[45,46,45,47]];
   }
-  if(tag==='back')poses=[37,-32,[-33,-36],[-37,37,24]];
-  if(tag==='heavy'&&frames.length===6)poses=[32,33,-32,-33,32,[33,37,24]];
+  if(tag==='back')poses=[37,-71,[-72,-32],[-37,37,24]];
+  // Four strides, then the strike. The game picks a stride by distance.
+  if(tag==='dash'&&strides.includes(name))poses=[[74,75,76,77],name==='maelis'?71:72];
   if(!poses)return;
   if(poses.length!==frames.length)throw Error(name+' '+tag+' beat count');
   return poses.flatMap((entry,beat)=>{

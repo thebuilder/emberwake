@@ -6,22 +6,14 @@ type Loot = 'shard'|'meat';
 export interface Cargo extends Point {
   id:number; kind:Kind; loot?:Loot; state:'solid'|'lift'|'flight'|'broken';
   z:number; turn:number; radius:number; height:number;
-  by:Fighter|null; dir:number; startX:number; startY:number; vx:number; vz:number;
+  by:Fighter|null; dir:number; homeX:number; homeY:number; startX:number; startY:number; vx:number; vz:number;
 }
 export type PackedCargo = [broken:number,moving:[number,number,number,number,number][]];
-const layout:[Kind,number,number,Loot?][] = [
-  ['jar',144,167,'shard'], ['barrel',264,194], ['crate',392,226,'meat'],
-  ['crate',547,174], ['jar',583,169,'shard'], ['barrel',735,218],
-  ['jar',894,158], ['crate',1006,193,'meat'], ['barrel',1174,174],
-  ['crate',1330,224], ['jar',1364,222,'shard'], ['barrel',1512,194],
-  ['jar',1650,166], ['crate',1780,225,'meat'], ['crate',1916,165],
-  ['barrel',2025,206], ['jar',2174,184,'shard'], ['barrel',2318,174],
-  ['crate',2470,225,'meat'], ['jar',2620,162,'shard'],
-];
+export type CargoSpot = [kind:Kind,x:number,y:number,loot?:Loot];
 
-export function containers():Cargo[] {
+export function containers(layout:CargoSpot[]):Cargo[] {
   return layout.map(([kind,x,y,loot],id)=>({
-    id,kind,x,y,loot,z:0,turn:0,state:'solid',by:null,dir:0,startX:x,startY:y,vx:0,vz:0,
+    id,kind,x,y,loot,homeX:x,homeY:y,z:0,turn:0,state:'solid',by:null,dir:0,startX:x,startY:y,vx:0,vz:0,
     radius:kind==='jar'?12:16, height:kind==='jar'?28:36,
   }));
 }
@@ -94,7 +86,7 @@ export function packCargo(objects:Cargo[]):PackedCargo{
   const moving:PackedCargo[1]=[];
   for(const p of objects){
     if(p.state==='broken')broken|=1<<p.id;
-    if(p.state==='lift'||p.state==='flight'||p.x!==layout[p.id][1]||p.y!==layout[p.id][2]){
+    if(p.state==='lift'||p.state==='flight'||p.x!==p.homeX||p.y!==p.homeY){
       moving.push([p.id,Math.round(p.x),Math.round(p.y),Math.round(p.z),Math.round(p.turn)]);
     }
   }
@@ -104,7 +96,7 @@ export function packCargo(objects:Cargo[]):PackedCargo{
 export function readCargo(objects:Cargo[],[broken,moving]:PackedCargo){
   for(const p of objects){
     p.state=broken&(1<<p.id)?'broken':'solid';
-    p.x=layout[p.id][1];p.y=layout[p.id][2];p.z=0;p.turn=0;
+    p.x=p.homeX;p.y=p.homeY;p.z=0;p.turn=0;
   }
   for(const [id,x,y,z,turn] of moving){
     const p=objects[id];

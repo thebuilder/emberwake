@@ -46,4 +46,18 @@ function scale(image,width,height=Math.round(width*image.height/image.width)) {
   }
   return out;
 }
-module.exports={PNG,blank,save,read,scale,crop,key,trim};
+// Torvin's trousers came out purple in some studies and olive in others. Turn
+// both brown. `from` skips the armour above that row, which has a violet cast.
+function tan(image,from=0,olive=false){
+  const d=image.data;
+  for(let i=from*image.width*4;i<d.length;i+=4){
+    const r=d[i],g=d[i+1],b=d[i+2];
+    // Below the belt, dull maroon belongs to the trousers and bright red to the tunic.
+    const purple=b>=g*1.12&&r>=g*1.12&&b>=r*.6||from&&b>=g*.95&&r>=g*1.12&&r<g*2.3&&r<150;
+    if(!d[i+3]||!purple&&!(olive&&r<235&&g>r*.72&&b<g*.62))continue;
+    const v=Math.max(r,b);
+    d[i]=Math.min(255,v*1.1);d[i+1]=v*.68;d[i+2]=v*.42;
+  }
+  return image;
+}
+module.exports={tan,PNG,blank,save,read,scale,crop,key,trim};

@@ -10,10 +10,10 @@
 :root{color-scheme:dark;--bg:#0c0710;--ink:#f4e6cc;--dim:#a88f8a;--ember:#ff8a3a;--gold:#ffd25a;--blood:#d8402e;--px:'Press Start 2P',ui-monospace,monospace}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font-family:var(--px);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#screen{position:absolute;left:0;top:0;width:576px;height:324px;transform-origin:0 0;overflow:hidden;background:#120a18}
+#screen{position:absolute;left:0;top:0;width:576px;height:324px;transform-origin:0 0;background:#120a18}
 /* never paint the unscaled layout: fitScreen() sets the inline style */
 #screen:not([style]){visibility:hidden}
-#screen #cv{position:absolute;inset:0;width:100%!important;height:100%!important;image-rendering:pixelated;display:block}
+#screen #cv{position:absolute;left:0;top:calc(-1px*var(--up,0));width:100%!important;height:calc(100% + 1px*(var(--up,0) + var(--down,0)))!important;image-rendering:pixelated;display:block}
 [hidden]{display:none!important}
 /* HUD, laid out in 384x216 game pixels */
 #hud{position:absolute;inset:0;pointer-events:none;font-size:6px;text-shadow:1px 1px 0 #000}
@@ -27,106 +27,253 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hi
 #shards i{width:6px;height:8px;background:#3a2620;clip-path:polygon(50% 0,100% 40%,50% 100%,0 40%)}
 #shards i.on{background:linear-gradient(90deg,#ff7a2a 50%,#ffd25a 50%)}
 #score{position:absolute;right:20px;top:6px;color:var(--ink);font-size:7px;letter-spacing:1px}
-#pausebtn{position:absolute;right:4px;top:3px;width:12px;height:12px;pointer-events:auto;background:none;border:0;padding:0;cursor:pointer}
-#pausebtn::before,#pausebtn::after{content:'';position:absolute;top:2px;width:3px;height:8px;background:var(--ink);box-shadow:1px 1px 0 #000}
-#pausebtn::before{left:3px}#pausebtn::after{left:7px}
-#go{position:absolute;right:14px;top:64px;color:var(--gold);font-size:12px;text-shadow:2px 2px 0 #000}
-#msg{position:absolute;left:0;right:0;top:78px;text-align:center;font-size:13px;color:var(--gold);text-shadow:2px 2px 0 #6a1a10,3px 3px 0 #000;letter-spacing:1px}
-#bossbar{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);width:180px;text-align:center}
+#pausebtn{position:absolute;right:0;top:0;width:34px;height:30px;pointer-events:auto;background:none;border:0;padding:0;cursor:pointer}
+#pausebtn::before,#pausebtn::after{content:'';position:absolute;top:5px;width:3px;height:8px;background:var(--ink);box-shadow:1px 1px 0 #000}
+#pausebtn::before{left:21px}#pausebtn::after{left:26px}
+#hits{position:absolute;right:8px;top:24px;color:var(--gold);font-size:8px;text-shadow:1px 1px 0 #6a1a10,2px 2px 0 #000}
+#tip{position:absolute;text-wrap:balance;left:50%;top:44px;transform:translateX(-50%);width:max-content;max-width:86%;padding:4px 7px;font-size:6px;line-height:1.6;text-align:center;background:rgba(18,8,20,.82);box-shadow:0 0 0 1px #9a5a3a}
+#go{position:absolute;right:14px;top:92px;color:var(--gold);font-size:12px;text-shadow:2px 2px 0 #000}
+#msg{position:absolute;left:0;right:0;top:78px;text-align:center;font-size:13px;color:var(--gold);text-shadow:2px 2px 0 #6a1a10,3px 3px 0 #000;letter-spacing:1px;line-height:1.5;padding:0 12px}
+#bossbar{position:absolute;left:50%;bottom:calc(7px - 1px*var(--down,0)/1.5);transform:translateX(-50%);width:180px;text-align:center}
 #bossname{font-size:6px;color:#ff9a7a;margin-bottom:2px}
 #bossbox{height:5px;background:#2a1418;border:1px solid #000;box-shadow:0 0 0 1px #6a3a3a}
 #bosshp{height:100%;width:100%;background:linear-gradient(#ff6a4a,#a82020);transition:width .15s}
-/* overlays */
-.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(12,7,16,.72);text-align:center}
-#title{background:linear-gradient(rgba(18,8,24,.25),rgba(12,7,16,.85) 70%)}
-#title h1{margin:0;font-size:16px;font-weight:400;color:var(--gold);text-shadow:2px 2px 0 #b8401e,4px 4px 0 #3a0e10;letter-spacing:2px}
-#title .sub{font-size:6px;color:var(--dim);letter-spacing:2px;margin-top:-2px}
-#heroes{display:flex;gap:4px;margin-top:3px}
-.hero{width:68px;padding:2px 2px 4px;background:rgba(30,16,30,.85);border:1px solid #4a3040;box-shadow:inset 0 0 0 1px #000;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;color:inherit}
-.hero canvas{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}
-.hero b{font-weight:400;font-size:7px;color:var(--ink)}
-.hero.sel{border-color:var(--gold);box-shadow:inset 0 0 0 1px #000,0 0 0 1px #8a5a1a}
-.hero.sel b{color:var(--gold)}
-#netrow{margin-top:3px;text-align:center}
-button.net{font:inherit;font-size:6px;color:var(--ink);background:#3a2440;border:1px solid #7a5a8a;padding:3px 6px;margin:0 2px;cursor:pointer}
-#netmsg{font-size:5px;color:var(--dim);margin-top:3px;letter-spacing:.3px}
+#bossbar.plated #bosshp{background:linear-gradient(#d8c8b0,#6a5a5a)}
 #p2{position:absolute;left:120px;top:6px;font-size:6px;color:#bfe6ff;text-shadow:1px 1px 0 #000}
 #hp2box{width:60px;height:4px;background:#1a0a10;border:1px solid #000;margin-top:2px}
 #hp2{height:100%;background:#5ab0ff}
-button.big{font:inherit;font-size:8px;color:#1a0a08;background:var(--gold);border:0;padding:5px 10px;box-shadow:0 2px 0 #9a5a1a,0 3px 0 #000;cursor:pointer;animation:blink 1.1s steps(2) infinite}
-@keyframes blink{50%{opacity:.55}}
-.keys{font-size:5px;color:var(--dim);line-height:1.8}
-.keys kbd{font:inherit;color:var(--ink)}
-.ov h2{margin:0;font-size:14px;font-weight:400;color:var(--gold);text-shadow:2px 2px 0 #6a1a10}
-.ov p{margin:0;font-size:6px;color:var(--dim);line-height:1.8;max-width:300px}
-#finalscore{color:var(--ink);font-size:10px}
-/* touch pad, in real CSS pixels */
-#pad{position:fixed;left:0;right:0;bottom:0;top:0;pointer-events:none;display:none}
-body.touch.playing #pad{display:block}
-#stickzone{position:absolute;left:0;top:0;bottom:0;width:50%;pointer-events:auto;touch-action:none}
-#stickbase{position:absolute;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;border:2px solid rgba(244,230,204,.25);background:rgba(244,230,204,.06);left:22%;top:72%;opacity:.55}
-#stickbase.on{opacity:1}
-#knob{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(244,230,204,.3);border:2px solid rgba(244,230,204,.55);transform:translate(-50%,-50%)}
-#btns{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:190px;height:170px;pointer-events:none}
-#btns button{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid rgba(0,0,0,.6);font:inherit;font-size:9px;color:#1a0a08;box-shadow:0 4px 0 rgba(0,0,0,.45);opacity:.82}
-#btns button.down{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.45);opacity:1}
-#bAtk{right:6px;bottom:28px;width:78px;height:78px;background:#ff8a3a}
-#bJump{right:94px;bottom:0;width:64px;height:64px;background:#7ac8e8}
-#bMagic{right:92px;bottom:88px;width:56px;height:56px;background:#6a4a5a;color:#d8c8c0!important;font-size:7px!important}
-#bMagic.ready{background:#ffd25a;color:#1a0a08!important}
-/* landscape phone: pad floats over the game, so make it lighter */
-body:not(.portrait) #stickbase{top:auto;bottom:28px;margin:0;left:max(24px,env(safe-area-inset-left))}
-body:not(.portrait) #btns button{opacity:.55}
-body:not(.portrait) #btns{transform:scale(.85);transform-origin:100% 100%}
-body.portrait #pad{background:linear-gradient(#1a0e1c,#0c0710)}
-body.portrait #stickbase{left:26%;top:50%}
-body.portrait #btns{bottom:auto;top:50%;transform:translateY(-50%)}
-#pause{background:rgba(12,7,16,.6)}
-body.touch .keys{display:none}
-.tkeys{display:none;font-size:5px;color:var(--dim);line-height:1.8}
-body.touch .tkeys{display:block}
-#hud,.ov{zoom:1.5}
+#msg{white-space:pre-line}
+/* The control panel under the picture on an upright phone, and the controls. Real CSS pixels. */
+#panel{position:fixed;left:0;right:0;bottom:0;height:var(--panel,0px);background:url(./src/art/interface/trim.webp) 50% 0/558px 24px repeat-x,url(./src/art/interface/wood.webp) 50% 24px/558px 110px #2a1218;image-rendering:pixelated}
+#pad{position:fixed;inset:0;pointer-events:none;display:none}
+body.touch.playing:not(.paused) #pad{display:block}
+body.portrait #pad{top:auto;height:var(--panel);padding-top:24px}
+#stickzone{position:absolute;left:0;top:0;bottom:0;width:50%;pointer-events:auto;touch-action:none;z-index:1}
+#stickbase{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;background:url(./src/art/interface/base.webp) center/contain no-repeat;image-rendering:pixelated}
+/* The shaft runs from the socket up to the ball. drawStick() in main.ts leans it. */
+#shaft{position:absolute;left:50%;bottom:50%;width:14px;height:44px;margin-left:-7px;transform-origin:50% 100%;background:linear-gradient(90deg,#1c161d 0 2px,#6d6672 0 4px,#d9d2d6 0 6px,#8d8590 0 10px,#4a4450 0 12px,#1c161d 0)}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;background:url(./src/art/interface/ball.webp) center/contain no-repeat;image-rendering:pixelated;transform:translate(-50%,-50%) translateY(-44px)}
+#btns{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:202px;height:174px;pointer-events:auto;touch-action:none}
+#btns::before{content:'';position:absolute;inset:-34px -14px -16px -34px}
+#btns button{position:absolute;pointer-events:auto;touch-action:none;border:0;padding:0;border-radius:50%;font:inherit;font-size:11px;color:#fff6e0;text-shadow:1px 1px #170a14,-1px -1px #170a14,1px -1px #170a14,-1px 1px #170a14;background:center/contain no-repeat;image-rendering:pixelated}
+#btns button.down{filter:brightness(.72)}
+#bAtk{right:0;bottom:34px;width:104px;height:104px;background-image:url(./src/art/interface/atk.webp)!important}
+#bJump{right:104px;bottom:0;width:86px;height:86px;background-image:url(./src/art/interface/jump.webp)!important}
+#bMagic{right:104px;bottom:88px;width:86px;height:86px;background-image:url(./src/art/interface/magic.webp)!important}
+/* The magic button is lit while there is a shard to spend, and red when magic would cost health. */
+#bMagic:not(.ready){filter:grayscale(1) brightness(.55)}
+#bMagic.nova:not(.ready){filter:hue-rotate(-48deg) saturate(1.5) brightness(.85)}
+body.portrait #stickbase{left:clamp(58px,42%,120px);top:calc(50% + 12px - env(safe-area-inset-bottom)/2)}
+body.portrait #btns{right:max(6px,env(safe-area-inset-right));bottom:auto;top:calc(50% + 12px - env(safe-area-inset-bottom)/2);transform:translateY(-50%)}
+@media (max-width:350px){body.portrait #btns{zoom:.9}body.portrait #stickbase{zoom:.94}}
+/* sideways the controls lie over the picture, so they let it through */
+body:not(.portrait) #stickbase{bottom:28px;margin:0;left:max(24px,env(safe-area-inset-left));opacity:.45}
+body:not(.portrait) #stickbase.on{margin:-56px 0 0 -56px;bottom:auto;opacity:.75}
+body:not(.portrait) #btns{transform:scale(.9);transform-origin:100% 100%}
+body:not(.portrait) #btns button{opacity:.62}
+body:not(.portrait) #btns button.down{opacity:.9}
+#hud{zoom:1.5}
+/* fitScreen() gives the size of a HUD pixel and the free space around the picture. Keep clear of notches. */
+#hud{left:calc(max(0px,env(safe-area-inset-left) - var(--gapx,0px))/var(--hudpx,1));right:calc(max(0px,env(safe-area-inset-right) - var(--gapx,0px))/var(--hudpx,1));bottom:calc(max(0px,env(safe-area-inset-bottom) - var(--gapy,0px))/var(--hudpx,1))}
+/* on an upright phone the readouts move to the top of the taller picture, and grow */
+body.portrait #hud{--lift:calc(-1*(var(--gapy) - max(8px,env(safe-area-inset-top)))/var(--hudpx))}
+body.portrait #plate{transform:translateY(var(--lift)) scale(1.35);transform-origin:0 0;top:0}
+body.portrait #p2{transform:translateY(var(--lift)) scale(1.35);transform-origin:0 0;left:148px;top:0}
+body.portrait #score,body.portrait #pausebtn{transform:translateY(var(--lift)) scale(1.35);transform-origin:100% 0;top:0}
+body.portrait #score{right:28px;top:4px}
+/* the picture is small on an upright phone, so its text is set larger */
+body.portrait #tip{font-size:7.4px}body.portrait #bossname{font-size:7px}
 #hud{font-variant-numeric:tabular-nums;text-transform:uppercase;filter:drop-shadow(0 1px 0 #190d22)}
 #lives:before{width:9px;height:8px;background-size:100% 100%}
-#title{gap:7px;background:linear-gradient(#13091b80 0%,#1d0d2288 50%,#100917f7 94%)}
-#title h1{font-size:20px;letter-spacing:1px;color:#ffdd75;text-shadow:0 1px #ff9a36,0 2px #bd4521,0 3px #751921,1px 4px #190b20,-1px -1px #310e22}
-#title .sub{color:#ffe4ad;font-size:5px;text-shadow:1px 1px #231322;margin-top:1px}
-#heroes{gap:6px;margin:2px 0}
-.hero{background:linear-gradient(#211329e6,#452237ea 70%,#1b1024 71%);width:67px;padding:1px 2px 5px;gap:4px;border:1px solid #874548;box-shadow:0 0 0 1px #100a19}
-.hero:hover{border-color:#f8bf60}
-.hero.sel{background:linear-gradient(#51223f,#b04d27 70%,#38152a 71%);box-shadow:0 0 0 1px #fc9536,0 0 0 2px #350d1f,0 0 9px #ff912a66}
-.hero canvas{width:62px;height:53px;object-fit:fill;filter:drop-shadow(1px 1px #1f0f26)}
-.hero b{font-size:7px;text-shadow:1px 1px #190e22}
+body.paused #tip,body.paused #msg{display:none}
+body:has(:is(#over,#clear):not([hidden])) #hud{visibility:hidden}
+/* ---- menus. They all cover the whole window. One unit is 1/320 of a phone's width held upright, or 1/330 of its
+   height held sideways, so everything scales together. */
+:root{--u:min(100vw/320,100vh/600)}
+@supports (height:100dvh){:root{--u:min(100vw/320,100dvh/600)}}
+.front,.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;
+  padding:max(22*var(--u),env(safe-area-inset-top)) max(16*var(--u),env(safe-area-inset-right)) max(20*var(--u),env(safe-area-inset-bottom)) max(16*var(--u),env(safe-area-inset-left))}
+:is(.front,.ov) :is(h1,h2,p){margin:0;font-weight:400}
+:is(.front,.ov) h2{font-size:calc(17*var(--u));color:var(--gold);text-shadow:0 .1em #bd4521,0 .2em #190b20}
+:is(.front,.ov) p{font-size:calc(8*var(--u));line-height:1.8;text-wrap:balance}
+/* One gold button for what most people want next. Everything beside it is plain text. */
+:is(.front,.ov) button{font:inherit;cursor:pointer;color:var(--ink);background:none;border:0;padding:0 .8em;min-height:calc(44*var(--u));font-size:calc(11*var(--u));line-height:1.4;text-shadow:1px 1px #130a1a}
+:is(.front,.ov) button.big{min-height:calc(48*var(--u));font-size:calc(14*var(--u));color:#1a0a08;background:var(--gold);box-shadow:0 .2em #a5401e;text-shadow:none}
+/* The other way into a game is a button too, only quieter. */
+:is(#home,.fights) button:not(.big){min-height:calc(48*var(--u));font-size:calc(14*var(--u));background:#2a1218e6;box-shadow:0 .2em #120a10}
+button small{display:block;margin-top:.5em;font-size:.58em}
+@media (hover:hover){:is(.front,.ov) button:not(.big):hover{color:var(--gold)}}
+.cur{outline:calc(2*var(--u)) solid #fff;outline-offset:calc(2*var(--u))}
+.front button:not(.big).cur,.ov button:not(.big).cur{color:var(--gold);outline-width:1px}
+.row{display:flex;justify-content:center;align-items:center;gap:calc(10*var(--u))}
+
+/* over the fight: pause, fallen, stage clear. What happened stands on the picture, the buttons below it. */
+.ov{z-index:1;justify-content:center;gap:calc(16*var(--u));background:rgba(12,7,16,.78)}
+.ov .told{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(12*var(--u))}
+.ov .deck{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(4*var(--u))}
+.ov .deck .big{min-width:calc(190*var(--u))}
+.ov p:empty{display:none}
+body.touch.portrait .ov{padding-inline:0;padding-bottom:0;gap:0;background:linear-gradient(rgba(12,7,16,.72),rgba(12,7,16,.72)) 0 0/100% calc(100% - var(--panel)) no-repeat}
+body.touch.portrait .ov .told{flex:1;padding:0 calc(16*var(--u))}
+body.touch.portrait .ov .deck{height:var(--panel);width:100%;padding:24px 0 env(safe-area-inset-bottom)}
+.vol{display:flex;align-items:center;font-size:calc(10*var(--u))}
+.vol>span:first-child{width:6em;text-align:left}
+:is(.front,.ov) .vol button{width:calc(44*var(--u));min-height:calc(38*var(--u));padding:0}
+.bars{display:flex;gap:calc(3*var(--u))}
+.bars i{width:calc(10*var(--u));height:calc(12*var(--u));background:#1c0f16}
+.bars i.on{background:var(--ember)}
+#rank{font-size:calc(46*var(--u));line-height:1;color:var(--gold);text-shadow:0 .08em #bd4521,0 .14em #190b20}
+#finalscore{font-size:calc(15*var(--u))}
+#stats{display:grid;grid-template-columns:auto auto;gap:.9em 2.4em;font-size:calc(9*var(--u));text-align:left}
+#stats b{font-weight:400;text-align:right}
+#stats em{grid-column:1/3;font-style:normal;text-align:center;color:var(--gold)}
+#earned{font-size:calc(9*var(--u));color:var(--gold)}
+#pausenote{color:#d9bab2}
+
+/* the title, the heroes, the map and the upgrades */
+.front{z-index:2;justify-content:space-between;background:#140b1c}
+.front::before{content:'';position:absolute;inset:0;background:url(./src/art/title/portrait.webp) 50% 56%/cover;image-rendering:pixelated}
+.front::after{content:'';position:absolute;inset:0;background:linear-gradient(#140b1c99,#140b1c00 34%,#140b1c00 58%,#0c0710e6 88%)}
+.front>*{position:relative;z-index:1}
+#title:not([data-step=cover],[data-step=home])::after,#forge::after{background:#120a18e0}
+#title[data-step=map]::before,#title[data-step=map]::after{display:none}
+#title:not([data-step=cover],[data-step=home]) #logo,#title:not([data-step=cover]) #press,#title:not([data-step=home]) #home,#title:not([data-step=pick]) #pick,#title:not([data-step=map]) :is(#land,#place){display:none}
+.front h1{font-size:calc(31*var(--u));color:#ffdd75;text-shadow:0 .05em #ff9a36,0 .1em #bd4521,0 .16em #751921,.05em .22em #190b20,-.04em -.04em #310e22}
+#press{display:grid;width:100%;justify-items:center;align-content:center;gap:calc(14*var(--u));min-height:calc(96*var(--u));font-size:calc(13*var(--u));text-shadow:0 .16em #190b20}
+/* The bar follows the files as they arrive. */
+#loadbar{width:calc(200*var(--u));height:calc(10*var(--u));background:#2a1418;box-shadow:0 0 0 calc(1.5*var(--u)) #6a4a3a}
+#loadbar i{display:block;height:100%;width:4%;background:var(--ember)}
+#press [data-for]{display:none}
+.loading:not(.failed) [data-for=load],.failed [data-for=fail],body:not(.loading,.touch,.gamepad) [data-for=keys],body.touch:not(.loading,.gamepad) [data-for=touch],body.gamepad:not(.loading) [data-for=pad]{display:block!important}
+.failed #loadbar,body:not(.loading) #loadbar{display:none}
+body:not(.loading) #press{animation:insert 1.2s steps(2,jump-none) infinite}
+@keyframes insert{to{opacity:.25}}
+@media (prefers-reduced-motion:reduce){#press{animation:none!important}}
+#home{display:grid;width:calc(230*var(--u));gap:calc(6*var(--u))}
+#pick{display:flex;flex-direction:column;align-items:center;justify-content:space-between;flex:1;width:100%}
+.next{display:flex;justify-content:center;align-items:center;gap:calc(8*var(--u))}
+#pick .next .big{min-width:calc(190*var(--u))}
+#heroes{display:grid;grid-template-columns:repeat(2,calc(144*var(--u)));gap:calc(10*var(--u)) 0}
+.front .hero{display:flex;flex-direction:column;align-items:center;gap:calc(6*var(--u));padding:0;color:#b79a94}
+.hero canvas{width:calc(152*var(--u));height:calc(130*var(--u));margin:0 -4%;image-rendering:pixelated;filter:brightness(.42)}
+.hero b{font-size:calc(11*var(--u));font-weight:400}
+.hero.sel canvas{filter:none}
+.front .hero.sel{color:var(--gold)}
 /* Stack descriptions so the longest always reserves its space. */
-#specialty{display:grid;width:286px;color:#ffdc95;font-size:5px;line-height:1.6;text-shadow:1px 1px #130a1a}
+#specialty{display:grid;font-size:calc(8*var(--u));line-height:1.8}
+#specialty i{display:block;font-style:normal;text-wrap:balance}
 #specialty span{grid-area:1/1;visibility:hidden}
 #specialty .sel{visibility:visible}
-#start{padding:6px 15px;background:linear-gradient(#ffe49c 0 12%,#ffc855 12% 86%,#f89d35 86%);border:1px solid #ffda78;box-shadow:0 2px #a5401e,0 0 0 1px #1c0c18}
-#start:hover{filter:brightness(1.14)}
-.loading #start{animation:none;filter:grayscale(.6) brightness(.7);cursor:default}
-.loading .hero{pointer-events:none}
-.keys,.tkeys,#netmsg{color:#d9bab2;line-height:1.65}
-.keys kbd{color:#ffdd92}
-#netrow{margin:0}
-body.portrait .ov{zoom:1.38}
-body.portrait .keys{max-width:300px}
-
+.keys,.pkeys{font-size:calc(7*var(--u));line-height:1.8;color:#d9bab2}
+.keys kbd{font:inherit;color:var(--gold)}
+.pkeys,body.touch .keys,body.gamepad .keys{display:none}
+body.gamepad .pkeys{display:block}
+.front #netrow button{min-height:calc(32*var(--u));font-size:calc(9*var(--u));color:var(--gold)}
+#netmsg{font-size:calc(7*var(--u));line-height:1.6;color:#d9bab2}
+/* The map is cut to a size where all five places stay in view. Below it the picture has faded to the page colour. */
+#land{--w:clamp(100vw,64vh,119vw);position:absolute;top:min(0px,100vh - 235*var(--u) - var(--w)*.98);left:50%;width:var(--w);aspect-ratio:2/3;transform:translateX(-50%);background:linear-gradient(#0c071000 62%,#0c0710 92%),url(./src/art/interface/map-portrait.webp) center/100% 100%}
+.front:has(#land){background:#0c0710}
+.front .spot{position:absolute;display:grid;justify-items:center;gap:calc(4*var(--u));min-height:0;padding:0;transform:translate(-50%,calc(-17*var(--u)));font-size:calc(7.5*var(--u));white-space:nowrap;text-shadow:1px 0 #0c0710,-1px 0 #0c0710,0 1px #0c0710,0 -1px #0c0710,0 2px #0c0710}
+.spot i{display:grid;place-items:center;width:calc(34*var(--u));height:calc(34*var(--u));font-style:normal;font-size:calc(11*var(--u));color:var(--ink);background:url(./src/art/interface/stud.webp) center/contain no-repeat;image-rendering:pixelated}
+.spot[data-stage=pit] i::before{content:'';width:55%;height:30%;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v1h1V1h1V0h3v1h1v3h-1v1H7V4H6V3H5v1H4v1H1V4H0V1h1zM2 1v1H1v1h1v1h2V3h1V2H4V1zM8 1v1H7v1h1v1h1V3h1V2H9V1z' fill-rule='evenodd'/%3E%3C/svg%3E") center/contain no-repeat}
+.spot::before{content:'';position:absolute;inset:-8px -4px}
+.front .spot.sel{color:var(--gold);z-index:1}
+.spot.sel i{color:#1a0a08;text-shadow:none;background-image:url(./src/art/interface/magic.webp)}
+.spot[data-stage=ashen]{left:35%;top:59%}.spot[data-stage=fen]{left:73%;top:49%}.spot[data-stage=works]{left:33%;top:33%}.spot[data-stage=keep]{left:79%;top:17%}.spot[data-stage=pit]{left:22%;top:15.5%}
+#place h2{line-height:1.35}
+#place{margin-top:auto;display:grid;justify-items:center;gap:calc(9*var(--u));width:100%}
+#placebest{min-height:1.8em;color:var(--gold)}
+#place .fights{display:grid;width:calc(200*var(--u));gap:calc(4*var(--u))}
+#forge{justify-content:center;gap:calc(20*var(--u))}
+#forge p b{font-weight:400;color:var(--gold);font-size:1.8em}
+#forge .row{gap:0}
+#forge .row button{font-size:calc(9*var(--u));padding:0 1em}
+#forge .row .sel{color:var(--gold);box-shadow:inset 0 calc(-2*var(--u)) var(--gold)}
+#forge .big{width:calc(190*var(--u))}
+#perks{display:grid;width:calc(288*var(--u))}
+.front .perk{display:grid;grid-template-columns:5.2em 1fr auto 6.2em;gap:.7em;align-items:center;text-align:left;padding:0;min-height:calc(48*var(--u));font-size:calc(8*var(--u));line-height:1.5;border-top:1px solid #5a3a34}
+.perk:last-child{border-bottom:1px solid #5a3a34!important}
+.perk b{font-weight:400;color:var(--gold)}
+.perk .cost{text-align:right;white-space:nowrap}
+.perk.no .cost{color:#a07a74}
+.pips{display:flex;gap:.25em}
+.pips i{width:1em;height:1em;background:#1c0f16;box-shadow:0 0 0 1px #6a4a3a}
+.pips i.on{background:var(--gold)}
+@media (min-aspect-ratio:21/20){
+  :root{--u:min(100vw/560,100vh/330)}
+  @supports (height:100dvh){:root{--u:min(100vw/560,100dvh/330)}}
+  .front,.ov{padding-block:max(16*var(--u),env(safe-area-inset-top)) max(14*var(--u),env(safe-area-inset-bottom))}
+  .front::before{background-image:url(./src/art/title/landscape.webp);background-position:30% 100%}
+  .front h1{font-size:calc(38*var(--u))}
+  #press{min-height:calc(60*var(--u))}
+  #home{display:flex;justify-content:center;width:auto;gap:calc(14*var(--u))}
+  #home button{min-width:calc(110*var(--u));font-size:calc(12*var(--u));white-space:nowrap}
+  #heroes{grid-template-columns:repeat(4,calc(112*var(--u)));gap:calc(9*var(--u))}
+  .hero canvas{width:calc(110*var(--u));height:calc(94*var(--u))}
+  #land{left:auto;right:0;top:50%;width:max(100vw,100vh*16/9);aspect-ratio:16/9;transform:translateY(-50%);background:linear-gradient(90deg,#0c0710 12%,#0c071000 45%),url(./src/art/interface/map-landscape.webp) center/100% 100%}
+  .spot[data-stage=ashen]{left:47%;top:73%}.spot[data-stage=fen]{left:77%;top:76%}.spot[data-stage=works]{left:91%;top:51%}.spot[data-stage=keep]{left:77%;top:19%}.spot[data-stage=pit]{left:52%;top:36%}
+  #place{margin:auto auto auto 0;width:calc(196*var(--u));justify-items:start;text-align:left;gap:calc(12*var(--u))}
+  #place .fights{width:100%}
+  #place .next{flex-direction:column-reverse;align-items:stretch;width:100%}
+  #place .next .big{min-width:0}
+  .ov{gap:calc(12*var(--u))}
+  .ov .told{gap:calc(9*var(--u))}
+  #rank{font-size:calc(34*var(--u))}
+  #forge{gap:calc(12*var(--u))}
+  .front .perk{min-height:calc(38*var(--u))}
+  #perks{width:calc(400*var(--u))}
+}
 </style>
 </head>
 <body class="loading">
+<div id="panel"></div>
 <div id="screen">
   <div id="hud" hidden>
     <div id="plate"><span id="hudname">VAEL</span><span id="lives" aria-label="Spare lives">2</span><div id="hpbox"><div id="hp"></div></div><div id="shards"></div></div>
     <div id="p2" hidden><span id="p2name"></span><div id="hp2box"><div id="hp2"></div></div></div>
     <div id="score">0000000</div>
+    <div id="hits" hidden></div><div id="tip" role="status" hidden></div>
     <button id="pausebtn" aria-label="Pause"></button>
     <div id="go" hidden>GO &#9658;</div>
     <div id="msg" hidden></div>
     <div id="bossbar" hidden><div id="bossname"></div><div id="bossbox"><div id="bosshp"></div></div></div>
   </div>
-  <div id="title" class="ov">
-    <h1>EMBERWAKE</h1>
-    <div class="sub">A TALE OF THE ASHEN ROAD</div>
+</div>
+<div id="pad">
+  <div id="stickzone"><div id="stickbase"><div id="shaft"></div><div id="knob"></div></div></div>
+  <div id="btns"><button id="bMagic">MAG</button><button id="bJump">JMP</button><button id="bAtk">ATK</button></div>
+</div>
+<div id="pause" class="ov" hidden>
+  <div class="told"><h2>PAUSED</h2><p id="pausenote"></p></div>
+  <div class="deck">
+    <button id="resume" class="big" data-first>RESUME</button>
+    <div class="row"><button id="restart">RESTART</button><button id="quit">QUIT</button></div>
+    <div class="vol" data-volume="music"><span>MUSIC</span><button data-step="-1" aria-label="MUSIC down">-</button><span class="bars" role="img"><i></i><i></i><i></i><i></i><i></i></span><button data-step="1" aria-label="MUSIC up">+</button></div>
+    <div class="vol" data-volume="sound"><span>SOUND</span><button data-step="-1" aria-label="SOUND down">-</button><span class="bars" role="img"><i></i><i></i><i></i><i></i><i></i></span><button data-step="1" aria-label="SOUND up">+</button></div>
+  </div>
+</div>
+<div id="over" class="ov" hidden>
+  <div class="told"><h2>FALLEN</h2><p id="overtext"></p><p id="overnote"></p></div>
+  <div class="deck"><button id="cont" class="big" data-first>CONTINUE</button><button id="leave">QUIT</button></div>
+</div>
+<div id="clear" class="ov" hidden>
+  <div class="told"><h2>STAGE CLEAR</h2><p id="cleartext"></p><div id="rank" aria-label="Rank"></div><div id="finalscore"></div><div id="stats"></div><div id="earned"></div></div>
+  <div class="deck"><button id="again" class="big" data-first>NEXT STAGE</button><button id="upgrade2">UPGRADES</button></div>
+</div>
+<div id="title" class="front" data-step="cover">
+  <div id="logo"><h1>EMBERWAKE</h1></div>
+  <div id="press">
+    <div id="loadbar"><i></i></div>
+    <span data-for="load">LOADING</span><span data-for="keys">PRESS ANY KEY</span><span data-for="touch">TAP TO START</span><span data-for="pad">PRESS ANY BUTTON</span>
+    <div data-for="fail">The game could not load.<br><button id="retry" class="big">TRY AGAIN</button></div>
+  </div>
+  <div id="home">
+    <button id="resumerun" class="big" data-first hidden>CONTINUE<small></small></button>
+    <button id="start" class="big" data-first>START</button>
+    <button id="upgrade">UPGRADES</button>
+  </div>
+  <div id="pick">
+    <h2>CHOOSE YOUR HERO</h2>
     <div id="heroes">
       <button class="hero sel" data-hero="vael"><canvas width="124" height="106" data-sheet="vael"></canvas><b>VAEL</b></button>
       <button class="hero" data-hero="torvin"><canvas width="112" height="96" data-sheet="torvin"></canvas><b>TORVIN</b></button>
@@ -134,23 +281,30 @@ body.portrait .keys{max-width:300px}
       <button class="hero" data-hero="maelis"><canvas width="112" height="96" data-sheet="maelis"></canvas><b>MAELIS</b></button>
     </div>
     <div id="specialty" aria-live="polite">
-      <span data-hero="vael" class="sel">Barbarian · 3-hit claymore combo and lunge<br>Fire rain knocks enemies down</span>
-      <span data-hero="torvin">Stonehand · 2 axe blows and an armoured charge<br>Anvil drop pulls enemies in and launches them</span>
-      <span data-hero="sirra">Reed Lance · 4 fast hits and a piercing thrust<br>Chain lightning stuns enemies</span>
-      <span data-hero="maelis">Hedge Witch · 2 staff strikes and a hex bolt<br>Her curse slows enemies and drains their health</span>
+      <span data-hero="vael" class="sel"><i>Three claymore swings, then a lunge.</i><i>Magic: fire rain knocks foes down.</i></span>
+      <span data-hero="torvin"><i>Two heavy axe blows. His charge cannot be stopped.</i><i>Magic: an anvil pulls foes in and launches them.</i></span>
+      <span data-hero="sirra"><i>Four fast hits. Her thrust goes through several foes.</i><i>Magic: chain lightning stuns.</i></span>
+      <span data-hero="maelis"><i>Two staff strikes, then a bolt.</i><i>Magic: a curse slows foes and drains their health.</i></span>
     </div>
-    <button id="start" class="big" disabled>LOADING...</button>
-    <div id="netrow" hidden><button id="hostbtn" class="net" hidden>HOST CO-OP</button><span id="joinlist"></span><button id="leavebtn" class="net" hidden>LEAVE</button><div id="netmsg"></div></div>
-    <div class="keys"><kbd>ARROWS</kbd> move &middot; <kbd>J</kbd> attack &middot; <kbd>K</kbd> jump &middot; <kbd>L</kbd> magic<br>Double-tap to run &middot; <kbd>J</kbd> near a red barrel to throw</div>
-    <div class="tkeys">Tap a hero to choose &middot; Tap again to play<br>Use ATK beside a red barrel to throw it</div>
+    <div class="keys"><kbd>ARROWS</kbd> move, twice to run. <kbd>J</kbd> attack, <kbd>K</kbd> jump, <kbd>L</kbd> magic</div>
+    <div class="pkeys">X attack, A jump, Y magic, START pause</div>
+    <div id="netrow" hidden><button id="hostbtn" hidden>HOST CO-OP</button><span id="joinlist"></span><button id="leavebtn" hidden>LEAVE</button><div id="netmsg"></div></div>
+    <div class="next"><button class="back">BACK</button><button id="choose" class="big" data-first>CHOOSE STAGE</button></div>
   </div>
-  <div id="over" class="ov" hidden><h2>FALLEN</h2><p>The Ashen Road claims another blade.</p><button id="cont" class="big">CONTINUE</button></div>
-  <div id="clear" class="ov" hidden><h2>STAGE CLEAR</h2><p>Mordrake's warband is broken. The road east lies open.</p><div id="finalscore"></div><button id="again" class="big">PLAY AGAIN</button></div>
-  <div id="pause" class="ov" hidden><h2>PAUSED</h2><p>Tap the pause button or press P</p></div>
+  <div id="land" role="group" aria-label="Stages"></div>
+  <div id="place">
+    <h2 id="placename"></h2>
+    <p id="placeabout"></p>
+    <p id="placebest"></p>
+    <div class="next"><button class="back">BACK</button><div class="fights"><button id="fightsaved" class="big" data-first hidden>CONTINUE<small></small></button><button id="fight" class="big" data-first>START</button></div></div>
+  </div>
 </div>
-<div id="pad">
-  <div id="stickzone"><div id="stickbase"><div id="knob"></div></div></div>
-  <div id="btns"><button id="bMagic">MAG</button><button id="bJump">JMP</button><button id="bAtk">ATK</button></div>
+<div id="forge" class="front" hidden>
+  <h2>UPGRADES</h2>
+  <p><b id="renown">0</b> RENOWN<br>Clear stages and reach new fights to earn more.</p>
+  <div class="row"><button data-hero="vael">VAEL</button><button data-hero="torvin">TORVIN</button><button data-hero="sirra">SIRRA</button><button data-hero="maelis">MAELIS</button></div>
+  <div id="perks"></div>
+  <button id="forgeback" class="big" data-first>BACK</button>
 </div>
 <script>
 // Runs before the large game bundle downloads, so the title is laid out at its final size from the first
@@ -162,23 +316,38 @@ function fitScreen() {
   const vw = window.innerWidth, vh = window.innerHeight;
   const touch = document.body.classList.contains('touch');
   const portrait = vh > vw * 1.05;
-  // pick the view width so the picture fills the screen: wider on long landscape phones, a closer
-  // (narrower) view in portrait so the fighters are not tiny
-  const availH = portrait ? vh * (touch ? 0.58 : 0.95) : vh;
-  const want = Math.round((VH * vw) / availH / 2) * 2;
+  // Held upright, the picture is taller than wide and the control panel gets the rest of the window.
+  const view = !portrait ? vh : touch ? Math.max(vh * 0.5, Math.min(vh - Math.max(236, vh * 0.34), vw * 1.25)) : Math.min(vh, vw * 1.25);
+  // Wider on long phones held sideways, closer when upright so the fighters are not tiny.
+  const want = Math.round((VH * vw) / view / 2) * 2;
   const width = portrait ? clamp(want, 450, VW) : clamp(want, VW, MAXW);
-  const scale = Math.min(vw / width, availH / VH);
+  const scale = Math.min(vw / width, view / VH);
+  // What is left over shows more sky above and more ground below the 324 pixels the fight needs.
+  const extra = portrait ? Math.max(0, Math.ceil(view / scale) - VH) : 0;
+  const down = Math.min(72, Math.round(extra * 0.4)), up = extra - down;
   const left = (vw - width * scale) / 2;
-  const top = portrait ? (touch ? Math.max(0, Math.min(vh * 0.12, (availH - VH * scale) / 2)) : (vh - VH * scale) / 2) : (vh - VH * scale) / 2;
+  const top = portrait ? (touch ? 0 : (vh - view) / 2) + up * scale : (vh - VH * scale) / 2;
   const screen = document.getElementById('screen');
-  document.getElementById('pad').style.top = portrait ? top + VH * scale + 'px' : '0px';
   document.body.classList.toggle('portrait', portrait);
+  document.documentElement.style.setProperty('--panel', portrait && touch ? vh - view + 'px' : '0px');
+  for (const [name, value] of [['--gapx', left + 'px'], ['--gapy', top + 'px'], ['--up', up], ['--down', down], ['--hudpx', scale * 1.5]]) screen.style.setProperty(name, value);
   screen.style.width = width + 'px';
   screen.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
-  return { width, scale };
+  return { width, scale, up, down };
 }
 fitScreen();
 addEventListener('resize', fitScreen);
+// The game and its art are separate files. If one never arrives, offer a reload instead of loading forever.
+function loadFailed(e) {
+  // Scripts from elsewhere, such as a host's toolbar or a browser extension, are not the game's problem.
+  const from = e.target?.src || e.target?.href || e.filename;
+  if (window.__game || (from && !from.startsWith(location.origin))) return;
+  window.loadError = true;
+  document.body.classList.add('failed');
+}
+document.getElementById('retry').addEventListener('click', (e) => { e.stopPropagation(); location.reload(); });
+addEventListener('unhandledrejection', loadFailed);
+addEventListener('error', loadFailed, true);
 </script>
 <script type="module" src="/src/main.ts"></script>
 </body>

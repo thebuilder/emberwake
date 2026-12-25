@@ -1,6 +1,7 @@
 import { Assets, Rectangle, Spritesheet, Texture } from 'pixi.js';
 
 import type { SpritesheetData } from 'pixi.js';
+import { expect, loadImage } from './image.ts';
 import { Grid, K, M, add, box, dn, kb, kp, ramp, shade } from './grid.ts';
 import type { Rect, Point } from './grid.ts';
 
@@ -23,7 +24,7 @@ interface FrameBoxes {
   shadows?:Texture[]; gem?:{x:number;h:number};
 }
 export interface Sheet {
-  name:string; json:Atlas; canvas:HTMLCanvasElement|null; left:Sheet|null;
+  name:string; json:Atlas; left:Sheet|null;
   anims:Record<string,{texture:Texture;time:number}[]>; boxes:Record<string,FrameBoxes[]>;
 }
 // ------------------------------------------------------------------------- effects
@@ -36,8 +37,15 @@ function fxFrames() {
     for (let k = 0; k < 8; k++) { const a = k * 45 + 22; const q = dn(a); g.line(add([16, 16], q, r * (k % 2 ? 0.55 : 0.3)), add([16, 16], q, r * (k % 2 ? 0.75 : 1)), w, i < 2 ? '#fff6c8' : '#ffb84a'); }
     if (i < 2) g.disc([16, 16], 3 - i, '#ffffff');
   });
-  for (let i = 0; i < 4; i++) put('dust', 70, (g) => {
-    for (let k = 0; k < 5; k++) { const x = 16 + (k - 2) * (3 + i * 2), y = 26 - i * 2 - (k % 2) * 2; const r = 2 + i - (i > 2 ? 2 : 0); for (let j = -r; j <= r; j++) for (let q = -r; q <= r; q++) if (q * q + j * j <= r * r && ((q + j + i) & 1 || i < 2)) g.set(x + q, y + j, '#c6b09a'); }
+  // An uneven cloud that spreads, lifts off the road and breaks up, lit from above.
+  const puffs = [[-6, 0, 0.7], [-2, 2, 1], [2, 1, 1.15], [6, 0, 0.75], [0, 4, 0.7]];
+  for (let i = 0; i < 5; i++) put('dust', 60, (g) => {
+    const size = [2.4, 3.7, 3.5, 2.3, 1.1][i], spread = [0.6, 1, 1.35, 1.7, 1.95][i];
+    for (const [color, lift, k] of [['#6f5d5b', 0, 1], ['#a28c7c', 0.9, 0.86], ['#c4ad98', 2, 0.5]] as const)
+      puffs.forEach(([x, up, r], q) => {
+        if (k === 0.5 && (q % 2 || i > 2)) return;
+        g.disc([16 + x * spread, 27 - up * (0.6 + i * 0.45) - i * 0.6 - lift], size * r * k, color);
+      });
   }, { x: 16, y: 29 });
   for (let i = 0; i < 6; i++) put('shard', 90, (g) => {
     const w = Math.abs(Math.cos((i / 6) * Math.PI)) * 5 + 1, y0 = 13 + Math.round(Math.sin((i / 6) * Math.PI * 2));
@@ -76,6 +84,8 @@ function pillarFrames() {
   put('fire', 80, (g) => { fire(g, 50, gy, 11); g.ellipse(16, gy - 3, 15, 6, '#ff8a2a'); }, true);
   put('fire', 80, (g) => { fire(g, 76, gy, 8); });
   put('fire', 80, (g) => { fire(g, 94, gy, 5); });
+  // blaze: the same fire out of the ground, for grates and the queen's lane
+  for (const [h, w, d] of [[34, 7, 50], [92, 9, 70], [70, 11, 80], [34, 8, 80], [14, 5, 80]]) put('blaze', d, (g) => { fire(g, gy - h, gy, w); g.ellipse(16, gy - 2, w + 5, 4, '#ffd25a'); }, h > 60);
   [6, 22, 38, 32, 18].forEach((h, i) => put('rock', i === 2 ? 90 : 70, (g) => {
     for (let k = -1; k <= 1; k++) { const hh = h - Math.abs(k) * h * 0.4; g.line([16 + k * 6, gy], [16 + k * 4, gy - hh], 4 - Math.abs(k), k ? '#7a6a5a' : '#9a8a76', 0.6); }
     g.line([13, gy - 2], [19, gy - h * 0.6], 0.6, '#c4b49a');
@@ -128,10 +138,15 @@ export function generateSheet(name:string) {
 // Boxes are stored relative to each frame's pivot (the feet), so flipping is just x -> -x.
 const art = import.meta.glob<Atlas>('./art/arcade/*.json',{eager:true,import:'default'});
 const urls = import.meta.glob<string>('./art/arcade/*.png',{eager:true,import:'default'});
+expect(Object.keys(urls).length);
 const ART = Object.fromEntries(Object.entries(art).map(([file,json]) => [
   file.split('/').pop()!.split('.')[0], {json,url:urls[file.replace('.json','.png')]}
 ]));
-export async function loadSheet(name:string, includeCanvas = true): Promise<Sheet> {
+// The opposite profile is a separate sheet. The title only needs the first one.
+export async function loadLeft(sheet:Sheet) {
+  if (ART[sheet.name+'-left']) sheet.left = await loadSheet(sheet.name+'-left');
+}
+export async function loadSheet(name:string): Promise<Sheet> {
   let json:Atlas|undefined, texture:Texture|undefined;
   if (import.meta.env.DEV) {
     // drop public/assets/<name>.json + .png in (exported from Aseprite) to replace the placeholder
@@ -142,16 +157,9 @@ export async function loadSheet(name:string, includeCanvas = true): Promise<Shee
   }
   if (!json && ART[name]) {
     json = ART[name].json;
-    const img = new Image(); img.src = ART[name].url; await img.decode();
-    texture = Texture.from(img);
+    texture = Texture.from(await loadImage(ART[name].url));
   }
-  let canvas = null;
-  if (texture && includeCanvas) {
-    canvas=document.createElement('canvas');
-    canvas.width=texture.width;canvas.height=texture.height;
-    canvas.getContext('2d')!.drawImage(texture.source.resource,0,0);
-  }
-  if (!json) { const g = generateSheet(name); json = g.json; canvas = g.canvas; texture = Texture.from(g.canvas); }
+  if (!json) { const g = generateSheet(name); json = g.json; texture = Texture.from(g.canvas); }
   if(!texture) throw Error('Missing texture for '+name);
   texture.source.scaleMode = 'nearest';
   const keys = Object.keys(json.frames);
@@ -201,6 +209,5 @@ export async function loadSheet(name:string, includeCanvas = true): Promise<Shee
       boxes[tag.name].push({ shadows, hurt: rel(sliceAt('hurt', i)), hit: rel(sliceAt('hit', i)), seat: rel(sliceAt('seat', i), true), rein: rel(sliceAt('rein', i), true), gem: json.meta.gems?.[i] });
     }
   }
-  const left = ART[name+'-left'] ? await loadSheet(name+'-left', false) : null;
-  return { name, anims, boxes, json, canvas, left };
+  return { name, anims, boxes, json, left: null };
 }

@@ -7,23 +7,30 @@
 // For local testing without the viewer, open two tabs with ?mocknet: a BroadcastChannel stands in for the room.
 
 import type { PackedCargo } from './road-cargo.ts';
+import type { Levels } from './save.ts';
 
 export type Effect =
   | ['s',string] | ['b',string,number] | ['k',number] | ['fl',number,number]
-  | ['f',string,number,number,string,number,number] | ['d',number,number,number,number]
+  | ['f',string,number,number,string,number,number] | ['d',number,number,number,number] | ['w',number,number]
   | ['i',number,number,number,number,number,string,number]
   | ['z',number,number,number] | ['ln',number,number,number,number,number];
 export type ReplayEvent = [sequence:number,...effect:Effect];
 export interface Snapshot {
   cargo:PackedCargo;
+  st:number; ar:[x:number,y:number,dir:number,left:number][]; // stage, arrows in flight
+  se:number; dw:number; rg:[x:number,y:number,t:number][]; // section, dawn, falling embers
+  pr:[priest:number,target:number][];
+  vt:number[]; // where each vent is in its cycle, in tenths of a second
+  wv:number; // fights won
   n:number; c:number; m:number; sc:number; l:number; sh:number; go:number; pz:number; w:number; b:number;
   mk:0|[number,number,number,number,number];
   f:[id:number,kind:number,x:number,y:number,z:number,face:number,tag:number,frame:number,hp:number,flags:number,charge:number][];
   h:[id:number,x:number,y:number,face:number,tag:number,frame:number,rider:number][];
   it:[id:number,kind:number,x:number,y:number,z:number,blink:number][];
+  cb?:number; rs?:[rank:string,seconds:number,falls:number,renown:number]; // hit streak; the result, once the stage is clear
   e:ReplayEvent[]; p:[number,number];
 }
-interface Presence {host?:string|null; hero?:string|null; j?:number; i?:number[]; s?:Snapshot}
+interface Presence {host?:string|null; hero?:string|null; j?:number; i?:number[]; s?:Snapshot; u?:Levels}
 interface Peer {peer:string; sameTab:boolean; isMe:boolean; presence:Presence; seen?:number}
 type Listener = (data:{peers:Peer[]})=>void;
 interface Room {
@@ -98,16 +105,23 @@ export async function hostGame(hero:string) {
   if (!lobby || net.role) return false;
   const code = Array.from({ length: 4 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
   try { game = await lobby.join('ew-' + code); } catch { return false; }
-  net.role = 'host'; net.code = code;
+  net.role = 'host'; net.code = code; listed = true;
   lobby.presence({ host: code, hero }).catch(() => {});
   notify();
   return true;
 }
-export async function joinGame(code:string, hero:string) {
+// Take the game off the open list while its second seat is taken.
+let listed = false;
+export function advertise(on:boolean, hero:string) {
+  if (!lobby || net.role !== 'host' || on === listed) return;
+  listed = on;
+  lobby.presence(on ? { host: net.code, hero } : { host: null, hero: null }).catch(() => {});
+}
+export async function joinGame(code:string, hero:string, upgrades:Levels) {
   if (!lobby || net.role) return false;
   try { game = await lobby.join('ew-' + code); } catch { return false; }
   net.role = 'guest'; net.code = code;
-  game.presence({ j: 1, hero, i: [0, 0, 0, 0, 0, 0, 0, 0] }).catch(() => {});
+  game.presence({ j: 1, hero, u: upgrades, i: [0, 0, 0, 0, 0, 0, 0, 0] }).catch(() => {});
   notify();
   return true;
 }
@@ -119,4 +133,4 @@ export function leaveGame() {
 }
 export function netSend(patch:Presence) { if (game) game.presence(patch).catch(() => {}); }
 export function netPeers() { try { return game ? game.peers().filter((p) => !p.sameTab) : []; } catch { return []; } }
-export function setLobbyHero(hero:string) { if (lobby && net.role === 'host') lobby.presence({ hero }).catch(() => {}); if (game && net.role === 'guest') game.presence({ hero }).catch(() => {}); }
+export function setLobbyHero(hero:string, upgrades:Levels) { if (lobby && net.role === 'host' && listed) lobby.presence({ hero }).catch(() => {}); if (game && net.role === 'guest') game.presence({ hero, u: upgrades }).catch(() => {}); }

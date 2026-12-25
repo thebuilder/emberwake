@@ -4,18 +4,18 @@ const URLS: Record<string,string> = {}; for (const k in FILES) URLS[k.split('/')
 const MUSIC = ['stage', 'boss', 'clear', 'title'], VOL:Record<string,number> = { swing: 0.5, jump: 0.5, land: 0.6 };
 const bufs:Record<string,AudioBuffer> = {};
 type Loop = {s:AudioBufferSourceNode; g:GainNode};
+const level = { music: 1, sound: 1 }; // player volume, 0 to 1
 let ctx: AudioContext|null = null, master: GainNode, noiseBuf: AudioBuffer, musicGain: GainNode;
 let cur:Loop|null=null, curName:string|null=null;
 declare global { interface Window { webkitAudioContext?: typeof AudioContext } }
-// the clips are inlined as data: URLs; decode them directly, because the artifact page's
-// content security policy refuses fetch() on data: URLs (which left every clip silently unloaded)
 async function bytes(url:string) {
-  if (url.startsWith('data:')) { const b = atob(url.slice(url.indexOf(',') + 1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
-  return (await fetch(url)).arrayBuffer();
+  const res = await fetch(url);
+  if (!res.ok) throw Error(`${res.status} ${url}`);
+  return res.arrayBuffer();
 }
 async function loadAll() {
-  // music and ambience first so the theme starts quickly, then the effects, four at a time
-  const first = (k:string) => (MUSIC.includes(k) || k.startsWith('amb_') ? 0 : 1);
+  // the theme first, then the road, the effects and last the tracks for the end of the stage, four at a time
+  const first = (k:string) => (k === 'title' ? 0 : k === 'stage' || k.startsWith('amb_') ? 1 : MUSIC.includes(k) ? 3 : 2);
   const keys = Object.keys(URLS).sort((a, b) => first(a) - first(b));
   const one = async (k:string) => { try { bufs[k] = await ctx!.decodeAudioData(await bytes(URLS[k])); if (k === curName) { curName = null; music(k); } if (k === ambName) { ambName = null; ambience(k); } } catch {} };
   const work = async () => { while (keys.length) await one(keys.shift()!); };
@@ -42,12 +42,20 @@ export function music(name:string|null) {
   s.buffer = bufs[name]; s.loop = name !== 'clear'; g.gain.value = 0.5; s.connect(g); g.connect(musicGain); s.start();
   cur = { s, g };
 }
+export function setVolume(kind: 'music'|'sound', value: number) {
+  level[kind] = value;
+  if (!ctx) return;
+  if (kind === 'music') musicGain.gain.setTargetAtTime(0.6 * value, ctx.currentTime, 0.03);
+  else master.gain.setTargetAtTime(0.35 * value, ctx.currentTime, 0.03);
+}
+// silence everything while the page is in the background
+export function hush(quiet: boolean) { if (!ctx) return; if (quiet) ctx.suspend(); else ctx.resume(); }
 export function unlock() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; } // iOS can also report 'interrupted'
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    master = ctx.createGain(); master.gain.value = 0.35; master.connect(ctx.destination);
-    musicGain = ctx.createGain(); musicGain.gain.value = 0.6; musicGain.connect(ctx.destination); loadAll();
+    master = ctx.createGain(); master.gain.value = 0.35 * level.sound; master.connect(ctx.destination);
+    musicGain = ctx.createGain(); musicGain.gain.value = 0.6 * level.music; musicGain.connect(ctx.destination); loadAll();
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   } catch { ctx = null; }
