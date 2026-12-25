@@ -290,7 +290,7 @@ function syncShadow(actor: Fighter|Hog) {
   shadow.anchor.copyFrom(mask.defaultAnchor!);
   const mounted=actor instanceof Fighter && actor.mount;
   const lift=mounted?z:Math.min(z,22);
-  shadow.position.set(Math.round(actor.x+lift*.42),Math.round(actor.y+lift*.31));
+  shadow.position.set(Math.round((actor instanceof Fighter?actor.drawX:actor.x)+lift*.42),Math.round(actor.y+lift*.31));
   shadow.alpha=mounted ? .65 : clamp(1-z/100,.42,1);
 }
 
@@ -306,7 +306,7 @@ export class Fighter {
   tx!:number; ty!:number; tz!:number;
   state:string; tag:string; t:number; phase=0; lastFrame:number; animDone=false;
   hp:number; inv:number; hs:number; stun:number; poise:number; flashT:number;
-  holdT:number; grabT:number; dashCd:number; stride:number; slowT:number; stunT:number;
+  holdT:number; grabT:number; dashCd:number; stride:number; blinkX:number; slowT:number; stunT:number;
   hexT:number; hexTick:number; hexDps:number; hexBy:Fighter|null; armorT:number;
   hitMemory=0;
   juggle:number; pullT:number; pullX:number; pullY:number;
@@ -336,7 +336,7 @@ export class Fighter {
     this.x = x; this.y = y; this.z = 0; this.vx = 0; this.vy = 0; this.vz = 0;
     this.face = team ? -1 : 1; this.hp = this.def.hp; this.state = 'idle'; this.t = 0; this.inv = 0; this.hs = 0;
     this.stun = 0; this.poise = this.def.poise || 0; this.flashT = 0; this.holdT = 0; this.grabT = 0;
-    this.dashCd = 0; this.stride = 0; this.slowT = 0; this.stunT = 0; this.hexT = 0; this.hexTick = 0; this.hexDps = 0; this.hexBy = null; this.armorT = 0; this.juggle = 0; this.pullT = 0; this.pullX = 0; this.pullY = 0;
+    this.dashCd = 0; this.stride = 0; this.blinkX = x; this.slowT = 0; this.stunT = 0; this.hexT = 0; this.hexTick = 0; this.hexDps = 0; this.hexBy = null; this.armorT = 0; this.juggle = 0; this.pullT = 0; this.pullX = 0; this.pullY = 0;
     this.open = 0; this.warn = 0; this.tell = 0; this.stagger = 0; // boss: punish window, attack warning, stagger meter
     this.intent = { mx: 0, my: 0, atk: false, hold: false, jump: false, magic: false, run: false, heavy: false, face: 0 };
     this.step = 0; this.buffer = false; this.comboLimit = 3; this.hitSet = new Set(); this.mount = null; this.lastFrame = -1;
@@ -402,7 +402,7 @@ export class Fighter {
     this.dashCd = k.cd;
     if (k.kind === 'blink') {
       // Maelis steps through the air: no damage, briefly untouchable, and whatever she passes through is slowed
-      const x0 = this.x; this.atkTag = null;
+      const x0 = this.blinkX = this.x; this.atkTag = null;
       this.x = clamp(this.x + this.face * 86, S.camX + 18, S.camX + VW - 18); this.inv = Math.max(this.inv, 0.4);
       debris(x0, this.y - 14, 8, 0xb070ff); debris(this.x, this.y - 14, 8, 0xd8b0ff); zap(x0, this.y - 20, this.x, this.y - 20, 0xb070ff);
       for (const f of fighters) if (f.team !== this.team && f.alive && Math.abs(f.y - this.y) < DEPTH + 6 && (f.x - x0) * (f.x - this.x) <= 0) { f.slowT = Math.max(f.slowT, 2.5); f.flashT = 0.08; }
@@ -713,7 +713,10 @@ export class Fighter {
       }
       case 'dash': {
         const k = this.team === 0 ? this.def.kit?.dash : null, act = k ? k.act : 0.42;
-        if (k?.kind === 'blink') this.show('dash', Math.min(3, Math.floor(this.t / (act + k.rec) * 4)));
+        if (k?.kind === 'blink') {
+          this.show('dash', Math.min(4, Math.floor(this.t / act * 4)));
+          if (this.t >= act && this.t - dt < act) this.kickDust(14, 0.8);
+        }
         if (this.t < act) {
           this.vx = this.face * this.def.run * (k ? k.speed : 1) * (1.15 - this.t);
           if (k?.kind !== 'blink') this.dashStride(Math.abs(this.vx) * dt);
@@ -936,6 +939,13 @@ export class Fighter {
       else if (d.shard && Math.random() < d.shard) dropItem('shard', this.x, this.y);
     }
   }
+  // The blink moves Maelis at once. Draw her crossing the gap, slowing into the landing.
+  get drawX() {
+    const dash = this.def.kit?.dash;
+    if (this.state !== 'dash' || dash?.kind !== 'blink') return this.x;
+    const left = Math.max(0, 1 - this.t / dash.act);
+    return this.x + (this.blinkX - this.x) * left * left;
+  }
   sync() {
     const s = this.spr;
     // Keep the animation clock running through turns. Both views have the
@@ -947,7 +957,7 @@ export class Fighter {
     }
     const size = this.def.size ?? 1;
     s.scale.set(this.sheet.left ? size : this.face * size, size);
-    s.x = Math.round(this.x); s.y = Math.round(this.y - this.z); s.zIndex = this.y + (this.mount ? 0.5 : 0) + (this.state === 'held' ? 0.4 : 0);
+    s.x = Math.round(this.drawX); s.y = Math.round(this.y - this.z); s.zIndex = this.y + (this.mount ? 0.5 : 0) + (this.state === 'held' ? 0.4 : 0);
     const ch = this.state === 'charge', ck = ch ? Math.min(1, this.t / CHARGE_FULL) : 0;
     if (ch) s.x += Math.round(rand(-1, 1) * (0.4 + ck)); // trembles with the effort
     s.tint = this.flashT > 0.05 ? 0xffffff : this.flashT > 0 ? 0xff5a4a : this.inv > 0 && this.team === 0 && this.state !== 'magic' && Math.floor(this.inv * 16) % 2 ? 0x9a9aff

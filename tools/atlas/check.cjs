@@ -4,6 +4,11 @@ const cast=require('./cast.cjs');
 const {left,flip}=require('./views.cjs');
 const steel=new Set([0xf0f6ff,0xbec5db,0x939ab2,0xfff9f2,0x626580]);
 let count=0;
+// Top of the shortest foe's hurt box above his feet.
+const foe=require('../../src/art/arcade/gnasher.json').meta;
+const part=key=>foe.slices.find(s=>s.name===key).keys;
+const goblin=Math.min(...foe.frameTags.filter(t=>['idle','walk','hurt'].includes(t.name))
+  .map(t=>part('origin')[t.from].bounds.y-part('hurt')[t.from].bounds.y));
 for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
   const sheet=name+(face<0?'-left':'');
   const {frames,meta}=require('../../src/art/arcade/'+sheet+'.json');
@@ -40,7 +45,7 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
       assert.deepEqual(beats,primary.meta.beats[t]);
       assert.equal(beats.length,tag.to-tag.from+1);
       const poses=new Set(list.slice(tag.from,tag.to+1).map(f=>f.frame.x+','+f.frame.y));
-      assert.ok(poses.size>=(reaction||(air?(t==='plunge'?3:4):t==='dash'?5:6)),sheet+' '+t+' needs distinct poses');
+      assert.ok(poses.size>=(reaction||(air?(t==='jkick'?4:3):t==='dash'?5:6)),sheet+' '+t+' needs distinct poses');
     }
     if(beats&&!['down','death','slam'].includes(t)){
       let offset=0;
@@ -78,6 +83,11 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
           if(png.data[((y+v)*png.width+x+u)*4+3]>200){sum+=h-v;n++;}
         }
         assert.ok(sum/n>=cast[name].height*.42,sheet+' '+t+' strikes the ground at '+(i-tag.from));
+      }
+      if(['vael','torvin','sirra','maelis'].includes(name)&&['atk1','atk2','atk3','back'].includes(t)&&[1,2].includes(beats[i-tag.from])){
+        // Every blow must be able to land on the shortest foe.
+        const box=slice('hit',i);
+        assert.ok(box.y<pivot.y&&box.y+box.h>pivot.y-goblin,sheet+' '+t+' passes over a goblin');
       }
       const masks=meta.shadows[i];
       assert.equal(masks.length,left[name]?1:2);

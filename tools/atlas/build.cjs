@@ -100,7 +100,7 @@ function build(name,cfg,views,combat,facing){
       json.meta.shadows.push(masks.get(maskKey).map(m=>m.rect));
       const accent=trail(name,t,pose,beat,pic,i,move&&move[i-1]?.beat===beat);
       if(accent)pic=accent;
-      if(name==='maelis'&&pose===11)json.meta.gems[index]=gem(pic,origin,py);
+      if(name==='maelis'&&(pose===11||pose===71&&['atk3','heavy'].includes(t)))json.meta.gems[index]=gem(pic,origin,py);
       if(view<0)pic=flip(pic);
       const key=custom||accent?t+i:raw+':'+h;
       if(!cache.has(key)){

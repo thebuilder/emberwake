@@ -429,10 +429,28 @@ const result=await p.evaluate(()=>{
      if(h.tag==='dash')strides.add(last=h.spr.currentFrame)
      dust=Math.max(dust,g.fxs.length)
    })
-   test(strides.size>=(hero==='maelis'?4:5),hero+' dash strides '+[...strides])
-   test(last===(hero==='maelis'?3:4),hero+' dash ends on '+last)
+   test(strides.size===5,hero+' dash strides '+[...strides])
+   test(last===4,hero+' dash ends on '+last)
    test(dust>=2,hero+' dash dust '+dust)
    test(h.state==='idle'&&h.tag==='idle',hero+' dash recovery '+h.tag)
+ }
+ // Maelis is drawn crossing the gap instead of floating where she lands.
+ g.start('maelis')
+ {
+   const h=g.player,seen=[];Object.assign(h,{x:200,y:194,face:1})
+   h.startDash()
+   g.sim(.2,()=>seen.push(h.drawX))
+   test(seen[0]<220&&seen.at(-1)===h.x&&seen.every((x,i)=>!i||x>=seen[i-1]),'maelis blink path')
+ }
+ // The second blow of a combo connects with a goblin, not the air above him.
+ for(const hero of out)for(const face of [-1,1]){
+   g.start(hero);g.S.wave=5;g.S.lock=0
+   for(const c of g.cargo)c.state='broken'
+   const h=g.player,foe=g.spawn('gnasher',1);Object.assign(h,{x:250,y:194,face})
+   Object.assign(foe,{entered:true,x:250+face*42,y:194,ai:null,hp:999})
+   h.state='atk';h.t=0;h.newAttack('atk2');h.play('atk2',true)
+   g.sim(.3)
+   test(foe.hp<999,hero+' second hit misses a goblin')
  }
  // Exercise AI-driven approaches instead of forcing the animation tag.
  for(const kind of ['gnasher','hollow','ironjaw','warlord']){
