@@ -81,6 +81,7 @@ const rand = (a:number, b:number) => a + Math.random() * (b - a);
 const clamp = (v:number, a:number, b:number) => Math.max(a, Math.min(b, v));
 
 // ------------------------------------------------------------------ definitions
+const DASH_STRIDE = 18; // px of ground covered by each drawing of a dash
 const HERO_COMBO = ['atk1', 'atk2', 'atk3'];
 const HERO_ATK = (k:number, o:Record<string,Damage> = {}) => ({
   atk1: { dmg: 7 * k }, atk2: { dmg: 8 * k }, atk3: { dmg: 14 * k, down: 1 }, back: { dmg: 9 * k, down: 1 },
@@ -282,7 +283,7 @@ export class Fighter {
   tx!:number; ty!:number; tz!:number;
   state:string; tag:string; t:number; phase=0; lastFrame:number; animDone=false;
   hp:number; inv:number; hs:number; stun:number; poise:number; flashT:number;
-  holdT:number; grabT:number; dashCd:number; slowT:number; stunT:number;
+  holdT:number; grabT:number; dashCd:number; stride:number; slowT:number; stunT:number;
   hexT:number; hexTick:number; hexDps:number; hexBy:Fighter|null; armorT:number;
   hitMemory=0;
   juggle:number; pullT:number; pullX:number; pullY:number;
@@ -310,7 +311,7 @@ export class Fighter {
     this.x = x; this.y = y; this.z = 0; this.vx = 0; this.vy = 0; this.vz = 0;
     this.face = team ? -1 : 1; this.hp = this.def.hp; this.state = 'idle'; this.t = 0; this.inv = 0; this.hs = 0;
     this.stun = 0; this.poise = this.def.poise || 0; this.flashT = 0; this.holdT = 0; this.grabT = 0;
-    this.dashCd = 0; this.slowT = 0; this.stunT = 0; this.hexT = 0; this.hexTick = 0; this.hexDps = 0; this.hexBy = null; this.armorT = 0; this.juggle = 0; this.pullT = 0; this.pullX = 0; this.pullY = 0;
+    this.dashCd = 0; this.stride = 0; this.slowT = 0; this.stunT = 0; this.hexT = 0; this.hexTick = 0; this.hexDps = 0; this.hexBy = null; this.armorT = 0; this.juggle = 0; this.pullT = 0; this.pullX = 0; this.pullY = 0;
     this.open = 0; this.warn = 0; this.tell = 0; this.stagger = 0; // boss: punish window, attack warning, stagger meter
     this.intent = { mx: 0, my: 0, atk: false, hold: false, jump: false, magic: false, run: false, heavy: false, face: 0 };
     this.step = 0; this.buffer = false; this.comboLimit = 3; this.hitSet = new Set(); this.mount = null; this.lastFrame = -1;
@@ -367,7 +368,8 @@ export class Fighter {
   swing() { sfx('swing_' + ({ vael: 'sword', torvin: 'big', sirra: 'spear', maelis: 'staff', gnasher: 'club', hollow: 'spear', ironjaw: 'big', warlord: 'big', reedshot: 'spear', brack: 'big' }[this.kind] || 'sword')); }
   startDash() {
     const k = this.team === 0 ? this.def.kit?.dash : null;
-    this.state = 'dash'; this.t = 0; this.newAttack('dash'); this.play('dash', true); sfx('dash');
+    this.state = 'dash'; this.t = 0; this.newAttack('dash'); this.stride = 0; this.show('dash', 0); sfx('dash');
+    this.kickDust(12); this.kickDust(26, 0.7);
     if (!k) return;
     this.dashCd = k.cd;
     if (k.kind === 'blink') {
@@ -377,6 +379,17 @@ export class Fighter {
       debris(x0, this.y - 14, 8, 0xb070ff); debris(this.x, this.y - 14, 8, 0xd8b0ff); zap(x0, this.y - 20, this.x, this.y - 20, 0xb070ff);
       for (const f of fighters) if (f.team !== this.team && f.alive && Math.abs(f.y - this.y) < DEPTH + 6 && (f.x - x0) * (f.x - this.x) <= 0) { f.slowT = Math.max(f.slowT, 2.5); f.flashT = 0.08; }
     }
+  }
+  kickDust(back: number, scale = 1) { fx('dust', this.x - this.face * back, this.y, { front: false, scale }); }
+  // The legs keep pace with the ground through a dash. Four strides loop by
+  // distance, and the last drawing in the row is the strike that ends it.
+  dashStride(distance: number) {
+    const strides = this.sheet.anims.dash.length - 1, before = Math.floor(this.stride / DASH_STRIDE);
+    if (strides < 4) return;
+    this.stride += distance;
+    const step = Math.floor(this.stride / DASH_STRIDE);
+    this.show('dash', step % strides);
+    if (step !== before && step % 2 === 0) this.kickDust(16, 0.8);
   }
   knockdown(dir: number, power = 1) {
     if (this.mount) this.dismount();
@@ -528,7 +541,11 @@ export class Fighter {
           const travel=dx ? (Math.round(this.x)-Math.round(prevX))*this.face : dy;
           this.phase=((this.phase||0)+travel/stride+1)%1;
           // Keep half-frame ties consistent after accumulating fractional strides.
-          this.show(gait,(gait==='walk'||sprint)?Math.round(this.phase*count+1e-9)%count:Math.floor(this.phase*count));
+          const frame=(gait==='walk'||sprint)?Math.round(this.phase*count+1e-9)%count:Math.floor(this.phase*count);
+          // Heroes scuff up a little dust each time a sprinting foot lands.
+          if(sprint && this.hero && frame%4===1 && (this.tag!==gait || this.spr.currentFrame!==frame))
+            fx('dust', this.x-this.face*8, this.y, { front:false, scale:.5 });
+          this.show(gait,frame);
         } else if (moving || this.tag !== 'land' || this.animDone) {
           this.play(!moving ? 'idle' : run ? 'run' : 'walk',true);
         }
@@ -607,7 +624,7 @@ export class Fighter {
       }
       case 'bdash': {
         this.x += this.face * 440 * dt; this.warn = 0;
-        if (Math.random() < dt * 40) fx('dust', this.x - this.face * 16, this.y, { front: false });
+        this.dashStride(440 * dt);
         const edge = this.x < S.camX + 26 || this.x > S.camX + VW - 26;
         if (this.t > 0.85 || edge) {
           this.x = clamp(this.x, S.camX + 26, S.camX + VW - 26); S.mark = null; this.atkTag = null;
@@ -646,8 +663,15 @@ export class Fighter {
       }
       case 'dash': {
         const k = this.team === 0 ? this.def.kit?.dash : null, act = k ? k.act : 0.42;
-        if (this.t < act) this.vx = this.face * this.def.run * (k ? k.speed : 1) * (1.15 - this.t);
-        else { if (this.tag === 'dash' && k) { this.atkTag = null; this.play('idle', true); } this.vx *= Math.pow(0.0005, dt); }   // recovery: open to a counter
+        if (k?.kind === 'blink') this.show('dash', Math.min(3, Math.floor(this.t / (act + k.rec) * 4)));
+        if (this.t < act) {
+          this.vx = this.face * this.def.run * (k ? k.speed : 1) * (1.15 - this.t);
+          if (k?.kind !== 'blink') this.dashStride(Math.abs(this.vx) * dt);
+        } else {   // recovery: plant the strike, skid to a stop, open to a counter
+          if (this.atkTag && k) { this.atkTag = null; this.show('dash', this.spr.totalFrames - 1); this.kickDust(-14, 0.8); }
+          if (this.tag === 'dash' && k && k.kind !== 'blink' && this.t > act + k.rec * 0.6) this.play('idle', true);
+          this.vx *= Math.pow(0.0005, dt);
+        }
         this.vy = 0; this.move(dt);
         if (this.t > act + (k ? k.rec : 0)) { this.state = 'idle'; this.atkTag = null; }
         break;
@@ -825,7 +849,7 @@ export class Fighter {
       this.face = Math.sign(tx - this.x) || this.face;
       S.mark = { kind: 'ring', x: tx + this.face * 12, y: ty, rx: 54, t: 0 }; sfx('jump');
     } else if (this.next === 'dash') {
-      this.state = 'bdash'; this.t = 0; this.newAttack('dash'); this.tag = ''; this.play('dash', true); sfx('dash'); shake(3);
+      this.state = 'bdash'; this.t = 0; this.newAttack('dash'); this.stride = 0; this.show('dash', 0); this.kickDust(20); sfx('dash'); shake(3);
     } else {
       S.mark = null; this.warn = 0; this.state = 'atk'; this.step = 3; this.newAttack('heavy'); this.tag = ''; this.play('heavy'); this.swing();
     }
@@ -2268,7 +2292,7 @@ function downloadSheet(name: string) {
   b.href = URL.createObjectURL(new Blob([JSON.stringify(sh.json, null, 1)], { type: 'application/json' })); b.download = `${name}.json`; b.click();
 }
 const debugGame = {
-  S, fighters, hogs, items, get cargo(){ return cargo; }, SHEETS, heroes, bolts, net, get player() { return player; }, get mate() { return mate; },
+  S, fighters, hogs, items, fxs, get cargo(){ return cargo; }, SHEETS, heroes, bolts, net, get player() { return player; }, get mate() { return mate; },
   start: (h = 'vael', n = 0) => { S.hero = h; pickStage(n); startGame(); },
   get stage() { return stage; }, arrows,
   sim(sec:number, inputFn?:(buttons:typeof input,keys:Record<string,boolean>,time:number)=>void) { for (let t = 0; t < sec; t += 1 / 120) { if (inputFn) inputFn(input, keys, t); update(1 / 120); } render(0); },

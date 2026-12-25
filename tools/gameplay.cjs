@@ -418,6 +418,22 @@ const result=await p.evaluate(()=>{
    g.sim(1.8,()=>{if(air)Object.assign(h,{state:'idle',z:air})})
    test((h.hp<h.def.hp)===struck,hero+' '+move+' at '+side*gap+' height '+air)
  }
+ // A dash runs on its feet and kicks up dust, then ends on the strike.
+ for(const hero of out)for(const face of [-1,1]){
+   g.start(hero)
+   for(const c of g.cargo)c.state='broken'
+   const h=g.player,strides=new Set();Object.assign(h,{x:250,y:194,face})
+   let dust=0,last
+   h.startDash()
+   g.sim(.75,()=>{
+     if(h.tag==='dash')strides.add(last=h.spr.currentFrame)
+     dust=Math.max(dust,g.fxs.length)
+   })
+   test(strides.size>=(hero==='maelis'?4:5),hero+' dash strides '+[...strides])
+   test(last===(hero==='maelis'?3:4),hero+' dash ends on '+last)
+   test(dust>=2,hero+' dash dust '+dust)
+   test(h.state==='idle'&&h.tag==='idle',hero+' dash recovery '+h.tag)
+ }
  // Exercise AI-driven approaches instead of forcing the animation tag.
  for(const kind of ['gnasher','hollow','ironjaw','warlord']){
    g.start();g.S.wave=3;g.S.lock=0

@@ -40,7 +40,7 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
       assert.deepEqual(beats,primary.meta.beats[t]);
       assert.equal(beats.length,tag.to-tag.from+1);
       const poses=new Set(list.slice(tag.from,tag.to+1).map(f=>f.frame.x+','+f.frame.y));
-      assert.ok(poses.size>=(reaction||(air?(t==='plunge'?3:4):6)),sheet+' '+t+' needs distinct poses');
+      assert.ok(poses.size>=(reaction||(air?(t==='plunge'?3:4):t==='dash'?5:6)),sheet+' '+t+' needs distinct poses');
     }
     if(beats&&!['down','death','slam'].includes(t)){
       let offset=0;
@@ -69,6 +69,15 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
         if(step===1)assert.ok(Math.max(...soles)>5,label+' landing');
         if(step===2)assert.ok(soles.some(x=>Math.abs(x)<=7),label+' passing');
         if(step===3)assert.ok(soles.length&&Math.max(...soles)<0,label+' toe-off');
+      }
+      if(['atk1','atk2','atk3'].includes(t)&&[1,2].includes(beats[i-tag.from])){
+        // A blow must meet the foe, so its leading edge stays above the knees.
+        let sum=0,n=0;
+        for(let q=0;q<4;q++)for(let v=0;v<h;v++){
+          const u=face>0?w-1-q:q;
+          if(png.data[((y+v)*png.width+x+u)*4+3]>200){sum+=h-v;n++;}
+        }
+        assert.ok(sum/n>=cast[name].height*.42,sheet+' '+t+' strikes the ground at '+(i-tag.from));
       }
       const masks=meta.shadows[i];
       assert.equal(masks.length,left[name]?1:2);
