@@ -18,7 +18,7 @@ const output='src/art/arcade/';
 fs.mkdirSync(output,{recursive:true});
 
 function breathe(src,i,tag){
-  const offset=tag==='idle'?[0,1,1,2,2,1,1,0][i]:i;
+  const offset=tag==='idle'||tag==='open'?[0,1,1,2,2,1,1,0][i]:i;
   const dst=blank(src.width,src.height+offset);
   // Whole-pixel breathing, keeping the planted boots and held weapon rigid.
   const seam=Math.round(src.height*.63);
@@ -57,7 +57,7 @@ function build(name,cfg,views,combat,facing){
   const masks=new Map();
   json.meta.shadows=[];
   if(!hog)json.meta.beats={};
-  if(!hog) json.meta.gait={walk:cfg.walk,run:cfg.run,sidestep:cfg.stride/2};
+  if(!hog) json.meta.gait={walk:cfg.walk,run:cfg.run,sidestep:cfg.stride/2,...cfg.scale?.open&&{openwalk:cfg.walk}};
   for(const tag of tags){
     const t=tag.name, first=index;
     const stride=json.meta.gait?.[t];
@@ -72,7 +72,7 @@ function build(name,cfg,views,combat,facing){
       // Each charge pose retains the hurt box of the old synced rider.
       const beat=mounted?[0,1,1,0,0,0][i]:move?move[i].beat:i;
       const pose=Math.abs(raw), reverse=raw<0, from=tag.from+beat%(tag.to-tag.from+1);
-      const duration= t==='idle' ? hog?185:108 : t==='land'?65:
+      const duration= t==='idle'||t==='open' ? hog?185:108 : t==='land'?65:
         move ? move[i].duration : frames[from].duration;
       const custom=!!stride || t==='ride'&&!recruit;
       const view=reverse?-facing:facing;
@@ -81,7 +81,7 @@ function build(name,cfg,views,combat,facing){
       const asset=cycle?cycle[i]:mounted?rider(name,i,facing):hog?saddle(drawings[pose],pose):combat[view][pose];
       if(pose>=30&&!asset)throw Error(name+' '+t+' invalid pose '+pose);
       let pic=asset?.pic ?? drawings[pose];
-      if(!hog&&(t==='idle'||t==='charge'&&!recruit||(!asset&&t==='ride')))pic=breathe(pic,i,t);
+      if(!hog&&(t==='idle'||t==='open'||t==='charge'&&!recruit||(!asset&&t==='ride')))pic=breathe(pic,i,t);
       let anchor=({5:.48,6:.49,7:.49,8:.4,9:.46,10:.47,11:.37,12:.39,13:.49,
         14:.42,15:.52,16:.51,17:.5,18:.47,19:.46,20:.41,21:.45,22:.47,23:.47,24:.46})[pose]??cfg.hip;
       if(hog)anchor=.5;
@@ -132,7 +132,9 @@ function build(name,cfg,views,combat,facing){
       // Recruits stride with a steady body box, whatever the legs are doing.
       slice('hurt',rel('hurt',recruit&&stride?tags.find(a=>a.name==='idle').from:from));
       // The sample blows drop to the ground. A recruit's blade stays level.
-      slice('hit',rel('hit',recruit&&['atk1','atk3'].includes(t)&&beat===2?from-1:from));
+      const blow=rel('hit',recruit&&['atk1','atk3'].includes(t)&&beat===2?from-1:from), swing=cfg.blows?.[t];
+      if(blow&&swing)Object.assign(blow,{x:swing[0],y:swing[1],w:w-origin-swing[0],h:swing[2]});
+      slice('hit',swing&&pose===cfg.raised?null:blow);
       if(asset?.seat){
         for(const landmark of ['seat','rein']){
           const [x,y]=asset[landmark];

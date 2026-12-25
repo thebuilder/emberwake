@@ -36,7 +36,6 @@ type Attacker = Point & {face:number;team:number;hs?:number};
 // pierce: gets past a raised shield, like any big blow. crack: breaks Grell's plate.
 type Damage = {dmg:number; down?:boolean|number; big?:boolean|number; push?:number; pierce?:boolean; crack?:boolean};
 interface Definition {
-  sheet?:string; tint?:number; size?:number; // stand-in art: borrow another fighter's sheet, recolour and scale it
   shield?:boolean; // stops light blows from the front
   priest?:boolean; // wards allies and raises fallen Hollows
   plate?:boolean;  // takes a quarter of the damage until it is cracked
@@ -151,10 +150,10 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, dash: { dmg: 15, down: 1 } },
     ai: { range: 48, combo: 2, cd: [0.8, 1.6], tell: [0.5, 0.5] } },
   // ---- the Emberworks
-  bulwark: { sheet: 'ironjaw', tint: 0x8fb4d8, size: 0.86, shield: true, hp: 52, speed: [58, 40], run: 150, jump: 255, combo: ['atk1'], score: 350, mat: 'metal', drop: { shard: 0.5 },
+  bulwark: { shield: true, hp: 52, speed: [58, 40], run: 150, jump: 255, combo: ['atk1'], score: 350, mat: 'metal', drop: { shard: 0.5 },
     atk: { atk1: { dmg: 9, push: 150 }, dash: { dmg: 9 } },
     ai: { range: 44, combo: 1, cd: [1.4, 2.4], tell: [0.3, 0.3] } },
-  grell: { name: 'Forgemaster Grell', sheet: 'ironjaw', tint: 0xff9a5a, size: 1.3, plate: true, hp: 250, speed: [50, 36], run: 150, jump: 255, combo: ['atk1', 'atk3'], score: 7000, poise: 2, mat: 'metal',
+  grell: { name: 'Forgemaster Grell', plate: true, hp: 250, speed: [50, 36], run: 150, jump: 255, combo: ['atk1', 'atk3'], score: 7000, poise: 2, mat: 'metal',
     boss: { moves: ['combo', 'slam'], hold: 80, stagger: 90, roars: [
       { below: 0.62, text: 'THE FORGE ANSWERS HIM', calls: [] },
       { below: 0.3, text: 'HIS PLATE FALLS AWAY', enrage: true, calls: [] },
@@ -162,14 +161,14 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 12 }, atk3: { dmg: 18, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 66, combo: 2, cd: [0.9, 1.7], tell: [0.38, 0.38] } },
   // ---- Cinder Keep
-  priest: { sheet: 'maelis', tint: 0xff7a5a, priest: true, hp: 38, speed: [74, 48], run: 170, jump: 280, combo: ['atk1'], score: 400, mat: 'flesh', drop: { shard: 0.7 },
+  priest: { priest: true, hp: 38, speed: [74, 48], run: 170, jump: 280, combo: ['atk1'], score: 400, mat: 'flesh', drop: { shard: 0.7 },
     atk: { atk1: { dmg: 5, push: 120 }, dash: { dmg: 5 } },
     ai: { range: 44, combo: 1, cd: [1.4, 2.4], tell: [0.25, 0.25], keep: [150, 220] } },
-  oathbound: { name: 'Mordrake, the Oathbound', sheet: 'warlord', tint: 0xb8a8d0, hp: 230, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 4000, poise: 2, mat: 'metal', drop: { meat: 1 },
+  oathbound: { name: 'Mordrake, the Oathbound', hp: 230, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 4000, poise: 2, mat: 'metal', drop: { meat: 1 },
     boss: { moves: ['combo', 'spin', 'dash', 'leap'], hold: 110, roars: [{ below: 0.35, text: 'HIS OATH HOLDS', enrage: true, calls: [] }] },
     atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 16, down: 1 }, dash: { dmg: 16, down: 1 } },
     ai: { range: 76, combo: 2, cd: [0.8, 1.6], tell: [0.5, 0.5] } },
-  cindral: { name: 'Queen Cindral', sheet: 'maelis', tint: 0xffd890, size: 1.12, hp: 250, speed: [112, 70], run: 250, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 10000, poise: 1, mat: 'flesh',
+  cindral: { name: 'Queen Cindral', hp: 250, speed: [112, 70], run: 250, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 10000, poise: 1, mat: 'flesh',
     boss: { moves: ['combo', 'fire', 'rain'], hold: 130, stagger: 45, roars: [
       { below: 0.65, text: 'RISE, MY FALLEN', calls: [['hollow', -1], ['hollow', 1]] },
       { below: 0.3, text: 'DAWN BREAKS', enrage: true, dawn: true, calls: [] },
@@ -374,7 +373,7 @@ function syncShadow(actor: Fighter|Hog) {
 let atkSerial = 0;
 const PRAYER = { every: 5, ward: 0.9, rise: 1.4, absorbs: 24 }; // the Cinderpriest's chants
 const EMBER = { fall: 1.15, rx: 34, dmg: 13 }; // Cindral's rain
-const STEEL = 0xaab6cc; // Grell while his plate is whole
+const STEEL = 0xc4cee0; // Grell while his plate is whole
 const PLATE_OPEN = 6; // seconds Grell's plate stays cracked
 const SHIELD_OPEN = 1.6; // seconds a shield stays down once beaten aside
 const CHARGE_FULL = 0.55; // seconds of holding for a full-power heavy
@@ -382,7 +381,7 @@ const NOVA_COST = 10, NOVA = { rx: 90, ry: 24 }; // health, and the reach on the
 const FREE = ['idle', 'walk'];
 export class Fighter {
   id:number; kind:string; def:Definition; sheet:Sheet; team:number;
-  spr:AnimatedSprite; glow:Sprite; shadow:Sprite; ring:Graphics; shield:Sprite|null=null;
+  spr:AnimatedSprite; glow:Sprite; shadow:Sprite; ring:Graphics;
   x:number; y:number; z:number; vx:number; vy:number; vz:number; face:number;
   tx!:number; ty!:number; tz!:number;
   state:string; tag:string; t:number; phase=0; lastFrame:number; animDone=false;
@@ -421,7 +420,6 @@ export class Fighter {
     this.shadow = new Sprite();
     // charge ring on the ground under a hero holding attack
     this.ring = new Graphics(); this.ring.visible = false;
-    if (this.def.shield) { this.shield = actors.addChild(new Sprite(BG.shieldTex())); this.shield.anchor.set(.5); }
     actors.addChild(this.spr, this.glow); shadows.addChild(this.shadow, this.ring);
     this.x = x; this.y = y; this.z = 0; this.vx = 0; this.vy = 0; this.vz = 0;
     this.face = team ? -1 : 1; this.hp = this.def.hp; this.state = 'idle'; this.t = 0; this.inv = 0; this.hs = 0;
@@ -445,7 +443,7 @@ export class Fighter {
   show(tag: string, fr: number) { if (this.tag !== tag && this.sheet.anims[tag]) { this.tag = tag; this.spr.textures = this.sheet.anims[tag]; this.spr.gotoAndStop(0); } fr = clamp(fr, 0, this.spr.totalFrames - 1); if (this.spr.currentFrame !== fr) this.spr.gotoAndStop(fr); }
   get view() { return this.face < 0 && this.sheet.left ? this.sheet.left : this.sheet; }
   get frame() { return this.view.boxes[this.tag][this.spr.currentFrame]; }
-  wbox(b: Rect|null) { if (!b) return null; const k = this.def.size ?? 1, w = b.w * k; return { x: this.face > 0 ? this.x + b.x * k : this.x - b.x * k - w, y: this.y - this.z + b.y * k, w, h: b.h * k }; }
+  wbox(b: Rect|null) { if (!b) return null; return { x: this.face > 0 ? this.x + b.x : this.x - b.x - b.w, y: this.y - this.z + b.y, w: b.w, h: b.h }; }
   // Down while he swings, for a moment after it has been beaten aside, and whenever he is off balance.
   get guarding() { return !!this.def.shield && this.hp > 0 && this.free && this.open <= 0 && this.stunT <= 0; }
   get plated() { return !!this.def.plate && !this.enraged && this.crack <= 0; }
@@ -690,25 +688,27 @@ export class Fighter {
         const dx = this.x - prevX, dy = this.y - prevY;
         const moving = dx !== 0 || dy !== 0;
         this.state = moving ? 'walk' : 'idle';
-        const gait=dx ? (run?'run':'walk') : 'sidestep';
+        // A shield that has been beaten down hangs at his side until he has it up again.
+        const low=this.def.shield && this.open>0;
+        const gait=low ? 'openwalk' : dx ? (run?'run':'walk') : 'sidestep', rest=low ? 'open' : 'idle';
         const stride=this.sheet.json.meta.gait?.[gait];
         if (moving && stride) {
           const count=this.sheet.anims[gait].length;
           const sprint=gait==='run';
           // Start on a planted foot. Sprint frame zero is airborne.
           // Preserve phase when changing direction or pace in motion.
-          if(this.tag==='idle')this.phase=sprint ? 1/count : 0;
+          if(this.tag==='idle'||this.tag==='open')this.phase=sprint ? 1/count : 0;
           const travel=dx ? (Math.round(this.x)-Math.round(prevX))*this.face : dy;
           // A narrowing view can push a walker back several strides in one step.
           this.phase=(((this.phase||0)+travel/stride)%1+1)%1;
           // Keep half-frame ties consistent after accumulating fractional strides.
-          const frame=(gait==='walk'||sprint)?Math.round(this.phase*count+1e-9)%count:Math.floor(this.phase*count);
+          const frame=(gait!=='sidestep')?Math.round(this.phase*count+1e-9)%count:Math.floor(this.phase*count);
           // Heroes scuff up a little dust each time a sprinting foot lands.
           if(sprint && this.hero && frame%4===1 && (this.tag!==gait || this.spr.currentFrame!==frame))
             fx('dust', this.x-this.face*8, this.y, { front:false, scale:.5 });
           this.show(gait,frame);
         } else if (moving || this.tag !== 'land' || this.animDone) {
-          this.play(!moving ? 'idle' : run ? 'run' : 'walk',true);
+          this.play(!moving ? rest : run ? 'run' : 'walk',true);
         }
         const g = this.grabbable(); // walking or running into a foe grabs them
         this.grabT = g ? this.grabT + dt : 0;
@@ -1153,13 +1153,12 @@ export class Fighter {
       s.texture = texture;
       s.anchor.copyFrom(texture.defaultAnchor!);
     }
-    const size = this.def.size ?? 1;
-    s.scale.set(this.sheet.left ? size : this.face * size, size);
+    s.scale.set(this.sheet.left ? 1 : this.face, 1);
     s.x = Math.round(this.drawX); s.y = Math.round(this.y - this.z); s.zIndex = this.y + (this.mount ? 0.5 : 0) + (this.state === 'held' ? 0.4 : 0);
     const ch = this.state === 'charge', ck = ch ? Math.min(1, this.t / CHARGE_FULL) : 0;
     if (ch) s.x += Math.round(rand(-1, 1) * (0.4 + ck)); // trembles with the effort
     s.tint = this.flashT > 0.05 ? 0xffffff : this.flashT > 0 ? 0xff5a4a : this.inv > 0 && this.team === 0 && this.state !== 'magic' && Math.floor(this.inv * 16) % 2 ? 0x9a9aff
-      : this.stunT > 0 ? (Math.floor(S.time * 18) % 2 ? 0xbfe6ff : 0x7aa8ff) : this.hexT > 0 ? 0xc79aff : this.slowT > 0 ? 0xb8a0e8 : this.armorT > 0 ? (this.armorT < 1.2 && Math.floor(S.time * 10) % 2 ? 0xffffff : 0xd0b890) : this.crack > 0 ? (this.crack < 1.5 && Math.floor(S.time * 10) % 2 ? STEEL : this.def.tint!) : this.plated ? STEEL : this.def.tint ?? 0xffffff;
+      : this.stunT > 0 ? (Math.floor(S.time * 18) % 2 ? 0xbfe6ff : 0x7aa8ff) : this.hexT > 0 ? 0xc79aff : this.slowT > 0 ? 0xb8a0e8 : this.armorT > 0 ? (this.armorT < 1.2 && Math.floor(S.time * 10) % 2 ? 0xffffff : 0xd0b890) : this.crack > 0 ? (this.crack < 1.5 && Math.floor(S.time * 10) % 2 ? STEEL : 0xffffff) : this.plated ? STEEL : 0xffffff;
     if (this.stunT > 0 && this.z === 0) s.x += Math.floor(S.time * 30) % 2 ? 1 : -1;
     const gl = this.glow;
     const warn = this.warn > 0 && this.flashT <= 0.04, rage = (this.def.plate ? this.plated : this.enraged && !S.dawn) && this.alive && !warn && this.flashT <= 0.04;
@@ -1175,12 +1174,6 @@ export class Fighter {
       else if (rage) { gl.alpha = 0.16 + 0.1 * Math.sin(S.time * (this.plated ? 3 : 9)); gl.tint = this.plated ? 0xc8d8ff : 0xff5a1a; }
       else { gl.alpha = 1; gl.tint = 0xffffff; }
     }
-    if (this.shield) {
-      const g = this.shield, up = this.guarding;
-      g.visible = s.visible && this.state !== 'dead';
-      g.position.set(s.x + this.face * (up ? 17 : 24), s.y - (up ? 32 : 13));
-      g.rotation = up ? 0 : this.face * 1.1; g.scale.x = this.face; g.tint = this.flashT > 0.05 ? 0xffd0c0 : 0xffffff; g.zIndex = s.zIndex + 0.02;
-    }
     const rg = this.ring;
     rg.visible = ch && s.visible;
     if (rg.visible) {
@@ -1192,7 +1185,7 @@ export class Fighter {
     }
     syncShadow(this);
   }
-  destroy() { this.spr.destroy(); this.glow.destroy(); this.shadow.destroy(); this.ring.destroy(); this.shield?.destroy(); }
+  destroy() { this.spr.destroy(); this.glow.destroy(); this.shadow.destroy(); this.ring.destroy(); }
 }
 
 // Long streaks pay more: half as much again from 10 hits, double from 20.
@@ -2466,7 +2459,7 @@ function update(dt: number) {
       let hu = t.hurtBox();
       // Mordrake's whirl and charge strike everyone standing on the painted ground, whatever the height of
       // the axe in that drawing. So does his level second swing. A jump clears them.
-      const sweep = a instanceof Hog ? a.state === 'charge' : a.def.boss && (a.state === 'bdash' || a.atkTag === 'heavy' || (a.atkTag === 'atk2' && a.sheet.name.startsWith('warlord')));
+      const sweep = a instanceof Hog ? a.state === 'charge' : a.def.boss && (a.state === 'bdash' || a.atkTag === 'heavy' || (a.atkTag === 'atk2' && ['warlord', 'oathbound'].includes(a.kind)));
       if (sweep && !t.mount && t.z >= 30) continue;
       // A hero's weapon is measured in the foe's own lane. On screen a foe one step deeper is also drawn
       // higher or lower, and swings that were lined up used to pass over or under him.
@@ -2712,7 +2705,8 @@ function drawWards() {
   wardArt.clear(); wardArt.zIndex = 9998;
   const blink = Math.floor(S.time * 10) % 2;
   for (const f of fighters) {
-    const x = Math.round(f.x), y = Math.round(f.y - f.z), k = f.def.size ?? 1;
+    const x = Math.round(f.x), y = Math.round(f.y - f.z);
+    const k = Math.max(1, (f.sheet.boxes.idle[0].hurt?.h ?? 66) / 66); // big foes need a bigger ring
     if (f.ward > 0) wardArt.ellipse(x, y - 27 * k, 21 * k, 33 * k).fill({ color: 0xffa030, alpha: 0.13 }).stroke({ width: 2, color: blink ? 0xffe2a0 : 0xffb040, alpha: 0.85 });
     const to = f.state === 'chant' ? f.prayer : null; if (!to) continue;
     // Embers run from the priest to the one he is chanting for.
@@ -2845,10 +2839,9 @@ try { new ResizeObserver(fit).observe(document.documentElement); } catch {}
 fit();
 addEventListener('touchstart', () => setTimeout(fit, 0), { once: true, passive: true });
 pickHero(HEROES.includes(save.hero) ? save.hero : 'vael'); pickStage(unfinished() ?? 0);
-Promise.all([BG.loadBackdrops(), loadCast(['gnasher', 'hollow', 'ironjaw', 'warlord', 'reedshot', 'brack', 'hog']), ...HEROES.map((n) => loadLeft(SHEETS[n]))])
+Promise.all([BG.loadBackdrops(), loadCast(['gnasher', 'hollow', 'ironjaw', 'warlord', 'reedshot', 'brack', 'bulwark', 'grell', 'priest', 'oathbound', 'cindral', 'hog']), ...HEROES.map((n) => loadLeft(SHEETS[n]))])
   .then(() => Promise.all(Object.values(SHEETS).map((sheet) => sheet.left ? null : loadLeft(sheet))))
   .then(() => {
-    for (const kind in DEFS) if (DEFS[kind].sheet) SHEETS[kind] = SHEETS[DEFS[kind].sheet!];
     HTAGS = Object.keys(SHEETS.hog.anims);
     // Include boss-only animations after the common fighter tags.
     TAGS = [...new Set(KINDS.flatMap((kind) => Object.keys(SHEETS[kind].anims)))];
