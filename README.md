@@ -33,7 +33,7 @@ Vael, Torvin and Sirra use two hands in their ground attacks. Maelis holds her s
 
 Walk into a foe to grab them, then attack to knee them. Hold a direction and attack to throw them into other enemies. Walk into a riderless bramblehog to mount it and attack to gore.
 
-Face a nearby red barrel and tap attack to throw it down the lane. This takes priority over a dash at close range. With a foe close behind you and none ahead, you strike backwards instead. Some crates hold roast turkey, which restores up to 45 HP, and some jars a magic shard. You can steer around them, jump over them, or ride through them. Enemies can break obstacles too.
+Face a nearby red barrel and tap attack to throw it down the lane. This takes priority over a dash at close range. With a foe close behind you and none ahead, you strike backwards instead. Crates hold roast turkey, which restores up to 45 HP, and jars a magic shard. A stage has only three of them, and ordinary foes carry nothing. You can steer around them, jump over them, or ride through them. Enemies can break obstacles too.
 
 The first fight sends goblins one at a time. The second overlaps them in pairs, three in all. The third brings a spear fighter and a goblin, followed by a lone rider. Ironjaw introduces flanking in the fourth fight. The fifth is the full warband: two spears in front, brutes and a goblin from both sides, then a rider whose boar you can take. At most three are on the road at once. Clearing the road early brings the next foe on sooner.
 

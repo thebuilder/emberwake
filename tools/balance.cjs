@@ -1,5 +1,5 @@
 // Plays the whole stage with scripted heroes and reports what each fight costs.
-// node tools/balance.cjs [dir=dist] [runs=10] [width=1152] [stage=1]
+// node tools/balance.cjs [dir=dist] [runs=10] [width=1152] [stage=1], where stage 5 is the Ember Pit
 // "shards" and "meals" are what a fight and the road after it offer, taken or not: drops, containers and streaks.
 // "new" mashes and rarely dodges; "steady" reads most attacks and spends magic on groups.
 const {chromium}=require('playwright');
@@ -16,7 +16,9 @@ function playthrough({hero,skill,seed,stage}){
   let n=seed*7919+13; Math.random=()=>(n=n*16807%2147483647)/2147483647;
   let m=seed*104729+7; const roll=()=>(m=m*16807%2147483647)/2147483647;
   g.start(hero,stage-1); g.S.paused=true; // only sim() advances the clock
-  g.S.lives=99;
+  // The endless pit is played for real: it ends with the third life.
+  const pit=g.stage.id==='pit';
+  if(!pit)g.S.lives=99;
   const p=g.player, fights=[]; let f=null;
   const hit=p.takeHit;
   p.takeHit=function(att,...rest){
@@ -34,7 +36,7 @@ function playthrough({hero,skill,seed,stage}){
   let paid=0,closed=false;
   let whirls=0,whirling=false,marks=0,lastMark=null;
   const goreAt=new Map();
-  let move=[0,0],run=false,nextThink=0,nextTap=0,seen=new Map(),lives=99;
+  let move=[0,0],run=false,nextThink=0,nextTap=0,seen=new Map(),lives=g.S.lives;
   const judge=(key,odds)=>{if(!seen.has(key))seen.set(key,roll()<odds);return seen.get(key)};
   g.sim(420,(input,keys,t)=>{
     const S=g.S;
@@ -121,7 +123,7 @@ function playthrough({hero,skill,seed,stage}){
     const blocked=box&&move[0]&&p.x===p._was; p._was=p.x;
     if(near||p.mount&&foes.some(e=>Math.abs(e.y-p.y)<14&&Math.abs(e.x-p.x)<130)||box&&!foes.length||blocked)tap();
   });
-  return {hero,fights,clear:g.S.mode==='clear',rank:g.S.mode==='clear'?document.getElementById('rank').textContent:'-',wave:g.S.wave,x:Math.round(p.x),y:Math.round(p.y)};
+  return {pit,hero,fights,clear:g.S.mode==='clear',rank:g.S.mode==='clear'?document.getElementById('rank').textContent:'-',wave:g.S.wave,x:Math.round(p.x),y:Math.round(p.y)};
 }
 
 const avg=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
@@ -143,6 +145,10 @@ const avg=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
   } finally { await browser.close(); }
   for(const skill in SKILLS){
     const all=done.filter(d=>d.skill===skill);
+    if(all[0].pit){
+      console.log('\n'+skill+': waves held',HEROES.map(hero=>hero+' '+all.filter(d=>d.hero===hero).map(d=>d.wave).sort((a,b)=>a-b).join(' ')).join(', '),'average',avg(all.map(d=>d.wave)).toFixed(1));
+      continue;
+    }
     console.log(`\n${skill}: finished ${all.filter(d=>d.clear).length}/${all.length}; within three lives ${all.filter(d=>d.clear&&d.fights.reduce((s,f)=>s+f.deaths,0)<3).length}`);
     const stuck=all.filter(d=>!d.clear); if(stuck.length)console.log('  unfinished',stuck.map(d=>`${d.hero}@${d.wave}:${d.x},${d.y}`).join(' '));
     console.log('ranks',['S','A','B','C','D'].map(r=>r+' '+all.filter(d=>d.rank===r).length).join(', '));
