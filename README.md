@@ -22,7 +22,7 @@ Press any key or tap, then Start. Choose a hero with the left and right arrow ke
 
 Magic with no shards left is a burst around the hero. It floors everyone near, costs 10 health and never kills you. The button turns red when it would hit someone. After a knockdown, jump rolls you up early.
 
-One swing per fall also reaches a foe on the ground. Hits without a long pause count as a streak: 10 pay half as much again, 20 pay double, and every tenth gives a shard. Between two swings you can turn to a foe behind you, and a swing that landed can be jumped out of.
+One swing per fall also reaches a foe on the ground. Hits without a long pause count as a streak: 10 pay half as much again, 20 pay double, and every twentieth gives a shard. Between two swings you can turn to a foe behind you, and a swing that landed can be jumped out of.
 
 - **Vael** is a barbarian with a three-hit claymore combo. His lunge floors the first foe it reaches. A full charge sends fire down the road.
 - **Torvin** can power through a hit and launch enemies with his double-bladed battleaxe. His charged slam shakes the ground.
@@ -33,7 +33,7 @@ Vael, Torvin and Sirra use two hands in their ground attacks. Maelis holds her s
 
 Walk into a foe to grab them, then attack to knee them. Hold a direction and attack to throw them into other enemies. Walk into a riderless bramblehog to mount it and attack to gore.
 
-Face a nearby red barrel and tap attack to throw it down the lane. This takes priority over a dash at close range. With a foe close behind you and none ahead, you strike backwards instead. Break crates for roast turkey, which restores up to 45 HP, and jars for magic shards. You can steer around them, jump over them, or ride through them. Enemies can break obstacles too.
+Face a nearby red barrel and tap attack to throw it down the lane. This takes priority over a dash at close range. With a foe close behind you and none ahead, you strike backwards instead. Some crates hold roast turkey, which restores up to 45 HP, and some jars a magic shard. You can steer around them, jump over them, or ride through them. Enemies can break obstacles too.
 
 The first fight sends goblins one at a time. The second overlaps them in pairs, three in all. The third brings a spear fighter and a goblin, followed by a lone rider. Ironjaw introduces flanking in the fourth fight. The fifth is the full warband: two spears in front, brutes and a goblin from both sides, then a rider whose boar you can take. At most three are on the road at once. Clearing the road early brings the next foe on sooner.
 

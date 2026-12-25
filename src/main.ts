@@ -122,13 +122,13 @@ const DEFS:Record<string,Definition> = {
     atk: HERO_ATK(0.85, { atk1: { dmg: 6 }, atk2: { dmg: 8 }, atk3: { dmg: 6 } }),
     // caster: two staff hits, then a hex bolt; she blinks instead of dashing and slows what she passes through
     kit: { dash: { kind: 'blink', act: 0.16, rec: 0.12, cd: 1.1, speed: 0 }, bolt: 1 } },
-  gnasher: { hp: 26, speed: [88, 56], run: 180, jump: 290, combo: ['atk1', 'atk2'], ride: 1, score: 100, mat: 'flesh', drop: { shard: 0.45 },
+  gnasher: { hp: 26, speed: [88, 56], run: 180, jump: 290, combo: ['atk1', 'atk2'], ride: 1, score: 100, mat: 'flesh', drop: { shard: 0.12 },
     atk: { atk1: { dmg: 5 }, atk2: { dmg: 6 }, jatk: { dmg: 8, down: 1 }, dash: { dmg: 6 } },
     ai: { range: 37, combo: 2, cd: [0.9, 1.9], tell: [0.14, 0.14], jumpy: 0.35 } },
-  hollow: { hp: 38, speed: [74, 46], run: 170, jump: 280, combo: ['atk1'], score: 200, mat: 'bone', drop: { shard: 0.25 },
+  hollow: { hp: 38, speed: [74, 46], run: 170, jump: 280, combo: ['atk1'], score: 200, mat: 'bone', drop: { shard: 0.1 },
     atk: { atk1: { dmg: 9 }, atk2: { dmg: 7 }, jatk: { dmg: 8, down: 1 }, dash: { dmg: 8 } },
     ai: { range: 68, combo: 1, cd: [1.1, 2.1], tell: [0.1, 0.1] } },
-  ironjaw: { hp: 95, speed: [64, 42], run: 170, jump: 255, combo: ['atk1'], score: 400, poise: 1, mat: 'metal', heavyGrab: 1, drop: { meat: 1 },
+  ironjaw: { hp: 95, speed: [64, 42], run: 170, jump: 255, combo: ['atk1'], score: 400, poise: 1, mat: 'metal', heavyGrab: 1, drop: { meat: 0.25 },
     atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 14, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 52, combo: 1, heavy: 0.45, cd: [1.3, 2.3], tell: [0.26, 0.36] } },
   warlord: { name: 'Warlord Mordrake', hp: 380, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 5000, poise: 2, mat: 'metal',
@@ -139,7 +139,7 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 16, down: 1 }, dash: { dmg: 16, down: 1 } },
     ai: { range: 76, combo: 2, heavy: 0.3, spin: 0.25, dash: 0.5, cd: [0.8, 1.6], tell: [0.5, 0.5] } },
   // ---- the Drowned Fen
-  reedshot: { hp: 28, speed: [80, 50], run: 170, jump: 280, combo: ['atk1'], score: 250, mat: 'bone', drop: { shard: 0.4 },
+  reedshot: { hp: 28, speed: [80, 50], run: 170, jump: 280, combo: ['atk1'], score: 250, mat: 'bone', drop: { shard: 0.12 },
     atk: { atk1: { dmg: 5 }, dash: { dmg: 5 } },
     ai: { range: 60, combo: 1, cd: [1.5, 2.6], tell: [0.2, 0.2], bow: { near: 95, far: 190, draw: 0.95, dmg: 9 } } },
   brack: { name: 'Huntmaster Brack', hp: 320, speed: [86, 56], run: 285, jump: 280, combo: ['atk1', 'atk3'], ride: 1, score: 6000, poise: 2, mat: 'flesh',
@@ -150,7 +150,7 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, dash: { dmg: 15, down: 1 } },
     ai: { range: 48, combo: 2, cd: [0.8, 1.6], tell: [0.5, 0.5] } },
   // ---- the Emberworks
-  bulwark: { shield: true, hp: 52, speed: [58, 40], run: 150, jump: 255, combo: ['atk1'], score: 350, mat: 'metal', drop: { shard: 0.5 },
+  bulwark: { shield: true, hp: 52, speed: [58, 40], run: 150, jump: 255, combo: ['atk1'], score: 350, mat: 'metal', drop: { shard: 0.2 },
     atk: { atk1: { dmg: 9, push: 150 }, dash: { dmg: 9 } },
     ai: { range: 44, combo: 1, cd: [1.4, 2.4], tell: [0.3, 0.3] } },
   grell: { name: 'Forgemaster Grell', plate: true, hp: 250, speed: [50, 36], run: 150, jump: 255, combo: ['atk1', 'atk3'], score: 7000, poise: 2, mat: 'metal',
@@ -161,7 +161,7 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 12 }, atk3: { dmg: 18, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 66, combo: 2, cd: [0.9, 1.7], tell: [0.38, 0.38] } },
   // ---- Cinder Keep
-  priest: { priest: true, hp: 38, speed: [74, 48], run: 170, jump: 280, combo: ['atk1'], score: 400, mat: 'flesh', drop: { shard: 0.7 },
+  priest: { priest: true, hp: 38, speed: [74, 48], run: 170, jump: 280, combo: ['atk1'], score: 400, mat: 'flesh', drop: { shard: 0.25 },
     atk: { atk1: { dmg: 5, push: 120 }, dash: { dmg: 5 } },
     ai: { range: 44, combo: 1, cd: [1.4, 2.4], tell: [0.25, 0.25], keep: [150, 220] } },
   oathbound: { name: 'Mordrake, the Oathbound', hp: 230, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 4000, poise: 2, mat: 'metal', drop: { meat: 1 },
@@ -398,7 +398,6 @@ export class Fighter {
   ward=0; // damage a priest's ward still absorbs
   prayer:Fighter|null=null; raised=false; // whom a priest is chanting for; a Hollow gets up only once
   crack=0; // seconds until the plate closes again
-  dents=0; // blows the plate has shrugged off since it last cracked
   open:number; warn:number; tell:number; stagger:number; next!:string; teleT!:number; skidT!:number;
   levels?:Levels; // a hero's upgrades, kept for the next stage
   intent:Intent; step:number; buffer:boolean; comboLimit:number;
@@ -547,7 +546,7 @@ export class Fighter {
       return;
     }
     if (this.def.shield && (through || this.open <= 0)) this.open = SHIELD_OPEN;
-    if (data.crack && this.plated) { this.crack = PLATE_OPEN; this.dents = 0; S.mark = null; this.recover(1.2); debris(this.x, this.y - 40, 14, 0xffb060); sfx('clang'); shake(6); }
+    if (data.crack && this.plated) { this.crack = PLATE_OPEN; S.mark = null; this.recover(1.2); debris(this.x, this.y - 40, 14, 0xffb060); sfx('clang'); shake(6); }
     const stone = this.armorT > 0;
     const raw = data.dmg * (att instanceof Fighter ? att.power : 1) * (this.plated ? 0.4 : 1);
     const dmg = stone ? Math.ceil(raw * 0.5) : raw;
@@ -569,7 +568,6 @@ export class Fighter {
       // In the saddle only heavy blows, plunges and barrels shake him loose.
       if (this.plated) {
         impact(this, att, cx, cy, dir, false, false); sfx('clang');
-        if (++this.dents % 8 === 3 && tip !== 'plate') banner('GRATES AND BARRELS\nCRACK HIS PLATE', 2.2);
         return;
       }
       this.stagger += this.mount ? dmg * (data.down ? 1.3 : open ? 1 : 0.4) : dmg * (open ? 2 : 0.5) * (data.big ? 1.5 : 1);
@@ -1190,8 +1188,8 @@ export class Fighter {
 // Long streaks pay more: half as much again from 10 hits, double from 20.
 function addHit(feeds: boolean) {
   S.hits++; S.hitsT = 2.4;
-  // Every tenth hit of a streak feeds the shards. Magic does not pay for itself.
-  if (feeds && S.hits % 10 === 0 && S.shards < 4) { S.shards++; sfx('pickup'); }
+  // Every twentieth hit of a streak feeds the shards. Magic does not pay for itself.
+  if (feeds && S.hits % 20 === 0 && S.shards < 4) { S.shards++; sfx('pickup'); }
 }
 const streak = () => S.hits >= 20 ? 2 : S.hits >= 10 ? 1.5 : 1;
 
@@ -1911,9 +1909,11 @@ function coach(dt: number) {
   const done:Record<Tip, boolean> = {
     attack: p.state === 'atk', dash: p.state === 'dash', barrel: p.state === 'toss', grab: p.state === 'throw',
     ride: !!p.mount, rise: p.quick, magic: p.state === 'magic', nova: p.state === 'nova', charge: p.state === 'charge' && p.charged,
-    shield: shownTips.has('shield') && foes.some((f) => f.def.shield && f.open > 0), plate: shownTips.has('plate') && foes.some((f) => f.crack > 0), priest: tip === 'priest' && tipT < 0.5,
+    shield: shownTips.has('shield') && foes.some((f) => f.def.shield && f.open > 0), priest: tip === 'priest' && tipT < 0.5,
   };
   for (const id of TIPS) if (done[id] && !save.tips.includes(id)) { save.tips.push(id); writeSave(); if (tip === id) tipT = Math.min(tipT, Math.max(0.4, tipT - 2.5)); } // two seconds to read it
+  // Bosses are left for the player to work out.
+  if (S.boss) { if (tip) endTip(); return; }
   // A grab is over in two seconds, so its tip cannot wait for another to finish.
   const urgent = p.state === 'grab' && tip !== 'grab';
   if (tip && !urgent) { if ((tipT -= dt) <= 0) { endTip(); tipGap = 3; } return; }
@@ -1926,7 +1926,7 @@ function coach(dt: number) {
     barrel: save.tips.includes('attack') && S.wave > 0 && cargo.some((c) => c.kind === 'barrel' && c.state === 'solid' && Math.abs(c.x - p.x) < 70),
     nova: !S.shards && near(80) > 1 && p.hp > 30,
     magic: S.shards > 0 && foes.length > 1 && S.wave > 0,
-    shield: foes.some((f) => f.guarding && Math.abs(f.x - p.x) < 120), plate: !!S.boss?.plated && S.boss.entered,
+    shield: foes.some((f) => f.guarding && Math.abs(f.x - p.x) < 120),
     priest: foes.some((f) => f.state === 'chant'),
     dash: S.lock === null && S.wave > 0,
     charge: S.wave > 1 && foes.length > 0 && near(130) === 0,
@@ -2624,13 +2624,13 @@ function scaleBoss(f: Fighter) {
   const hp = Math.round(DEFS[f.kind].hp * (inPit() ? pitStrength(S.wave + 1).hp : 1) * (heroes.length > 1 ? DUO_BOSS[f.kind] ?? 1.4 : 1));
   f.hp *= hp / f.def.hp; f.def = { ...f.def, hp };
 }
-// Between waves the pit gives something back: a shard every time, meat every third, and a life for a champion.
+// Between waves the pit gives something back: a shard every second time, meat every third, and a life for a champion.
 function pitCleared(n: number) {
   WAVES.push(pitWave(n + 1));
   const x = S.camX + (VW - thumbs) / 2, rec = record(emberPit.id);
   // One spare boar stays. The others trot off.
   hogs.filter((h) => !h.rider && !h.dead && h.state === 'idle').slice(0, -1).forEach((h) => { h.state = 'flee'; h.t = 0; h.leaving = true; h.fleeDir = h.x < x ? -1 : 1; });
-  dropItem('shard', x, 186);
+  if (n % 2 === 0) dropItem('shard', x, 186);
   if (n % 3 === 0) {
     dropItem('meat', x + 40, 200); save.renown++;
     const fresh = containers(stage.cargo);

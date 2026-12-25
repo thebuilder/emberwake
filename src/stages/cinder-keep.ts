@@ -37,12 +37,12 @@ export const cinderKeep:Stage = {
     ['column',hall+1130,155,1],['brazier',hall+1240,157,1],['statue',hall+1360,156,1],
   ],
   cargo: [
-    ['jar',180,166,'shard'], ['barrel',300,222], ['crate',620,170,'meat'], ['barrel',720,216],
-    ['jar',800,224,'shard'], ['barrel',930,172], ['crate',1240,222,'meat'], ['barrel',1380,176], ['jar',1450,168,'shard'],
+    ['jar',180,166], ['barrel',300,222], ['crate',620,170], ['barrel',720,216],
+    ['jar',800,224], ['barrel',930,172], ['crate',1240,222,'meat'], ['barrel',1380,176], ['jar',1450,168],
     // Along the sides of the lift.
-    ['crate',lift+230,164,'meat'], ['jar',lift+550,226,'shard'], ['barrel',lift+390,164], ['jar',lift+232,226,'shard'],
-    ['jar',hall+170,168,'shard'], ['crate',hall+260,222,'meat'], ['barrel',hall+560,172], ['barrel',hall+640,222],
-    ['crate',hall+820,168,'meat'], ['jar',hall+880,224,'shard'], ['jar',hall+960,166,'shard'], ['crate',hall+1040,220,'meat'], ['barrel',hall+1180,222], ['crate',hall+1370,168,'meat'],
+    ['crate',lift+230,164], ['jar',lift+550,226,'shard'], ['barrel',lift+390,164], ['jar',lift+232,226],
+    ['jar',hall+170,168], ['crate',hall+260,222,'meat'], ['barrel',hall+560,172], ['barrel',hall+640,222],
+    ['crate',hall+820,168], ['jar',hall+880,224,'shard'], ['jar',hall+960,166], ['crate',hall+1040,220], ['barrel',hall+1180,222], ['crate',hall+1370,168],
   ],
   pools: [],
   vents: [],
