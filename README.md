@@ -50,8 +50,8 @@ The Fen still borrows its scenery: the Ashen Road in moonlight. Reedshot and Bra
 The third stage lies under the castle. The scenery is painted for it, the fighters are stand-ins.
 
 - **Fire vents:** a grate glows and hisses for about a second, then bursts. The burst deals 14 damage and floors anyone on it, friend or foe. Enemies do not avoid them.
-- **Bulwark:** his shield stops light blows from the front. A full charge, a grab, a plunge, a barrel, magic or a blow from behind gets through and leaves him open for two seconds. So does hitting him while he swings. Torvin's finishing blow is heavy enough on its own.
-- **Forgemaster Grell:** his glowing plate cuts damage to a quarter. A vent or a thrown barrel cracks it for six seconds. From 62% health his slams set off the nearest vent. At 30% the plate falls off, and he speeds up.
+- **Bulwark:** his shield stops light blows from the front. A full charge, a grab, a plunge, a barrel, magic or a blow from behind gets through and leaves him open for a moment after he is back on his feet. So does hitting him while he swings. Torvin's finishing blow is heavy enough on its own.
+- **Forgemaster Grell:** his glowing plate cuts damage to a quarter. His health bar is grey while it holds. A vent or a thrown barrel cracks it for six seconds. From 62% health his slams set off the nearest vent. At 30% the plate falls off, and he speeds up.
 
 ## Progress and upgrades
 

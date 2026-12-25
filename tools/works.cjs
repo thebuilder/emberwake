@@ -46,6 +46,9 @@ await p.evaluate(()=>{
   g.sim(2,(i,k,t)=>{k.KeyJ=t<1.2;i.atk=t===0}); test(b.hp<52,'a full charge gets through');
   begin('maelis'); b=foe('bulwark',300); b.hp=3; g.S.shards=1; g.sim(6,(i,k,t)=>{i.magic=t===0});
   test(!g.fighters.includes(b),'a curse can finish him behind his shield');
+
+  b=strike({dmg:22,down:1,big:1}); while(b.state!=='idle')g.sim(.05); test(!b.guarding,'open when back on his feet'); g.sim(1.8); test(b.guarding,'and guards again');
+  begin(); b=foe('bulwark',300); b.state='atk'; b.takeHit({team:0,face:1,x:270,y:200},{dmg:7},300,170); while(b.state!=='idle')g.sim(.05); test(!b.guarding,'open after a hit during his swing');
   // Turning takes him a moment.
   begin(); b=g.spawn('bulwark',1); Object.assign(b,{x:300,y:200,entered:true,face:-1}); b.ai.cd=9; Object.assign(g.player,{x:345,y:200});
   g.sim(.3); test(b.face===-1,'slow to turn'); g.sim(.6); test(b.face===1,'but turns');
