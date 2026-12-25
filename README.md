@@ -107,7 +107,7 @@ To check difficulty after changing an encounter, build and run `node tools/balan
 
 ## Artwork and animation
 
-The title art in `src/art/title/` was generated with ElevenLabs (gpt-image-2.5-sunburst), one picture for each phone orientation. The stage maps and the parts of the touch control panel in `src/art/interface/` were made the same way and are cut to size by `node tools/atlas/interface.cjs`. Held upright, a phone shows more sky and ground than the 324 pixels a fight needs (`fitScreen` in `index.html`). `node tools/atlas/tall.cjs` cuts the taller backdrops for it from the same paintings.
+The title pictures in `src/art/title/`, one for each phone orientation, are put together from the game's own sky, road and hero drawings by `node tools/atlas/title.cjs`. The stage maps and the parts of the touch control panel in `src/art/interface/` were generated with ElevenLabs (gpt-image-2.5-sunburst) and are cut to size by `node tools/atlas/interface.cjs`. Held upright, a phone shows more sky and ground than the 324 pixels a fight needs (`fitScreen` in `index.html`). `node tools/atlas/tall.cjs` cuts the taller backdrops for it from the same paintings.
 
 This version reconstructs the lost arcade build from the prototype, conversation and visual references. Its generated source illustrations and motion sequences are new.
 

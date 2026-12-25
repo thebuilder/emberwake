@@ -132,7 +132,7 @@ body.touch.portrait .ov .deck{height:var(--panel);width:100%;padding:24px 0 env(
 
 /* the title, the heroes, the map and the upgrades */
 .front{z-index:2;justify-content:space-between;background:#140b1c}
-.front::before{content:'';position:absolute;inset:0;background:url(./src/art/title/portrait.webp) center/cover}
+.front::before{content:'';position:absolute;inset:0;background:url(./src/art/title/portrait.webp) 50% 56%/cover;image-rendering:pixelated}
 .front::after{content:'';position:absolute;inset:0;background:linear-gradient(#140b1c99,#140b1c00 34%,#140b1c00 58%,#0c0710e6 88%)}
 .front>*{position:relative;z-index:1}
 #title:not([data-step=cover],[data-step=home])::after,#forge::after{background:#120a18e0}
@@ -203,7 +203,7 @@ body.gamepad .pkeys{display:block}
   :root{--u:min(100vw/560,100vh/330)}
   @supports (height:100dvh){:root{--u:min(100vw/560,100dvh/330)}}
   .front,.ov{padding-block:max(16*var(--u),env(safe-area-inset-top)) max(14*var(--u),env(safe-area-inset-bottom))}
-  .front::before{background-image:url(./src/art/title/landscape.webp);background-position:center 12%}
+  .front::before{background-image:url(./src/art/title/landscape.webp);background-position:30% 100%}
   .front h1{font-size:calc(38*var(--u))}
   #press{min-height:calc(60*var(--u))}
   #home{display:flex;justify-content:center;width:auto;gap:calc(14*var(--u))}
