@@ -2063,13 +2063,8 @@ const STICK_R = 46;
 const onPanel = () => document.body.classList.contains('portrait');
 function placeStick() { if (onPanel()) return; const zone = stickZone.getBoundingClientRect(); base.style.left = stickO[0] - zone.left + 'px'; base.style.top = stickO[1] - zone.top + 'px'; }
 function restStick() { base.classList.remove('on'); base.style.left = base.style.top = ''; drawStick(0, 0); }
-// At rest the ball stands above its socket with the shaft in view. A push leans both, a little less than the thumb moves.
-function drawStick(dx:number, dy:number) {
-  const x = dx * 0.8, y = dy * 0.5 - 44;
-  knob.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px)`;
-  $('shaft').style.height = Math.hypot(x, y) + 'px';
-  $('shaft').style.transform = `rotate(${Math.atan2(x, -y)}rad)`;
-}
+// The ball slides a little less than the thumb, so it stays on its plate.
+function drawStick(dx:number, dy:number) { knob.style.transform = `translate(-50%,-50%) translate(${dx * 0.7}px,${dy * 0.7}px)`; }
 stickZone.addEventListener('pointerdown', (e) => {
   e.preventDefault(); unlock();
   if (stickId !== null) return; // a second finger or a palm must not take the stick
