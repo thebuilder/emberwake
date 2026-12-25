@@ -15,13 +15,13 @@ await p.evaluate(()=>document.fonts.ready)
 for(const [width,height] of [[390,844],[1152,648]]){
   await p.setViewportSize({width,height})
   await p.waitForFunction(portrait=>document.body.classList.contains('portrait')===portrait,height>width)
-  if(await p.evaluate(()=>document.querySelector('#title').classList.contains('home')))await p.click('#start')
+  if(await p.evaluate(()=>document.querySelector('#title').dataset.step==='cover')){await p.click('#title');await p.click('#start')}
   let origin
   for(const hero of ['torvin','sirra','maelis','vael']){
     await p.keyboard.press('ArrowRight')
     const {selected,layout}=await p.evaluate(()=>({
       selected:[...document.querySelectorAll('#specialty span')].filter(el=>getComputedStyle(el).visibility==='visible').map(el=>el.dataset.hero),
-      layout:[...document.querySelectorAll('#pick h2,.hero,#specialty,#start')].map(el=>{
+      layout:[...document.querySelectorAll('#pick h2,.hero,#specialty,#choose')].map(el=>{
         const {x,y,width,height}=el.getBoundingClientRect()
         return [x,y,width,height]
       }),
@@ -31,14 +31,15 @@ for(const [width,height] of [[390,844],[1152,648]]){
     assert.deepEqual(layout,origin,'Title moved for '+hero+' at '+width)
   }
 }
-// The title keeps its final layout while the game script is still loading.
+// The title keeps its final layout while the game script is still loading, and a press does nothing yet.
 {
-  const loading=await browser.newPage()
+  const loading=await browser.newPage(), ready=await browser.newPage()
+  await serveDist(ready)
   await serveDist(loading)
   await loading.route('**/assets/*.js',r=>new Promise(()=>{})) // never arrives
   const layout=page=>page.evaluate(async()=>{
     await document.fonts.ready
-    return [...document.querySelectorAll('#screen,#title,#title h1,#start')].map(el=>{
+    return [...document.querySelectorAll('#screen,#title,#title h1,#press')].map(el=>{
       const {x,y,width,height}=el.getBoundingClientRect()
       return [x,y,width,height]
     })
@@ -47,12 +48,29 @@ for(const [width,height] of [[390,844],[1152,648]]){
     await loading.setViewportSize({width,height})
     await loading.goto('http://localhost:4173/',{waitUntil:'commit'})
     await loading.waitForFunction(()=>document.querySelector('#screen')?.style.transform)
-    await p.setViewportSize({width,height})
-    await p.evaluate(()=>{if(!document.querySelector('#title').classList.contains('home'))document.querySelector('#back').click()})
-    await p.waitForFunction(w=>Math.abs(document.querySelector('#screen').getBoundingClientRect().right-w)<40,width)
-    assert.deepEqual(await layout(loading),await layout(p),'Title moved after loading at '+width)
+    await loading.click('#title')
+    assert.equal(await loading.isVisible('#loadbar'),true)
+    assert.equal(await loading.isVisible('#title button'),false,'no button before the game is ready')
+    await ready.setViewportSize({width,height})
+    await ready.goto('http://localhost:4173/')
+    await ready.waitForFunction(()=>window.__game)
+    assert.equal(await ready.isVisible('#loadbar'),false)
+    assert.deepEqual(await layout(loading),await layout(ready),'Title moved after loading at '+width)
   }
-  await loading.close()
+  await loading.close(); await ready.close()
+}
+// Art that never arrives says so and offers another try.
+{
+  const broken=await browser.newPage()
+  await serveDist(broken)
+  await broken.route('**/assets/hog*.webp',r=>r.abort())
+  await broken.goto('http://localhost:4173/')
+  await broken.waitForSelector('#retry',{state:'visible',timeout:15000})
+  await broken.unroute('**/assets/hog*.webp')
+  await broken.click('#retry')
+  await broken.waitForFunction(()=>window.__game)
+  assert.equal(await broken.isVisible('#retry'),false)
+  await broken.close()
 }
 // A blocked script or a stray error from the host page must not stop the game from starting.
 {
@@ -65,8 +83,7 @@ for(const [width,height] of [[390,844],[1152,648]]){
   })
   await other.goto('http://localhost:4173/')
   await other.waitForFunction(()=>window.__game)
-  await other.click('#start')
-  await other.click('#start')
+  for(const press of ['#title','#start','#choose','#fight'])await other.click(press)
   await other.waitForTimeout(300)
   assert.equal(await other.evaluate(()=>window.__game?.S.mode),'play','Start works beside a blocked script')
   await other.close()

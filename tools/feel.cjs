@@ -130,7 +130,7 @@ await live.waitForFunction(()=>count>12);
 assert.deepEqual(errors.splice(0).map(e=>e.includes('one bad frame')),[true]);
 await live.context().close();
 
-// ---- thumbs. The stick appears under the finger, a near miss presses the button, a second finger changes nothing.
+// ---- thumbs. On the panel the ball leans and the base stays, sideways the whole stick appears under the finger. a near miss presses the button, a second finger changes nothing.
 for(const [viewport,upright] of [[{width:390,height:844},true],[{width:844,height:390},false]]){
   const phone=await open({viewport,hasTouch:true,isMobile:true}), cdp=await phone.context().newCDPSession(phone);
   const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:touchPoints.map(([id,x,y])=>({id,x,y}))});
@@ -138,10 +138,15 @@ for(const [viewport,upright] of [[{width:390,height:844},true],[{width:844,heigh
   await phone.evaluate(()=>{__game.start('vael');__game.S.wave=99;for(const c of __game.cargo)c.state='broken'});
   await phone.waitForFunction(()=>document.body.classList.contains('playing'));
   const y=viewport.height-90;
+  const rest=await box('stickbase');
   await touch('touchStart',[1,100,y]); let base=await box('stickbase');
-  assert.ok(Math.hypot(base.x-100,base.y-y)<2,'stick under the thumb '+JSON.stringify(base));
+  if(!upright)assert.ok(Math.hypot(base.x-100,base.y-y)<2,'stick under the thumb '+JSON.stringify(base));
   await touch('touchMove',[1,190,y]); base=await box('stickbase');
-  assert.ok(Math.abs(base.x-144)<2,'the stick trails a long push');
+  if(upright){
+    assert.deepEqual([base.x,base.y],[rest.x,rest.y],'the base is bolted to the panel');
+    assert.ok(Math.abs((await box('knob')).x-rest.x-46)<2,'the ball leans to its rim');
+    assert.ok((await box('panel')).top<=rest.top,'the stick stands on the panel');
+  } else assert.ok(Math.abs(base.x-144)<2,'the stick trails a long push');
   // Slightly crooked still means straight on, at a run.
   await touch('touchMove',[1,188,y+18]); await phone.waitForTimeout(150);
   assert.deepEqual(await phone.evaluate(()=>{const {mx,my,run}=__game.player.mv;return {mx,my,run}}),{mx:1,my:0,run:true});
@@ -161,7 +166,7 @@ for(const [viewport,upright] of [[{width:390,height:844},true],[{width:844,heigh
   await phone.evaluate(()=>document.querySelector('#resume').click());
   const pause=await box('pausebtn'), screen=await box('screen');
   assert.ok(pause.r>=20,'pause is large enough to hit');
-  if(upright)assert.ok((await box('plate')).top<screen.top,'readouts use the empty band');
+  if(upright)assert.ok((await box('plate')).top<screen.top,'readouts sit at the top of the taller picture');
   else{
     // The fight stays left of the buttons.
     const edge=await phone.evaluate(()=>{const g=__game;g.S.paused=true;g.player.x=g.stage.length-700;g.S.camX=g.player.x-300;g.sim(9,(i,k)=>{k.KeyD=true});g.sim(.01,(i,k)=>{k.KeyD=false});

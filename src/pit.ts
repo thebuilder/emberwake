@@ -28,7 +28,7 @@ export function pitWave(n:number, roll:() => number = Math.random): Wave {
 export const pitStrength = (n:number) => ({ hp: 1 + 0.05 * Math.max(0, n - 4), power: 1 + 0.07 * Math.max(0, n - 4) });
 
 export const emberPit: Stage = {
-  id: 'pit', name: 'THE EMBER PIT', length: 860, par: 600, // never cleared, so the par is unused
+  id: 'pit', name: 'THE EMBER PIT', about: 'Waves without end. Every fifth brings a champion.', length: 860, par: 600, // never cleared, so the par is unused
   waves: [],
   bossIntro: '', clearText: '', overText: 'The pit keeps what it takes.',
   look: 'hall', ambience: 'amb_fire',

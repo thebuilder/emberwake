@@ -5,6 +5,7 @@ const length = 3760, lift = 1560, hall = lift + 780;
 export const cinderKeep:Stage = {
   id: 'keep',
   name: 'CINDER KEEP',
+  about: 'The courtyard, the tower lift, and the throne hall.',
   length,
   par: 240,
   sections: [

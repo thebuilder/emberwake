@@ -6,7 +6,7 @@ A side-scrolling fantasy brawler built with PixiJS. Fight through five waves on 
 
 Run `npm ci && npm run dev` and open the address it prints, or build it and host the `dist/` folder. It needs a browser with WebGL. The Press Start 2P license ships in `dist/licenses/`.
 
-Press Start Game, choose a hero with the left and right arrow keys or a tap, then press Fight. The heart shows the party's spare lives.
+Press any key or tap, then Start. Choose a hero with the left and right arrow keys or a tap, then a stage on the map. The heart shows the party's spare lives.
 
 | Action | Keyboard | Touch | Controller |
 | --- | --- | --- | --- |
@@ -41,7 +41,7 @@ Enemies raise their weapon before they swing, and a hit during that pause interr
 
 ### The Drowned Fen (rough version)
 
-Tap the stage name under the heroes, or move to it with up and down, to start on another stage. Clearing a stage also leads to the next, with your score, shards and a spare life.
+After choosing a hero, pick a stage on the map by tapping it or with left and right. A stage with a saved fight offers Continue beside Start. Clearing a stage also leads to the next, with your score, shards and a spare life.
 
 - **Black pools:** walking stops at the edge. Goblins, Hollows and Reedshots that are thrown or knocked in are gone. Ironjaw and bosses lose 25 HP and heroes lose 15 before they climb out.
 - **Reedshot:** an archer who paints his lane yellow while he draws. Leave the lane, jump, or put a crate in the way. A hit spoils the shot.
@@ -70,11 +70,11 @@ A stage with `sections` changes scenery on the way. The view stays inside the cu
 
 ### The Ember Pit (endless)
 
-The last entry in the stage list is one arena with waves that grow until your lives run out. Every fifth wave is a champion, and beating him gives a life. Every third wave pays renown and refills the pit. From wave five on, foes get tougher and hit harder. The title shows your longest run. `src/pit.ts` builds the waves.
+The Ember Pit on the map is one arena with waves that grow until your lives run out. Every fifth wave is a champion, and beating him gives a life. Every third wave pays renown and refills the pit. From wave five on, foes get tougher and hit harder. The map shows your longest run. `src/pit.ts` builds the waves.
 
 ## Progress and upgrades
 
-Clearing a fight saves a checkpoint, and Continue on the title starts from there. Finishing the stage gives a rank from S to D based on damage taken, falls and time. A run from a checkpoint or after a continue earns a B at most. Ranks and newly reached fights pay renown, which buys each hero more health, more damage or an extra starting shard. Progress and sound levels are kept in the browser's local storage, separately for each stage. `src/save.ts` reads and repairs the saved data, and `src/progress.ts` holds the rank and upgrade rules.
+Clearing a fight saves a checkpoint, and Continue starts from there. On the title it leads to the furthest saved fight, or to the stage after the last one cleared. Finishing the stage gives a rank from S to D based on damage taken, falls and time. A run from a checkpoint or after a continue earns a B at most. Ranks and newly reached fights pay renown, which buys each hero more health, more damage or an extra starting shard. Progress and sound levels are kept in the browser's local storage, separately for each stage. `src/save.ts` reads and repairs the saved data, and `src/progress.ts` holds the rank and upgrade rules.
 
 The pause menu has restart, quit and sound levels. The game pauses when you leave the page. A co-op guest can open the menu without stopping the fight.
 
@@ -89,7 +89,7 @@ npm run check
 npm run build
 ```
 
-The checked-in sheets are ready to use. Run the sprite step when changing the art, animation sequences or gameplay slices. The build writes a static site to `dist/`, which is not committed. Every sheet, sound and track is its own file with a hash in its name, and sheets ship as lossless WebP. The title waits for the hero sheets and the road. The enemies, the boar, the opposite profiles and the sound load while the player chooses. `dist/` must be served over HTTP, for example with `npm run preview`. Opening `index.html` from disk does not work.
+The checked-in sheets are ready to use. Run the sprite step when changing the art, animation sequences or gameplay slices. The build writes a static site to `dist/`, which is not committed. Every sheet, sound and track is its own file with a hash in its name, and sheets ship as lossless WebP. The cover shows a bar while the art loads and asks for a press once all of it has arrived. The sound and the stage map follow after that. `dist/` must be served over HTTP, for example with `npm run preview`. Opening `index.html` from disk does not work.
 
 Run `npm run dev` for the development server. Open `/tools/preview.html?n=vael,sirra&t=idle,walk,run,atk1,ride&z=2` for contact sheets or `/tools/sheets.html#boxes` for collision slices. In the console, `__game.boxes()` shows hit and hurt boxes, `__game.warp(940)` skips ahead, and `__game.god()` grants extra health.
 
@@ -107,7 +107,7 @@ To check difficulty after changing an encounter, build and run `node tools/balan
 
 ## Artwork and animation
 
-The title art in `src/art/title/` was generated with ElevenLabs (gpt-image-2.5-sunburst), one picture for each phone orientation.
+The title art in `src/art/title/` was generated with ElevenLabs (gpt-image-2.5-sunburst), one picture for each phone orientation. The stage maps and the parts of the touch control panel in `src/art/interface/` were made the same way and are cut to size by `node tools/atlas/interface.cjs`. Held upright, a phone shows more sky and ground than the 324 pixels a fight needs (`fitScreen` in `index.html`). `node tools/atlas/tall.cjs` cuts the taller backdrops for it from the same paintings.
 
 This version reconstructs the lost arcade build from the prototype, conversation and visual references. Its generated source illustrations and motion sequences are new.
 

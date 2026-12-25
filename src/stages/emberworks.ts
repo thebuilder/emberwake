@@ -5,6 +5,7 @@ const length = 3050;
 export const emberworks:Stage = {
   id: 'works',
   name: 'THE EMBERWORKS',
+  about: 'Fire vents, shield bearers, and a smith in plate.',
   length,
   par: 170,
   waves: [
