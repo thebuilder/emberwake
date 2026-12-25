@@ -53,6 +53,18 @@ await p.evaluate(()=>{
     test(g.fighters.includes(e)===(kind==='ironjaw'),kind+' afterwards');
     if(kind==='ironjaw')test(e.y>pool.y+10&&e.spr.visible,'ironjaw climbs out');
   }
+  // The surface moves on its own, and answers feet at the edge and a body going in.
+  begin();
+  const water=g.waters[0], picture=()=>water.px.slice().join();
+  test(g.waters.length===g.stage.pools.length,'one surface per pool');
+  Object.assign(g.player,{x:pool.x-90,y:pool.y+25}); g.S.camX=pool.x-200; g.sim(.1);
+  const still=picture(); g.sim(.5); test(picture()!==still,'water drifts');
+  water.rings.length=0; Object.assign(g.player,{x:pool.x-10,y:pool.y+pool.ry+2}); g.sim(.02);
+  test(water.rings.length===1,'feet at the edge make a ring');
+  g.sim(2); water.bubbles.length=0;
+  const swimmer=g.spawn('gnasher',1); drop(swimmer,pool);
+  for(let i=0;i<200&&swimmer.state!=='sunk';i++)g.sim(1/60);
+  test(water.rings.length>=3&&water.bubbles.length>=9,'a body leaves rings and bubbles');
   begin('sirra');
   const h=g.player; drop(h,pool); h.inv=0; g.sim(2);
   test(h.hp===h.def.hp-15&&h.spr.visible&&h.y>pool.y+10,'hero climbs out');

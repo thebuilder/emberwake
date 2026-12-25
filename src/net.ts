@@ -11,7 +11,7 @@ import type { Levels } from './save.ts';
 
 export type Effect =
   | ['s',string] | ['b',string,number] | ['k',number] | ['fl',number,number]
-  | ['f',string,number,number,string,number,number] | ['d',number,number,number,number]
+  | ['f',string,number,number,string,number,number] | ['d',number,number,number,number] | ['w',number,number]
   | ['i',number,number,number,number,number,string,number]
   | ['z',number,number,number] | ['ln',number,number,number,number,number];
 export type ReplayEvent = [sequence:number,...effect:Effect];

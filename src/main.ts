@@ -2,6 +2,7 @@ import { STAGES } from './stages/index.ts';
 import { BOSS_EVERY, emberPit, pitStrength, pitWave } from './pit.ts';
 import type { Wave } from './stages/index.ts';
 import { poolAt, poolStep, climbOut } from './pools.ts';
+import { Water } from './water.ts';
 import { looseArrow, flyArrow, ARROW } from './arrow.ts';
 import type { Arrow } from './arrow.ts';
 import { deckOf, offDeck } from './lift.ts';
@@ -275,11 +276,12 @@ function setScenery() {
   for(let x=d.left+12;x<d.right;x+=30)steel.rect(x,front+6,3,3).fill(0xb98a4a);
   platform.addChild(new TilingSprite({texture:BG.road(),x:d.left,y:top,width,height:front-top}),steel);
 }
+const waters:Water[]=[];
 function dressStage() {
   setScenery();
   road.width=bank.width=STAGE+200;
   bank.visible=!BG.indoors();
-  for(const layer of [props,pools,grates])for(const s of layer.removeChildren())s.destroy();
+  for(const layer of [props,grates])for(const s of layer.removeChildren())s.destroy();
   for(const [kind,x,y,size] of stage.landmarks) {
     const width=BG.prop(kind).width*size;
     const cart=kind==='cart';
@@ -305,11 +307,8 @@ function dressStage() {
     const grass=place(props,'grass',Math.round(base+width*(x%2 ? -.31 : .32)),y+2,cart ? .42 : .57);
     grass.tint=0x9d6d66;
   }
-  for(const p of stage.pools){
-    const s=pools.addChild(new Sprite(BG.poolTex(p.rx,p.ry)));
-    s.anchor.set(.5);
-    s.position.set(p.x,p.y);
-  }
+  for(const w of waters.splice(0))w.destroy();
+  for(const p of stage.pools){ const w=new Water(p); waters.push(w); pools.addChild(w.spr); }
   for(const v of stage.vents){
     const s=grates.addChild(new Sprite(BG.grateTex(v.rx,v.ry)));
     s.anchor.set(.5);
@@ -379,6 +378,7 @@ const CHARGE_FULL = 0.55; // seconds of holding for a full-power heavy
 const NOVA_COST = 10, NOVA = { rx: 90, ry: 24 }; // health, and the reach on the ground
 const FREE = ['idle', 'walk'];
 export class Fighter {
+  wadeX = 0; wadeY = 0; // where these feet last stirred a pool
   id:number; kind:string; def:Definition; sheet:Sheet; team:number;
   spr:AnimatedSprite; glow:Sprite; shadow:Sprite; ring:Graphics;
   x:number; y:number; z:number; vx:number; vy:number; vz:number; face:number;
@@ -1048,8 +1048,7 @@ export class Fighter {
     this.state = 'sunk'; this.t = 0; this.z = 0; this.vx = this.vy = this.vz = 0; this.atkTag = null; this.thrown = null; this.juggle = 0; this.bounce = 0;
     if (fell) { this.vz = -60; sfx('throw'); return true; }
     this.spr.visible = false;
-    debris(this.x, this.y, 16, 0x6fb3b4); debris(this.x, this.y - 6, 8, 0xd8ffe0);
-    shake(4); sfx('splash');
+    plunge(this.x, this.y); shake(4); sfx('splash');
     return true;
   }
   // ---- boss helpers
@@ -1279,7 +1278,7 @@ function slamQuake(f: Fighter, full: boolean) {
 class Hog {
   id:number; sheet:Sheet; spr:AnimatedSprite; shadow:Sprite; reins:Graphics;
   x:number; y:number; z:number; face:number; tx!:number; ty!:number;
-  state:string; tag:string; t:number; cd:number; hs:number; tell=0; stopX=0; slash=false; rider:Fighter|null;
+  state:string; tag:string; t:number; cd:number; hs:number; tell=0; stopX=0; wadeX=0; wadeY=0; slash=false; rider:Fighter|null;
   hitSet:Set<Fighter>; animDone=false; dead=false; fleeDir=0; leaving=false;
   lastHand?:Rect; lastBit?:Rect;
   constructor(x: number, y: number) {
@@ -2706,6 +2705,49 @@ function drawMark(dt: number) {
   }
 }
 const ringDepth = (rx: number) => Math.min(DEPTH + 4, rx * 0.26);
+// The fen's pools: rings from feet at the edge, and a crown of water when a body goes in.
+const crowns: { x: number; y: number; at: number; art: Graphics }[] = [];
+function plunge(x: number, y: number) {
+  ev('w', r1(x), r1(y));
+  waters.find((w) => w.pool === poolAt(stage.pools, x, y))?.swallow(x, y, S.time);
+  for (let i = 0; i < 14; i++) spark(x + rand(-8, 8), y - 3, rand(-75, 75), rand(-190, -80), i % 3 ? 0x6fb3b4 : 0xd8ffe0, rand(0.5, 0.8), 2, 520, y + rand(-3, 4));
+  crowns.push({ x: Math.round(x), y: Math.round(y), at: S.time, art: actors.addChild(new Graphics()) });
+}
+function drawWaters() {
+  for (const w of waters) {
+    const { x, y, rx, ry } = w.pool;
+    w.spr.visible = x + rx > S.camX - 20 && x - rx < S.camX + VW + 20;
+    if (!w.spr.visible) continue;
+    let near = false;
+    for (const f of [...fighters, ...hogs]) {
+      const dx = f.x - x, dy = f.y - y;
+      if (Math.abs(dx) > rx + 45 || Math.abs(dy) > ry + 30) { f.wadeX = f.x; continue; }
+      near = true;
+      const edge = Math.hypot(dx / (rx + 9), dy / (ry + 7));
+      if (edge >= 1 || !f.spr.visible || (f instanceof Fighter && f.z > 2) || Math.hypot(f.x - f.wadeX, f.y - f.wadeY) < 11) continue;
+      f.wadeX = f.x; f.wadeY = f.y;
+      const k = 0.88 / Math.max(0.88, Math.hypot(dx / rx, dy / ry));
+      w.touch(x + dx * k, y + dy * k, S.time, 0.9);
+    }
+    // The moon stands still while the road goes by, so its light travels along the pool.
+    w.tick(S.time, clamp((S.camX + VW * 0.29 - x) / (VW * 0.6), -1, 1), near);
+  }
+  for (let i = crowns.length - 1; i >= 0; i--) {
+    const c = crowns[i], k = (S.time - c.at) / 0.55;
+    if (k < 0 || k >= 1) { c.art.destroy(); crowns.splice(i, 1); continue; }
+    c.art.clear(); c.art.zIndex = c.y + 1;
+    const step = Math.floor(k * 9) / 9;
+    // Each jet leans outward and thins toward its tip.
+    for (let j = 0; j < 15; j++) {
+      const a = (j / 15) * Math.PI * 2, reach = 6 + 7 * step, tall = (15 + (j * 7) % 5 * 4) * 4 * (step + 0.1) * (0.9 - step);
+      const x = c.x + Math.cos(a) * reach, y = c.y + Math.sin(a) * reach * 0.4;
+      for (let k = 0; k < 6 && tall > 3; k++) {
+        const up = k / 5, wide = k < 2 ? 4 : k < 4 ? 3 : 2;
+        c.art.rect(Math.round(x + Math.cos(a) * up * up * (5 + 12 * step) - wide / 2), Math.round(y - tall * up), wide, Math.ceil(tall / 5) + 1).fill(k < 2 ? 0x34787a : k < 5 ? 0x8fd0c0 : 0xe8fff0);
+      }
+    }
+  }
+}
 const wardArt = new Graphics(); actors.addChild(wardArt);
 function drawWards() {
   wardArt.clear(); wardArt.zIndex = 9998;
@@ -2749,6 +2791,7 @@ function render(dt: number) {
   drawCargo();
   drawArrows();
   drawVents();
+  drawWaters();
   drawWards();
   for (const f of fighters) f.sync();
   for (const h of hogs) h.sync();
@@ -2951,6 +2994,7 @@ function playEv(e: ReplayEvent) {
   else if (e[1] === 'f') { if (SHEETS[e[5]] && SHEETS[e[5]].anims[e[2]]) fx(e[2], e[3], e[4], { sheet: e[5], front: !!e[6], scale: e[7] }); }
   else if (e[1] === 'k') shake(e[2]);
   else if (e[1] === 'd') debris(e[2], e[3], e[4], e[5]);
+  else if (e[1] === 'w') plunge(e[2], e[3]);
   else if (e[1] === 'i') burst(e[2], e[3], e[4], e[5], e[6], e[7], e[8]);
   else if (e[1] === 'b') banner(String(e[2]), e[3]);
   else if (e[1] === 'z') { S.zoom = e[2]; S.zoomAt = [e[3], e[4]]; }
@@ -3111,7 +3155,7 @@ function downloadSheet(name: string) {
 const debugGame = {
   S, fighters, hogs, items, fxs, get cargo(){ return cargo; }, SHEETS, heroes, bolts, net, get player() { return player; }, get mate() { return mate; },
   start: (h = 'vael', n = 0) => { S.hero = h; pickStage(n); startGame(); },
-  get stage() { return stage; }, arrows, get vents() { return forgeVents; },
+  get stage() { return stage; }, arrows, get vents() { return forgeVents; }, waters,
   sim(sec:number, inputFn?:(buttons:typeof input,keys:Record<string,boolean>,time:number)=>void) { for (let t = 0; t < sec; t += 1 / 120) { if (inputFn) inputFn(input, keys, t); update(1 / 120); } render(0); },
   spawn, boxes: (v = true) => (showBoxes = v), exportSheet: downloadSheet,
   warp(x:number) { if(!player)return; player.x = x; S.section = Math.max(0, stage.sections?.findIndex((s) => x < s.to) ?? 0); setScenery(); S.camX = camClamp(x - VW * 0.42); while (WAVES[S.wave] && WAVES[S.wave].at < x - 1) S.wave++; },
