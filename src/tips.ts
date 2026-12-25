@@ -1,5 +1,5 @@
 // Short tips shown during play. The order is the order of importance when several apply at once.
-export const TIPS = ['attack', 'grab', 'rise', 'ride', 'shield', 'plate', 'priest', 'barrel', 'nova', 'magic', 'dash', 'charge'] as const;
+export const TIPS = ['attack', 'grab', 'rise', 'ride', 'shield', 'priest', 'barrel', 'nova', 'magic', 'dash', 'charge'] as const;
 export type Tip = typeof TIPS[number];
 const BUTTONS = { touch: ['ATK', 'JMP', 'MAG', 'PUSH THE STICK FULLY'], pad: ['X', 'A', 'Y', 'PUSH THE STICK FULLY'], keys: ['J', 'K', 'L', 'DOUBLE-TAP A DIRECTION'] };
 export function tipText(tip: Tip, device: keyof typeof BUTTONS) {
@@ -11,7 +11,6 @@ export function tipText(tip: Tip, device: keyof typeof BUTTONS) {
     ride: 'WALK INTO THE BOAR TO RIDE IT',
     barrel: `${atk} BESIDE A RED BARREL THROWS IT`,
     shield: `HIS SHIELD STOPS SWINGS. GRAB HIM, OR HOLD ${atk}`,
-    plate: 'LURE HIM ONTO A GRATE, OR THROW A BARREL AT HIM',
     priest: 'THE PRIEST WARDS AND RAISES THE OTHERS. HIT HIM TO STOP IT',
     nova: `SURROUNDED? ${magic} WITHOUT SHARDS COSTS HEALTH`,
     magic: `${magic} SPENDS YOUR SHARDS TO HIT EVERY FOE`,

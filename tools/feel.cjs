@@ -115,13 +115,26 @@ assert.ok(await page.evaluate(()=>{
   const g=__game,p=arena('vael',1),w=g.stage.pools[0]; p.x=w.x-w.rx-14; p.y=w.y; g.S.camX=Math.max(0,p.x-280); p.def={...p.def,hp:9999}; p.hp=9999;
   const f=g.spawn('gnasher',1); Object.assign(f,{x:w.x+w.rx+60,y:w.y,entered:true}); let t=0; while(p.hp===9999&&t<20){g.sim(.25);t+=.25} return t<20;
 }),'the pool is no safe spot');
-// A foe on the ground takes one more blow per fall. Every tenth hit of a streak is worth a shard.
+// A foe on the ground takes one more blow per fall. Every twentieth hit of a streak is worth a shard.
 assert.deepEqual(await page.evaluate(()=>{
   const p=arena(), f=foe('ironjaw',330,195); f.knockdown(1); while(!(f.bounce&&f.z===0))__game.sim(1/120);
   f.x=330; const hp=f.hp; p.startAtk(1); __game.sim(.4); const once=hp-f.hp; p.state='idle'; p.startAtk(1); __game.sim(.25);
-  const twice=hp-f.hp; __game.S.shards=0; __game.S.hits=9; __game.S.hitsT=1; f.state='idle'; f.x=335; p.state='idle'; p.startAtk(1); __game.sim(.3);
+  const twice=hp-f.hp; __game.S.shards=0; __game.S.hits=19; __game.S.hitsT=1; f.state='idle'; f.x=335; p.state='idle'; p.startAtk(1); __game.sim(.3);
   return [once>0,twice===once,__game.S.shards];
 }),[true,true,1]);
+
+// Tips explain moves on the road, and never appear in a boss fight. A tip shows twice at most, so use a fresh player and the road last.
+const fresh=await (await browser.newContext()).newPage();
+await serveDist(fresh); await fresh.goto('http://localhost:4173/'); await fresh.waitForFunction(()=>window.__game);
+assert.deepEqual(await fresh.evaluate(()=>{
+  const g=__game, shown=()=>{let seen=false;g.sim(8,()=>{seen||=!document.querySelector('#tip').hidden});return seen}, out=[];
+  for(const [stage,kind] of [[0,'warlord'],[1,'brack'],[2,'grell'],[3,'oathbound'],[3,'cindral'],[0,null]]){
+    g.start('torvin',stage); g.S.paused=true; g.god(); g.S.lock=0; g.S.shards=2;
+    if(kind)g.spawn(kind,1); else g.spawn('gnasher',1);
+    out.push(shown());
+  }
+  return out;
+}),[false,false,false,false,false,true]);
 
 // A frame that throws is reported and the game goes on.
 const live=await open();

@@ -1,5 +1,6 @@
 // Plays the whole stage with scripted heroes and reports what each fight costs.
 // node tools/balance.cjs [dir=dist] [runs=10] [width=1152] [stage=1]
+// "shards" and "meals" are what a fight and the road after it offer, taken or not: drops, containers and streaks.
 // "new" mashes and rarely dodges; "steady" reads most attacks and spends magic on groups.
 const {chromium}=require('playwright');
 const {serveDist}=require('./serve-dist.cjs');
@@ -28,14 +29,25 @@ function playthrough({hero,skill,seed,stage}){
     f.streak=g.S.time-f.lastHit<1.6?f.streak+lost:lost; f.lastHit=g.S.time;
     f.burst=Math.max(f.burst,f.streak);
   };
+  // Supplies on offer. A container passed unopened still counts.
+  const known=new Set(); let shards=0,meals=0,held=g.S.shards;
+  let paid=0,closed=false;
   let whirls=0,whirling=false,marks=0,lastMark=null;
   const goreAt=new Map();
   let move=[0,0],run=false,nextThink=0,nextTap=0,seen=new Map(),lives=99;
   const judge=(key,odds)=>{if(!seen.has(key))seen.set(key,roll()<odds);return seen.get(key)};
   g.sim(420,(input,keys,t)=>{
     const S=g.S;
+    for(const it of g.items)if(!known.has(it.id)){known.add(it.id);it.kind==='shard'?shards++:meals++;}
+    for(const c of g.cargo)if(c.loot&&c.state==='solid'&&c.x<S.camX&&!known.has('c'+c.id)){known.add('c'+c.id);c.loot==='shard'?shards++:meals++;}
+    if(S.hits%20!==0)paid=0;
+    if(S.shards>held&&S.hits&&S.hits%20===0&&!paid){shards++;paid=1}
+    held=S.shards;
+    const offer=()=>{const last=fights.at(-1);if(last)Object.assign(last,{shards,meals});shards=meals=0};
+    if(S.mode==='clear'&&!closed){closed=true;offer()}
     if(S.lock!==null&&!f){
-      f={wave:S.wave,start:t,hpIn:p.hp,damage:0,blind:0,by:{},hits:0,deaths:0,peak:0,crowd:0,quiet:0,burst:0,streak:0,lastHit:-9};
+      offer();
+      f={wave:S.wave,start:t,hpIn:p.hp,damage:0,blind:0,by:{},hits:0,deaths:0,peak:0,crowd:0,quiet:0,burst:0,streak:0,lastHit:-9,shards:0,meals:0};
       fights.push(f);
     }
     if(S.lives<lives){lives=S.lives;if(f)f.deaths++}
@@ -47,7 +59,7 @@ function playthrough({hero,skill,seed,stage}){
     if(f){
       f.peak=Math.max(f.peak,foes.length); f.crowd+=foes.length/120;
       if(!foes.some(e=>e.entered))f.quiet+=1/120;
-      if(S.lock===null){f.time=t-f.start;f.hpOut=p.hp;f.shards=S.shards;f=null}
+      if(S.lock===null){f.time=t-f.start;f.hpOut=p.hp;f=null}
     }
     keys.KeyA=keys.KeyD=keys.KeyW=keys.KeyS=false;
     if(S.mode!=='play'||!p.alive)return;
@@ -134,13 +146,13 @@ const avg=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
     console.log(`\n${skill}: finished ${all.filter(d=>d.clear).length}/${all.length}; within three lives ${all.filter(d=>d.clear&&d.fights.reduce((s,f)=>s+f.deaths,0)<3).length}`);
     const stuck=all.filter(d=>!d.clear); if(stuck.length)console.log('  unfinished',stuck.map(d=>`${d.hero}@${d.wave}:${d.x},${d.y}`).join(' '));
     console.log('ranks',['S','A','B','C','D'].map(r=>r+' '+all.filter(d=>d.rank===r).length).join(', '));
-    console.log('fight  secs  dmg blind  deaths  hits  burst  peak  crowd  quiet  hpIn  by');
+    console.log('fight  secs  dmg blind  deaths  hits  burst  peak  crowd  quiet  hpIn shards meals  by');
     const waves=Math.max(...all.flatMap(d=>d.fights.map(f=>f.wave)))+1;
     for(let w=0;w<waves;w++){
       const fs=all.flatMap(d=>d.fights.filter(f=>f.wave===w&&f.time));
       const by={}; for(const f of fs)for(const k in f.by)by[k]=(by[k]||0)+f.by[k]/fs.length;
       const c=(k,d=1,wide=5)=>avg(fs.map(f=>f[k])).toFixed(d).padStart(wide);
-      console.log(String(w+1).padStart(5),c('time'),c('damage',0,4),c('blind',0),c('deaths',2,7),c('hits',1),c('burst',0),c('peak'),avg(fs.map(f=>f.crowd/f.time)).toFixed(2).padStart(6),c('quiet',1,6),c('hpIn',0),' ',Object.entries(by).map(([k,v])=>k+' '+v.toFixed(0)).join(', '));
+      console.log(String(w+1).padStart(5),c('time'),c('damage',0,4),c('blind',0),c('deaths',2,7),c('hits',1),c('burst',0),c('peak'),avg(fs.map(f=>f.crowd/f.time)).toFixed(2).padStart(6),c('quiet',1,6),c('hpIn',0),c('shards',1,6),c('meals',1),' ',Object.entries(by).map(([k,v])=>k+' '+v.toFixed(0)).join(', '));
     }
     for(const hero of HEROES){
       const hs=all.filter(d=>d.hero===hero);

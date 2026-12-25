@@ -276,7 +276,7 @@ const result=await p.evaluate(()=>{
      test(h.free,'toss recovery')
    }
    for(let [id,x,y,loot] of [[0,144,167,'shard'],[2,392,226,'meat']]){
-     g.start(hero);g.S.wave=1;g.player.x=x-32;g.player.y=y
+     g.start(hero);g.S.wave=1;g.player.x=x-32;g.player.y=y;g.cargo[id].loot=loot
      g.sim(.35,(i,k,t)=>{i.atk=t===0})
      test(g.cargo[id].state==='broken'&&g.items.length===1&&g.items[0].kind===loot,'smash '+hero+id)
    }
@@ -485,7 +485,7 @@ const result=await p.evaluate(()=>{
    test(runFrames.size===8&&walking,kind+' run into walk '+runFrames.size)
  }
  // The roast settles on its platter, heals once and takes its shadow with it.
- g.start();g.S.wave=1;g.player.x=360;g.player.y=226;g.player.hp=40
+ g.start();g.S.wave=1;g.player.x=360;g.player.y=226;g.player.hp=40;g.cargo[2].loot='meat'
  g.sim(.8,(i,k,t)=>{i.atk=t===0})
  const dish=g.items[0]
  test(dish.kind==='meat'&&dish.spr.width===36&&dish.z===0&&dish.shadow.visible,'turkey plate')

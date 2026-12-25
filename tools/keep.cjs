@@ -57,7 +57,7 @@ await p.evaluate(()=>{
   begin(); g.S.wave=1; g.warp(1950); g.S.wave=4; g.S.lock=null; g.sim(2.5); const p=g.player; p.hp=0; p.knockdown(1,1.2);
   g.sim(6); test(g.S.section===2&&p.hp>0&&g.S.lives===1,'no ghost '+[g.S.section,p.hp,g.S.lives]);
   // The last foe on the lift pays out before it leaves.
-  begin(); g.S.wave=1; g.warp(1950); g.S.wave=3; g.god(); g.S.lock=1662; g.S.queue=[]; const jaw=foe('ironjaw',1960); jaw.hp=0; jaw.knockdown(1,.7);
+  begin(); g.S.wave=1; g.warp(1950); g.S.wave=3; g.god(); g.S.lock=1662; g.S.queue=[]; const jaw=foe('ironjaw',1960); jaw.def={...jaw.def,drop:{meat:1}}; jaw.hp=0; jaw.knockdown(1,.7);
   let meat=0; g.sim(8,()=>{if(g.S.section===1&&g.items.some(i=>i.kind==='meat'))meat+=1/120}); test(meat>.9&&g.S.score>=400&&g.S.section===2,'loot '+meat);
   // The queen's lane stays painted until the flames have passed.
   begin(); g.warp(3431); g.S.wave=6; const c=g.spawn('cindral',1); Object.assign(c,{x:3300,y:200,entered:true}); c.ai=null; Object.assign(g.player,{x:3520,y:200});
