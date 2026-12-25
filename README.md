@@ -6,7 +6,7 @@ A side-scrolling fantasy brawler built with PixiJS. Fight through five waves on 
 
 Run `npm ci && npm run dev` and open the address it prints, or build it and host the `dist/` folder. It needs a browser with WebGL. The Press Start 2P license ships in `dist/licenses/`.
 
-Press any key or tap, then Start. Choose a hero with the left and right arrow keys or a tap, then a stage on the map. The heart shows the party's spare lives.
+Press Start when the game has loaded. Choose a hero with the left and right arrow keys or a tap, then a stage on the map. The heart shows the party's spare lives.
 
 | Action | Keyboard | Touch | Controller |
 | --- | --- | --- | --- |

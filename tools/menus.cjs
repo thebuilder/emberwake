@@ -49,6 +49,9 @@ for(const viewport of [{width:390,height:844},{width:844,height:390}]){
   assert.notEqual(await look(),a,'the scene moves');
   const fit=await page.evaluate(()=>{const [h,b]=[document.querySelector('#logo h1'),document.getElementById('burn')].map(e=>e.getBoundingClientRect());return [b.left-h.left,b.top-h.top,b.right-h.right,b.bottom-h.bottom].map(Math.abs)});
   assert.ok(Math.max(...fit)<2,'the burning word covers the cold one '+fit);
+  // Browsers allow sound from the first tap, even one that misses every button.
+  await page.evaluate(()=>{const Real=AudioContext;window.AudioContext=class extends Real{constructor(){super();window.heard=this}}});
+  await page.tap('#logo'); await page.waitForFunction(()=>window.heard?.state==='running');
   await page.evaluate(()=>__game.start('vael')); await page.waitForTimeout(100);
   const b=await look(); await page.waitForTimeout(300);
   assert.equal(await look(),b,'the title rests during a fight');
@@ -110,7 +113,7 @@ for(const viewport of [{width:390,height:844},{width:844,height:390}]){
   const page=await open();
   await page.evaluate(()=>__game.start('sirra'));await fight(page,2);
   const first=(await saved(page)).stages.ashen;assert.ok(first.checkpoint>=2);assert.equal(first.reached,first.checkpoint);
-  await page.reload();await page.waitForFunction(()=>window.__game);await page.click('#title');await waitShown(page,'resumerun');
+  await page.reload();await page.waitForFunction(()=>window.__game);await waitShown(page,'resumerun');
   await shot(page,'title-saved');
   await page.click('#resumerun');
   assert.equal(await page.evaluate(()=>__game.S.wave),first.checkpoint);
@@ -171,8 +174,8 @@ for(const viewport of [{width:390,height:844},{width:844,height:390}]){
   const host=await open({},'?mocknet',context),guest=await open({},'?mocknet',context);
   await guest.evaluate(()=>{localStorage.setItem('emberwake-save-1','{"heroes":{"vael":{"vigor":2}}}')});
   await guest.reload();await guest.waitForFunction(()=>window.__game);
-  await host.bringToFront();await host.click('#title');await host.click('#start');await host.click('#hostbtn');
-  await guest.bringToFront();await guest.click('#title');await guest.click('#start');await guest.waitForSelector('#joinlist button');await guest.click('#joinlist button');await guest.waitForSelector('#leavebtn:not([hidden])');
+  await host.bringToFront();await host.click('#start');await host.click('#hostbtn');
+  await guest.bringToFront();await guest.click('#start');await guest.waitForSelector('#joinlist button');await guest.click('#joinlist button');await guest.waitForSelector('#leavebtn:not([hidden])');
   await host.bringToFront();await host.click('#choose');await host.click('#fight');
   await host.waitForFunction(()=>__game.mate);
   assert.equal(await host.evaluate(()=>__game.mate.def.hp),116);
@@ -202,7 +205,7 @@ await Promise.all([['portrait',390,844],['landscape',844,390],['small',667,375],
   };
   await page.evaluate(()=>{localStorage.setItem('emberwake-save-1',JSON.stringify({renown:12,heroes:{vael:{vigor:3,might:1}},stages:{ashen:{best:23450,hero:'maelis',rank:'A',checkpoint:5,reached:5}}}))});
   await page.reload();await page.waitForFunction(()=>window.__game);await fits('title');
-  await page.tap('#title');await fits('home');
+  await fits('home');
   await page.tap('#start');await fits('pick');await page.tap('#choose');await fits('land');await fits('place');await page.tap('#place .back');await page.tap('#pick .back');
   await page.tap('#upgrade');await fits('forge');await page.tap('#forgeback');
   for(const id of ['start','choose','fight','pausebtn'])await page.tap('#'+id);

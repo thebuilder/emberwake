@@ -211,14 +211,12 @@ function drawScene(t: number, dt: number) {
 }
 
 // ---- running. 24 pictures a second suit art this coarse and leave the phone cool.
-let last = 0, clock = 0, wasHome = false;
+let last = 0, clock = 0;
 function frame(now: number) {
   requestAnimationFrame(frame);
   const step = title.dataset.step, dt = (now - last) / 1000;
   if (title.hidden || (step !== 'cover' && step !== 'home') || dt < 1 / 26) return;
   last = now; clock += Math.min(dt, 0.1);
-  if (step === 'home' && !wasHome) flare(0.45);
-  wasHome = step === 'home';
   if (!still.matches) drawScene(clock, Math.min(dt, 0.1));
   if (!still.matches || !loading() && lit < LETTERS || word !== words.get(sideways.matches)) drawWord(clock, Math.min(dt, 0.1));
 }

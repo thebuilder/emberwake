@@ -15,7 +15,7 @@ await p.evaluate(()=>document.fonts.ready)
 for(const [width,height] of [[390,844],[1152,648]]){
   await p.setViewportSize({width,height})
   await p.waitForFunction(portrait=>document.body.classList.contains('portrait')===portrait,height>width)
-  if(await p.evaluate(()=>document.querySelector('#title').dataset.step==='cover')){await p.click('#title');await p.click('#start')}
+  if(await p.evaluate(()=>document.querySelector('#title').dataset.step==='home'))await p.click('#start')
   let origin
   for(const hero of ['torvin','sirra','maelis','vael']){
     await p.keyboard.press('ArrowRight')
@@ -39,7 +39,7 @@ for(const [width,height] of [[390,844],[1152,648]]){
   await loading.route('**/assets/*.js',r=>new Promise(()=>{})) // never arrives
   const layout=page=>page.evaluate(async()=>{
     await document.fonts.ready
-    return [...document.querySelectorAll('#screen,#title,#title h1,#press')].map(el=>{
+    return [...document.querySelectorAll('#screen,#title,#title h1')].map(el=>{
       const {x,y,width,height}=el.getBoundingClientRect()
       return [x,y,width,height]
     })
@@ -55,6 +55,7 @@ for(const [width,height] of [[390,844],[1152,648]]){
     await ready.goto('http://localhost:4173/')
     await ready.waitForFunction(()=>window.__game)
     assert.equal(await ready.isVisible('#loadbar'),false)
+    assert.equal(await ready.isVisible('#start'),true,'START follows the loading bar by itself')
     assert.deepEqual(await layout(loading),await layout(ready),'Title moved after loading at '+width)
   }
   await loading.close(); await ready.close()
@@ -83,7 +84,7 @@ for(const [width,height] of [[390,844],[1152,648]]){
   })
   await other.goto('http://localhost:4173/')
   await other.waitForFunction(()=>window.__game)
-  for(const press of ['#title','#start','#choose','#fight'])await other.click(press)
+  for(const press of ['#start','#choose','#fight'])await other.click(press)
   await other.waitForTimeout(300)
   assert.equal(await other.evaluate(()=>window.__game?.S.mode),'play','Start works beside a blocked script')
   await other.close()

@@ -149,12 +149,7 @@ body.touch.portrait .ov .deck{height:var(--panel);width:100%;padding:24px 0 env(
 /* The bar follows the files as they arrive. */
 #loadbar{width:calc(200*var(--u));height:calc(10*var(--u));background:#2a1418;box-shadow:0 0 0 calc(1.5*var(--u)) #6a4a3a}
 #loadbar i{display:block;height:100%;width:4%;background:var(--ember)}
-#press [data-for]{display:none}
-.loading:not(.failed) [data-for=load],.failed [data-for=fail],body:not(.loading,.touch,.gamepad) [data-for=keys],body.touch:not(.loading,.gamepad) [data-for=touch],body.gamepad:not(.loading) [data-for=pad]{display:block!important}
-.failed #loadbar,body:not(.loading) #loadbar{display:none}
-body:not(.loading) #press{animation:insert 1.2s steps(2,jump-none) infinite}
-@keyframes insert{to{opacity:.25}}
-@media (prefers-reduced-motion:reduce){#press{animation:none!important}}
+.failed :is(#loadbar,[data-for=load]),body:not(.failed) [data-for=fail]{display:none}
 #home{display:grid;width:calc(230*var(--u));gap:calc(6*var(--u))}
 #pick{display:flex;flex-direction:column;align-items:center;justify-content:space-between;flex:1;width:100%}
 .next{display:flex;justify-content:center;align-items:center;gap:calc(8*var(--u))}
@@ -273,7 +268,7 @@ body.gamepad .pkeys{display:block}
   <div id="logo"><h1>EMBERWAKE</h1></div>
   <div id="press">
     <div id="loadbar"><i></i></div>
-    <span data-for="load">LOADING</span><span data-for="keys">PRESS ANY KEY</span><span data-for="touch">TAP TO START</span><span data-for="pad">PRESS ANY BUTTON</span>
+    <span data-for="load">LOADING</span>
     <div data-for="fail">The game could not load.<br><button id="retry" class="big">TRY AGAIN</button></div>
   </div>
   <div id="home">

@@ -72,9 +72,9 @@ await p.evaluate(()=>{const g=__game;g.S.paused=false;g.start('vael',2);g.S.paus
 assert.equal(await p.evaluate(()=>__game.S.mode),'clear');
 await p.close();
 const host=await open('http://localhost:4173/?mocknet');
-await host.click('#title'); await host.click('#start'); await host.click('#hostbtn');
+await host.click('#start'); await host.click('#hostbtn');
 const guest=await open('http://localhost:4173/?mocknet');
-await guest.click('#title'); await guest.click('#start');
+await guest.click('#start');
 await guest.waitForSelector('#joinlist button'); await guest.click('#joinlist button');
 await host.bringToFront();
 await host.evaluate(()=>__game.start('vael',2));
