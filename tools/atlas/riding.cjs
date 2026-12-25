@@ -1,4 +1,4 @@
-const {read, key, crop, scale, blank, tan, PNG} = require('./pixels.cjs');
+const {read, key, crop, scale, blank, PNG} = require('./pixels.cjs');
 
 const extract=require('./extract.cjs');
 const {flip}=require('./views.cjs');
@@ -127,7 +127,6 @@ function rider(name,i,facing) {
 }
 
 function seated(name,i,src,sx,sy,hx,hy,bx,by){
-  if(name==='torvin')tan(src);
   const w=src.width,h=sy+30;
   const pic=blank(w,h);
   PNG.bitblt(src,pic,0,0,w,Math.min(src.height,h),0,0);

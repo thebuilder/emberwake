@@ -501,7 +501,7 @@ export class Fighter {
     if (this.def.boss && this.ai) this.ai.foot = 9; // time on foot before he goes back for the boar
     h.rider = null; h.cd = 1.2; this.mount = null;
     h.tell = 0;
-    if (!h.dead) { h.state = 'flee'; h.t = 0; h.fleeDir = -this.face; }
+    if (!h.dead) { h.state = 'flee'; h.t = 0; h.fleeDir = this.def.boss ? this.face : -this.face; }
   }
   move(dt: number) {
     const oldX=this.x, oldY=this.y;
@@ -688,10 +688,13 @@ export class Fighter {
           this.x = clamp(this.x, S.camX + 26, S.camX + VW - 26); S.mark = null; this.atkTag = null;
           if (edge) { shake(6); sfx('boom'); debris(this.x, this.y, 8, 0x8a6a56); }
           this.recover(edge ? 1.5 : 1.0); this.vx = this.face * (edge ? -60 : 160);
+          if (!edge) this.show('dash', this.sheet.anims.dash.length - 1);
         }
         break;
       }
       case 'bskid': {
+        // A charge holds its last slash for a moment before he slumps, open to a counter.
+        if (this.tag === 'dash' && this.t > 0.2) this.show('hurt', 1);
         this.vx *= Math.pow(0.02, dt); this.x = clamp(this.x + this.vx * dt, S.camX + 20, S.camX + VW - 20);
         if (this.t > this.skidT) { this.state = 'idle'; this.atkTag = null; if (this.ai) this.ai.cd = this.enraged ? 0.35 : 0.6; }
         break;
@@ -1076,7 +1079,7 @@ function slamQuake(f: Fighter, full: boolean) {
 class Hog {
   id:number; sheet:Sheet; spr:AnimatedSprite; shadow:Sprite; reins:Graphics;
   x:number; y:number; z:number; face:number; tx!:number; ty!:number;
-  state:string; tag:string; t:number; cd:number; hs:number; tell=0; stopX=0; rider:Fighter|null;
+  state:string; tag:string; t:number; cd:number; hs:number; tell=0; stopX=0; slash=false; rider:Fighter|null;
   hitSet:Set<Fighter>; animDone=false; dead=false; fleeDir=0;
   lastHand?:Rect; lastBit?:Rect;
   constructor(x: number, y: number) {
@@ -1099,12 +1102,12 @@ class Hog {
   // Brack's charge: a painted lane, a run past the hero, then a skid that leaves him open.
   charge(tell: number, past: number) {
     const r = this.rider!;
-    this.stopX = past;
+    this.stopX = past; this.slash = false;
     this.state = 'charge'; this.t = 0; this.tell = tell; this.hitSet.clear(); this.tag = ''; this.play('gore'); this.spr.gotoAndStop(0); sfx('oink'); sfx('warn');
     r.warn = 1; S.mark = { kind: 'lane', x: this.x, y: this.y, dir: this.face, t: 0 };
   }
   endCharge(edge: boolean) {
-    const r = this.rider; S.mark = null; this.state = 'idle'; this.cd = 0.5;
+    const r = this.rider; S.mark = null; this.state = 'idle'; this.t = 0; this.cd = 0.5;
     if (!r) return;
     r.warn = 0; r.open = r.enraged ? 1.6 : 2.2;
     if (r.ai) r.ai.cd = r.open + 0.3;
@@ -1167,7 +1170,12 @@ class Hog {
     const r = this.rider; if (!r) return;
     // Let the hog drive the pair. A separate animation clock can move the
     // rider during hit-stop, or put a sitting rider on a charging animal.
-    const pose = this.tag === 'gore' ? 2 + this.spr.currentFrame : this.tag === 'run' ? 1 : 0;
+    let pose = this.tag === 'gore' ? 2 + this.spr.currentFrame : this.tag === 'run' ? 1 : 0;
+    // On a long charge he keeps the blade raised, slashes as he reaches a hero, then reins in.
+    if (this.state === 'charge' && this.tell <= 0) {
+      this.slash ||= r.foes().some((f) => Math.abs(f.y - this.y) < 24 && Math.abs(f.x - this.x - this.face * 40) < 45);
+      pose = this.slash ? 3 : 2;
+    } else if (this.slash && this.t < 0.35) pose = 5;
     r.face = this.face;
     r.show('ride',pose);
     const s = this.frame.seat, rs = r.frame.seat;
@@ -1344,11 +1352,12 @@ function drawArrows() {
   for (const a of arrows) {
     const x = Math.round(a.x), y = Math.round(a.y), d = a.dir;
     // It leaves the bow at the shoulder and settles to the height that a jump clears.
-    const top = y - ARROW.height - Math.round(24 * Math.max(0, 1 - (ARROW.range - a.left) / 80));
+    const top = y - ARROW.height - Math.round(24 * Math.max(0, 1 - (ARROW.range - a.left) / 170));
     arrowArt.ellipse(x - d * 8, y, 9, 2).fill({ color: 0x03070f, alpha: 0.45 });
-    arrowArt.rect(Math.min(x, x - d * 18), top, 18, 2).fill(0xe8d9a8);
-    arrowArt.rect(d > 0 ? x : x - 4, top - 1, 4, 4).fill(0xf4fbff);
-    arrowArt.rect(d > 0 ? x - 21 : x + 17, top - 2, 4, 6).fill(0x6fd6a0);
+    const bar = (from: number, w: number, dy: number, h: number, color: number) => arrowArt.rect(d > 0 ? x + from : x - from - w, top + dy, w, h).fill(color);
+    bar(-33, 35, -1, 4, 0x1d1410); bar(-32, 32, 0, 2, 0xc08a50);   // dark edge keeps it readable against the night
+    bar(-34, 8, -3, 8, 0x1d1410); bar(-33, 6, -2, 6, 0x7fc050);
+    bar(0, 7, -2, 6, 0x1d1410); bar(1, 5, -1, 4, 0xf4fbff);
   }
 }
 // The forge's grates. Bursts belong to nobody, so they pay no points and spare no side.
@@ -2260,7 +2269,7 @@ function hostSend(dt: number) {
     n: ++snapN, c: r1(S.camX), m: MODES.indexOf(S.mode), sc: S.score, l: S.lives, sh: S.shards, go: S.goT > 0 ? 1 : 0, pz: S.paused ? 1 : 0, w: VW,
     b: S.boss ? S.boss.id : 0,
     mk: m ? [m.kind === 'ring' ? 0 : 1, r1(m.follow ? m.follow.x : m.x), r1(m.follow ? m.follow.y : m.y), m.rx || 0, m.dir || 0] : 0,
-    f: S.mode === 'title' ? [] : fighters.map((f) => [f.id, KINDS.indexOf(f.kind), r1(f.x), r1(f.y), r1(f.z), f.face, TAGS.indexOf(f.tag), f.spr.currentFrame, clamp(r1((100 * f.hp) / f.def.hp), 0, 100), fl(f), f.state === 'charge' ? r1(f.t * 20) : 0]),
+    f: S.mode === 'title' ? [] : fighters.map((f) => [f.id, KINDS.indexOf(f.kind), r1(f.drawX), r1(f.y), r1(f.z), f.face, TAGS.indexOf(f.tag), f.spr.currentFrame, clamp(r1((100 * f.hp) / f.def.hp), 0, 100), fl(f), f.state === 'charge' ? r1(f.t * 20) : 0]),
     h: hogs.map((h) => [h.id, r1(h.x), r1(h.y), h.face, HTAGS.indexOf(h.tag), h.spr.currentFrame, h.rider?.id ?? 0]),
     it: items.map((i) => [i.id, i.kind === 'shard' ? 0 : 1, r1(i.x), r1(i.y), r1(i.z), i.t > 14 ? 1 : 0]),
     e: evq, p: [player ? player.id : 0, mate ? mate.id : 0],

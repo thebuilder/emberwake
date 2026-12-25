@@ -10,7 +10,7 @@ const steps=require('./steps.cjs');
 const sabaton=require('./sabaton.cjs');
 // Bake keyframes, timings and gameplay slices into Aseprite JSON Hash sheets.
 const fs=require('node:fs');
-const {PNG,save,blank}=require('./pixels.cjs');
+const {PNG,save,blank,tan}=require('./pixels.cjs');
 const {drawings,left,flip,registration}=require('./views.cjs');
 const cast=require('./cast.cjs');
 const sequence=require('./motion.cjs');
@@ -63,7 +63,7 @@ function build(name,cfg,views,combat,facing){
     const stride=json.meta.gait?.[t];
     const mounted=t==='ride' && !!poses[name];
     const recruit=!!cfg.base;
-    const cycle=stride ? recruit ? paces(name,combat,t) : steps(name,cfg,facing<0,t) : null;
+    const cycle=stride ? recruit ? paces(combat,t) : steps(name,cfg,facing<0,t) : null;
     const source=frames.slice(tag.from,tag.to+1);
     const move=!hog && !cycle && (recruit ? perform(name,t,source) : reaction(t,source) || attack(name,t,source));
     if(move)json.meta.beats[t]=move.map(f=>f.beat);
@@ -85,6 +85,8 @@ function build(name,cfg,views,combat,facing){
       let anchor=({5:.48,6:.49,7:.49,8:.4,9:.46,10:.47,11:.37,12:.39,13:.49,
         14:.42,15:.52,16:.51,17:.5,18:.47,19:.46,20:.41,21:.45,22:.47,23:.47,24:.46})[pose]??cfg.hip;
       if(hog)anchor=.5;
+
+      if(name==='torvin')tan(pic,t==='ride'||pose>=40&&pose<60?0:Math.round(pic.height*(t==='run'?.5:.55)),pose>=50&&pose<60);
 
       const originalWidth=pic.width;
       if(name==='sirra'&&view<0)pic=sabaton(pic,t,pose,i,asset?.ankle);
@@ -120,16 +122,17 @@ function build(name,cfg,views,combat,facing){
           : {x:0,y:0,w:0,h:0};
         slices[key].push({frame:index,bounds});
       };
-      const pivot=get('origin',from);
       const grow=cfg.grow??1;
-      const rel=key=>{
-        const b=get(key,from);
+      const rel=(key,frame=from)=>{
+        const b=get(key,frame), pivot=get('origin',frame);
         if(!b?.w)return null;
         return {x:Math.round((b.x-pivot.x)*grow),y:Math.round((b.y-pivot.y)*grow),w:Math.round(b.w*grow),h:Math.round(b.h*grow)};
       };
       slice('origin',{x:0,y:0,w:1,h:1});
-      slice('hurt',rel('hurt'));
-      slice('hit',rel('hit'));
+      // Recruits stride with a steady body box, whatever the legs are doing.
+      slice('hurt',rel('hurt',recruit&&stride?tags.find(a=>a.name==='idle').from:from));
+      // The sample blows drop to the ground. A recruit's blade stays level.
+      slice('hit',rel('hit',recruit&&['atk1','atk3'].includes(t)&&beat===2?from-1:from));
       if(asset?.seat){
         for(const landmark of ['seat','rein']){
           const [x,y]=asset[landmark];
