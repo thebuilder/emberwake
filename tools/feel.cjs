@@ -22,6 +22,19 @@ const open=async(options,url='http://localhost:4173/')=>{
 };
 const page=await open();
 
+// Every swing of both Mordrakes reaches a hero who stands in front of him.
+assert.deepEqual(await page.evaluate(()=>{
+  const out=[];
+  for(const kind of ['warlord','oathbound'])for(const tag of ['atk1','atk2','atk3'])for(const face of [1,-1]){
+    const p=arena(), b=foe(kind,300,195), full=p.hp;
+    p.x=300+face*60; Object.assign(b,{face,state:'atk',step:9}); b.newAttack(tag); b.tag=''; b.play(tag);
+    let hit=false; __game.sim(1,()=>{hit||=p.hp<full}); if(!hit)out.push([kind,tag,face]);
+  }
+  return out;
+}),[],'Mordrake\'s swings connect');
+// Whoever stands still between fights is shown the way again.
+assert.equal(await page.evaluate(()=>{__game.start('vael',0);__game.S.paused=true;__game.sim(6);return __game.S.goT>0}),true);
+
 // Every swing of every hero reaches a foe anywhere in the lane, short or tall.
 const missed=await page.evaluate(()=>{
   const out=[];

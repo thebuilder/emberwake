@@ -55,7 +55,7 @@ The third stage lies under the castle. The scenery is painted for it, the fighte
 
 - **Fire vents:** a grate glows and hisses for about a second, then bursts. The burst deals 14 damage and floors anyone on it, friend or foe. Enemies do not avoid them.
 - **Bulwark:** his shield stops light blows from the front. A full charge, a grab, a plunge, a barrel, magic or a blow from behind gets through and leaves him open for a moment after he is back on his feet. So does hitting him while he swings. Torvin's finishing blow is heavy enough on its own.
-- **Forgemaster Grell:** his steel plate cuts damage to a quarter. His health bar is grey while it holds. A vent or a thrown barrel cracks it for six seconds. From 62% health his slams set off the nearest vent. At 30% the plate falls off, and he speeds up.
+- **Forgemaster Grell:** his steel plate cuts damage to less than half. His health bar is grey while it holds. A vent or a thrown barrel cracks it for six seconds. From 62% health his slams set off the nearest vent. At 30% the plate falls off, and he speeds up.
 
 ### Cinder Keep (rough version)
 

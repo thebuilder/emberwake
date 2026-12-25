@@ -68,7 +68,7 @@ function playthrough({hero,skill,seed,stage}){
       const charge=foes.find(e=>e.mount&&e.mount.state==='gore'&&e.mount.t-(goreAt.get(e.mount)??0)>skill.notice&&Math.abs(e.y-p.y)<17);
       const food=g.items.find(i=>i.x>S.camX+8&&i.kind==='meat'&&hurt<.75&&Math.abs(i.x-p.x)<260)
         ||g.items.find(i=>i.x>S.camX+8&&i.kind==='shard'&&Math.abs(i.x-p.x)<(foes.length?60:200));
-      const crate=!foes.length&&g.cargo.find(c=>c.state==='solid'&&c.loot&&c.x>p.x-20&&c.x-p.x<140&&(c.loot==='shard'?skill.plan&&S.shards<4:hurt<.8)&&(S.lock===null||c.x<S.camX+500));
+      const crate=!foes.length&&g.cargo.find(c=>c.state==='solid'&&c.loot&&c.x>p.x-20&&c.x>S.camX+60&&c.x-p.x<140&&(c.loot==='shard'?skill.plan&&S.shards<4:hurt<.8)&&(S.lock===null||c.x<S.camX+500));
       const target=foes.filter(e=>e.entered).sort((a,b)=>Math.abs(a.x-p.x)+2*Math.abs(a.y-p.y)-Math.abs(b.x-p.x)-2*Math.abs(b.y-p.y))[0];
       if(mark&&boss&&(boss.state!=='btele'||boss.t>skill.notice)&&(!boss.mount||mark.t>skill.notice||boss.mount.tell<.45)&&judge(boss.next==='spin'?'a'+boss.id+'whirl'+whirls:boss.mount?'r'+marks:'m'+boss.id+boss.next+Math.round((t-boss.t)*2),skill.read)){
         const my=mark.kind==='lane'?away(mark.y):Math.abs(p.y-mark.y)<22?away(mark.y):0;

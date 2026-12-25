@@ -136,7 +136,7 @@ const DEFS:Record<string,Definition> = {
       { below: 0.3, text: 'MORDRAKE IS ENRAGED', enrage: true, calls: [['hollow', -1], ['gnasher', 1]] },
     ] },
     atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 16, down: 1 }, dash: { dmg: 16, down: 1 } },
-    ai: { range: 76, combo: 2, heavy: 0.3, spin: 0.25, dash: 0.5, cd: [0.8, 1.6], tell: [0.3, 0.3] } },
+    ai: { range: 76, combo: 2, heavy: 0.3, spin: 0.25, dash: 0.5, cd: [0.8, 1.6], tell: [0.5, 0.5] } },
   // ---- the Drowned Fen
   reedshot: { hp: 28, speed: [80, 50], run: 170, jump: 280, combo: ['atk1'], score: 250, mat: 'bone', drop: { shard: 0.4 },
     atk: { atk1: { dmg: 5 }, dash: { dmg: 5 } },
@@ -147,7 +147,7 @@ const DEFS:Record<string,Definition> = {
       { below: 0.3, text: 'THE HORN SOUNDS', enrage: true, calls: [['rider', -1]] },
     ] },
     atk: { atk1: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, dash: { dmg: 15, down: 1 } },
-    ai: { range: 48, combo: 2, cd: [0.8, 1.6], tell: [0.3, 0.3] } },
+    ai: { range: 48, combo: 2, cd: [0.8, 1.6], tell: [0.5, 0.5] } },
   // ---- the Emberworks
   bulwark: { sheet: 'ironjaw', tint: 0x8fb4d8, size: 0.86, shield: true, hp: 52, speed: [58, 40], run: 150, jump: 255, combo: ['atk1'], score: 350, mat: 'metal', drop: { shard: 0.5 },
     atk: { atk1: { dmg: 9, push: 150 }, dash: { dmg: 9 } },
@@ -166,14 +166,14 @@ const DEFS:Record<string,Definition> = {
   oathbound: { name: 'Mordrake, the Oathbound', sheet: 'warlord', tint: 0xb8a8d0, hp: 230, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 4000, poise: 2, mat: 'metal', drop: { meat: 1 },
     boss: { moves: ['combo', 'spin', 'dash', 'leap'], hold: 110, roars: [{ below: 0.35, text: 'HIS OATH HOLDS', enrage: true, calls: [] }] },
     atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 16, down: 1 }, dash: { dmg: 16, down: 1 } },
-    ai: { range: 76, combo: 2, cd: [0.8, 1.6], tell: [0.3, 0.3] } },
+    ai: { range: 76, combo: 2, cd: [0.8, 1.6], tell: [0.5, 0.5] } },
   cindral: { name: 'Queen Cindral', sheet: 'maelis', tint: 0xffd890, size: 1.12, hp: 250, speed: [112, 70], run: 250, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 10000, poise: 1, mat: 'flesh',
     boss: { moves: ['combo', 'fire', 'rain'], hold: 130, stagger: 45, roars: [
       { below: 0.65, text: 'RISE, MY FALLEN', calls: [['hollow', -1], ['hollow', 1]] },
       { below: 0.3, text: 'DAWN BREAKS', enrage: true, dawn: true, calls: [] },
     ] },
     atk: { atk1: { dmg: 7 }, atk2: { dmg: 7 }, atk3: { dmg: 12, down: 1 }, dash: { dmg: 12, down: 1 } },
-    ai: { range: 44, combo: 3, cd: [0.6, 1.1], tell: [0.3, 0.3] } },
+    ai: { range: 44, combo: 3, cd: [0.6, 1.1], tell: [0.45, 0.45] } },
 };
 const ROADS = [...STAGES, emberPit]; // every place to play: the story in order, then the endless pit
 const inPit = () => stage === emberPit;
@@ -539,7 +539,7 @@ export class Fighter {
     if (this.def.shield && (through || this.open <= 0)) this.open = SHIELD_OPEN;
     if (data.crack && this.plated) { this.crack = PLATE_OPEN; this.dents = 0; S.mark = null; this.recover(1.2); debris(this.x, this.y - 40, 14, 0xffb060); sfx('clang'); shake(6); }
     const stone = this.armorT > 0;
-    const raw = data.dmg * (att instanceof Fighter ? att.power : 1) * (this.plated ? 0.25 : 1);
+    const raw = data.dmg * (att instanceof Fighter ? att.power : 1) * (this.plated ? 0.4 : 1);
     const dmg = stone ? Math.ceil(raw * 0.5) : raw;
     if (this.hero) run.taken += Math.min(this.hp, dmg) / this.def.hp;
     this.hp = Math.max(0, this.hp - dmg);
@@ -559,8 +559,7 @@ export class Fighter {
       // In the saddle only heavy blows, plunges and barrels shake him loose.
       if (this.plated) {
         impact(this, att, cx, cy, dir, false, false); sfx('clang');
-        if (++this.dents % 16 === 4) banner('LURE HIM ONTO A GRATE', 2.2);
-        else if (this.dents % 16 === 12) banner('OR THROW A BARREL', 2.2);
+        if (++this.dents % 8 === 3 && tip !== 'plate') banner('GRATES AND BARRELS\nCRACK HIS PLATE', 2.2);
         return;
       }
       this.stagger += this.mount ? dmg * (data.down ? 1.3 : open ? 1 : 0.4) : dmg * (open ? 2 : 0.5) * (data.big ? 1.5 : 1);
@@ -1276,7 +1275,7 @@ class Hog {
   id:number; sheet:Sheet; spr:AnimatedSprite; shadow:Sprite; reins:Graphics;
   x:number; y:number; z:number; face:number; tx!:number; ty!:number;
   state:string; tag:string; t:number; cd:number; hs:number; tell=0; stopX=0; slash=false; rider:Fighter|null;
-  hitSet:Set<Fighter>; animDone=false; dead=false; fleeDir=0;
+  hitSet:Set<Fighter>; animDone=false; dead=false; fleeDir=0; leaving=false;
   lastHand?:Rect; lastBit?:Rect;
   constructor(x: number, y: number) {
     this.id = uid++; this.sheet = SHEETS.hog; this.spr = new AnimatedSprite(this.sheet.anims.idle); this.spr.updateAnchor = true; this.spr.autoUpdate = false;
@@ -1343,7 +1342,7 @@ class Hog {
       if (this.animDone) { this.state = 'idle'; this.cd = r && r.team === 1 ? 1.6 : 0.15; }
     } else if (this.state === 'flee') {
       this.x += this.fleeDir * 110 * dt; this.face = this.fleeDir; this.play('run', true);
-      if (this.t > 0.8) this.state = 'idle';
+      if (this.t > 0.8 && !this.leaving) this.state = 'idle';
     } else if (r) {
       const I = r.intent;
       if (I.jump) { this.dismountJump(); }
@@ -1361,7 +1360,7 @@ class Hog {
     if (this.rider && (this.tag === 'run' && this.tell <= 0 || this.state === 'gore')) smashNear(this.rider,this.x,this.y,36,12);
     this.syncRider();
   }
-  dismountJump() { const r = this.rider; if(!r)return; r.dismount(); r.state = 'idle'; r.intent.jump = true; r.startJump(); this.state = 'idle'; this.cd = 0.9; }
+  dismountJump() { const r = this.rider; if(!r)return; r.dismount(); r.state = 'idle'; r.intent.jump = true; r.startJump(); this.state = 'idle'; this.cd = 1.4; }
   syncRider() {
     const r = this.rider; if (!r) return;
     // Let the hog drive the pair. A separate animation clock can move the
@@ -1424,6 +1423,7 @@ function loadStage(n: number) {
 }
 function stageText() {
   $('cleartext').textContent = stage.clearText; $('overtext').textContent = stage.overText;
+  $('overnote').textContent = inPit() ? '' : 'Continue from here. Your score starts again.';
   $('cont').textContent = inPit() ? 'TRY AGAIN' : 'CONTINUE';
   $('again').textContent = stage === STAGES.at(-1) ? 'PLAY AGAIN' : 'NEXT STAGE';
 }
@@ -1906,13 +1906,13 @@ function coach(dt: number) {
   const done:Record<Tip, boolean> = {
     attack: p.state === 'atk', dash: p.state === 'dash', barrel: p.state === 'toss', grab: p.state === 'throw',
     ride: !!p.mount, rise: p.quick, magic: p.state === 'magic', nova: p.state === 'nova', charge: p.state === 'charge' && p.charged,
-    shield: foes.some((f) => f.def.shield && f.open > 0), plate: foes.some((f) => f.crack > 0), priest: tip === 'priest' && tipT < 0.5,
+    shield: shownTips.has('shield') && foes.some((f) => f.def.shield && f.open > 0), plate: shownTips.has('plate') && foes.some((f) => f.crack > 0), priest: tip === 'priest' && tipT < 0.5,
   };
-  for (const id of TIPS) if (done[id] && !save.tips.includes(id)) { save.tips.push(id); writeSave(); if (tip === id) tipT = Math.min(tipT, 0.4); }
+  for (const id of TIPS) if (done[id] && !save.tips.includes(id)) { save.tips.push(id); writeSave(); if (tip === id) tipT = Math.min(tipT, Math.max(0.4, tipT - 2.5)); } // two seconds to read it
   // A grab is over in two seconds, so its tip cannot wait for another to finish.
   const urgent = p.state === 'grab' && tip !== 'grab';
   if (tip && !urgent) { if ((tipT -= dt) <= 0) { endTip(); tipGap = 3; } return; }
-  if (((tipGap -= dt) > 0 && !urgent) || !p.alive) return;
+  if (((tipGap -= dt) > 0 && !urgent) || !p.alive || (bannerT > 0 && !urgent)) return;
   const now:Record<Tip, boolean> = {
     attack: S.wave === 0 || near(110) > 0,
     grab: p.state === 'grab',
@@ -2214,6 +2214,20 @@ function drawCards(dt: number) {
   }
 }
 
+// Send the stage's fighters to the GPU at its start, so none of them stalls the frame it first appears in.
+function warmCast() {
+  const kinds = new Set([S.hero, 'gnasher', 'hollow']); // the last two answer the bosses' calls
+  for (const w of WAVES) for (const [kind] of w.spawn) kinds.add(kind);
+  if (kinds.has('rider') || kinds.has('brack')) kinds.add('hog');
+  const wanted = new Set(inPit() ? [] : [...kinds].flatMap((k) => k === 'rider' ? [] : [SHEETS[k], SHEETS[k].left]));
+  for (const base of new Set(Object.values(SHEETS))) for (const sheet of [base, base.left]) {
+    if (!sheet) continue;
+    const { source } = Object.values(sheet.anims)[0][0].texture;
+    source.autoGarbageCollect = !wanted.has(sheet); // the boss waits longer than Pixi's minute
+    if (wanted.has(sheet)) app.renderer.texture.initSource(source);
+  }
+}
+
 function clearWorld() {
   if (inPit() && player && S.mode === 'play' && net.role !== 'guest') pitScore(); // leaving mid-wave keeps the points
   cargo = containers(stage.cargo);
@@ -2244,6 +2258,7 @@ function startGame(from = 0) {
   save.hero = S.hero; writeSave();
   $('title').hidden = true; $('over').hidden = true; $('clear').hidden = true; $('bossbar').hidden = true;
   $('hudname').textContent = DEFS[S.hero].name ?? '';
+  warmCast();
   banner(stage.name, 2);
 }
 function addHero(kind: string, x: number, y: number, own = readLevels(null)) {
@@ -2282,6 +2297,7 @@ function nextStage() {
   benched = null;
   if (old) joinMate(old.kind, old.levels);
   $('clear').hidden = true; $('bossbar').hidden = true;
+  warmCast();
   banner(stage.name, 2);
 }
 // Open on the furthest saved fight, or on the first stage still to be cleared.
@@ -2372,8 +2388,8 @@ function update(dt: number) {
       // One swing per fall reaches a foe on the ground, at half strength. He still gets up.
       if (a instanceof Fighter && a.hero && a.state === 'atk' && t.team === 1 && t.state === 'down' && t.bounce && t.z === 0 && t.hp > 0 && !t.stomped && !t.def.boss
         && Math.abs(t.y - a.y) <= DEPTH && (t.x - a.x) * a.face > -8 && Math.abs(t.x - a.x) < 56) {
-        const dmg = Math.round(data.dmg * a.power * 0.5);
-        t.stomped = true; t.hp = Math.max(0, t.hp - dmg); addHit(true); S.score += Math.round(dmg * 10 * streak());
+        const blow = Math.round(data.dmg * a.power * 0.5), dmg = Math.max(0, blow - Math.max(0, t.ward));
+        t.ward = Math.max(0, t.ward - blow); t.stomped = true; t.hp = Math.max(0, t.hp - dmg); addHit(true); S.score += Math.round(dmg * 10 * streak());
         impact(t, a, t.x, t.y - 8, a.face, false, false);
       }
       if (t.team === a.team || !t.hittable || a.hitSet.has(t) || (a instanceof Hog && t === a.rider)) continue;
@@ -2381,8 +2397,8 @@ function update(dt: number) {
       if (Math.abs(t.y - a.y) > depth) continue;
       let hu = t.hurtBox();
       // Mordrake's whirl and charge strike everyone standing on the painted ground, whatever the height of
-      // the axe in that drawing. A jump clears them.
-      const sweep = a instanceof Hog ? a.state === 'charge' : a.def.boss && (a.state === 'bdash' || a.atkTag === 'heavy');
+      // the axe in that drawing. So does his level second swing. A jump clears them.
+      const sweep = a instanceof Hog ? a.state === 'charge' : a.def.boss && (a.state === 'bdash' || a.atkTag === 'heavy' || (a.atkTag === 'atk2' && a.sheet.name.startsWith('warlord')));
       if (sweep && !t.mount && t.z >= 30) continue;
       // A hero's weapon is measured in the foe's own lane. On screen a foe one step deeper is also drawn
       // higher or lower, and swings that were lined up used to pass over or under him.
@@ -2499,6 +2515,9 @@ function update(dt: number) {
       }
     } else {
       if (inPit() && target < S.camX) S.camX = Math.max(target, S.camX - 140 * dt); // the arena has no way on, so the view may turn back
+      // Whoever stands still, or is stuck, is shown the way again.
+      if (inPit() || section()?.lift || S.rest > 0 || foesLeft() || player.x > goX + 60) { goX = player.x; goWait = 0; }
+      else if ((goWait += dt) > 5) { goWait = 0; S.goT = 3; }
       if (target > S.camX) S.camX += Math.min(target - S.camX, Math.max(140, ...awake.map((h) => Math.abs(h.vx) * 1.2)) * dt); // keeps up with a runner
       // The way on opens once this part's fights are won. The lift arrives by itself.
       const s = section(), next = stage.sections?.[S.section + 1];
@@ -2518,6 +2537,8 @@ function update(dt: number) {
   if (S.goT > 0) S.goT -= dt;
   updateFx(dt);
 }
+let goX = 0, goWait = 0; // where the last step forward was, and how long ago
+const foesLeft = () => fighters.some((f) => f.team === 1 && f.alive);
 // From the fourth fight on foes arrive faster, and one more of them at once.
 const busier = (w: Wave) => S.wave > 2 && !w.boss && !w.intro;
 // Two heroes meet half as many foes again, and tougher bosses. Foes keep their health, so blows feel the same.
@@ -2541,7 +2562,7 @@ function pitCleared(n: number) {
   WAVES.push(pitWave(n + 1));
   const x = S.camX + (VW - thumbs) / 2, rec = record(emberPit.id);
   // One spare boar stays. The others trot off.
-  hogs.filter((h) => !h.rider && !h.dead && h.state === 'idle').slice(0, -1).forEach((h) => { h.state = 'flee'; h.t = 0; h.fleeDir = h.x < x ? -1 : 1; });
+  hogs.filter((h) => !h.rider && !h.dead && h.state === 'idle').slice(0, -1).forEach((h) => { h.state = 'flee'; h.t = 0; h.leaving = true; h.fleeDir = h.x < x ? -1 : 1; });
   dropItem('shard', x, 186);
   if (n % 3 === 0) {
     dropItem('meat', x + 40, 200); save.renown++;
@@ -2563,8 +2584,10 @@ function showResult() {
   const { rank, renown, newBest } = result = finishStage(save, record(stage.id), shared, stage.par, S.score - carried, player!.kind);
   writeSave();
   $('rank').textContent = rank;
-  $('stats').textContent = timeAndFalls(Math.round(run.time), run.falls) + (newBest ? ' · NEW BEST' : '');
-  $('earned').textContent = `+${renown} RENOWN`;
+  // Damage weighs most in the rank, so it is shown with the rest.
+  const notes = [newBest && 'NEW BEST', !run.full && 'CONTINUED: B AT MOST'].filter(Boolean).join(' · ');
+  $('stats').textContent = `${timeAndFalls(Math.round(run.time), run.falls)}\nHEALTH LOST ${Math.round(shared.taken * 100)}%${notes && '\n' + notes}`;
+  $('earned').textContent = `+${renown} RENOWN FOR UPGRADES`;
 }
 let result:{rank:string;renown:number} = { rank: '', renown: 0 };
 const timeAndFalls = (sec: number, falls: number) => `TIME ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} · FALLS ${falls}`;
@@ -2785,9 +2808,9 @@ function gameOver() {
   S.mode = 'over'; endTip(); sfx('over'); $('over').hidden = false; stageText();
   if (!inPit()) return;
   pitScore();
-  const held = S.wave, best = record(emberPit.id).reached;
-  $('overtext').textContent = `You held ${held} ${held === 1 ? 'wave' : 'waves'}. Your best is ${best}.`;
+  $('overtext').textContent = `${heldText(S.wave)} Your best is ${record(emberPit.id).reached}.`;
 }
+const heldText = (n: number) => `You held ${n} ${n === 1 ? 'wave' : 'waves'}.`;
 // One seat: whoever holds it keeps it, and the game is off the open list while it is taken.
 function seated() {
   const joined = netPeers().filter((p) => p.presence && p.presence.j && Array.isArray(p.presence.i));
@@ -2841,7 +2864,7 @@ function hostSend(dt: number) {
     h: hogs.map((h) => [h.id, r1(h.x), r1(h.y), h.face, HTAGS.indexOf(h.tag), h.spr.currentFrame, h.rider?.id ?? 0]),
     it: items.map((i) => [i.id, i.kind === 'shard' ? 0 : 1, r1(i.x), r1(i.y), r1(i.z), i.t > 14 ? 1 : 0]),
     ...(S.mode === 'clear' ? { rs: [result.rank, Math.round(run.time), run.falls, result.renown] } : {}),
-    cb: S.hits, e: evq, p: [player ? player.id : 0, mate ? mate.id : 0],
+    wv: S.wave, cb: S.hits, e: evq, p: [player ? player.id : 0, mate ? mate.id : 0],
   } });
 }
 
@@ -2871,7 +2894,7 @@ function guestReset() {
 // The guest shares the host's rank and is paid the same renown for it.
 function guestResult(rs: Snapshot['rs'], played: boolean) {
   const [rank, sec, falls, renown] = rs ?? ['', 0, 0, 0];
-  $('rank').textContent = rank; $('stats').textContent = rs ? timeAndFalls(sec, falls) : ''; $('earned').textContent = rs && played ? `+${renown} RENOWN` : '';
+  $('rank').textContent = rank; $('stats').textContent = rs ? timeAndFalls(sec, falls) : ''; $('earned').textContent = rs && played ? `+${renown} RENOWN FOR UPGRADES` : '';
   if (renown && played) { save.renown += Math.min(6, renown); writeSave(); drawTitle(); }
 }
 function guestApply(s: Snapshot) {
@@ -2886,6 +2909,7 @@ function guestApply(s: Snapshot) {
     $('title').hidden = S.mode !== 'title'; $('over').hidden = S.mode !== 'over'; $('clear').hidden = S.mode !== 'clear';
     if (S.mode !== 'play') guestMenu = false;
     if (S.mode === 'clear') { guestResult(s.rs, played); $('finalscore').textContent = String(s.sc).padStart(7, '0'); $('msg').hidden = true; }
+    if (S.mode === 'over' && inPit()) $('overtext').textContent = heldText(s.wv);
     if (S.mode !== 'play') $('bossbar').hidden = true;
     refreshNetUi();
   }
@@ -3005,8 +3029,9 @@ initNet(() => refreshNetUi());
 function downloadSheet(name: string) {
   const sh = SHEETS[name];
   const a = document.createElement('a');
-  if (!sh.canvas) return;
-  a.href = sh.canvas.toDataURL('image/png'); a.download = `${name}.png`; a.click();
+  const source = Object.values(sh.anims)[0][0].texture.source, copy = document.createElement('canvas');
+  copy.width = source.width; copy.height = source.height; copy.getContext('2d')!.drawImage(source.resource, 0, 0);
+  a.href = copy.toDataURL('image/png'); a.download = `${name}.png`; a.click();
   const b = document.createElement('a');
   b.href = URL.createObjectURL(new Blob([JSON.stringify(sh.json, null, 1)], { type: 'application/json' })); b.download = `${name}.json`; b.click();
 }

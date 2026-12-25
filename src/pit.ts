@@ -36,5 +36,5 @@ export const emberPit: Stage = {
   wheels: [], flags: [150,430,710],
   cargo: [['barrel',210,166],['jar',330,224,'shard'],['crate',430,164,'meat'],['jar',530,224,'shard'],['barrel',650,166],['barrel',430,226]],
   pools: [],
-  vents: [{ x: 270, y: 196, rx: 34, ry: 12, wait: 6 }, { x: 590, y: 196, rx: 34, ry: 12, wait: 8 }],
+  vents: [{ x: 270, y: 196, rx: 34, ry: 12, wait: 6 }, { x: 470, y: 196, rx: 34, ry: 12, wait: 3.6 }],
 };

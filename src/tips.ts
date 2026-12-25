@@ -14,8 +14,8 @@ export function tipText(tip: Tip, device: keyof typeof BUTTONS) {
     plate: 'LURE HIM ONTO A GRATE, OR THROW A BARREL AT HIM',
     priest: 'THE PRIEST WARDS AND RAISES THE OTHERS. HIT HIM TO STOP IT',
     nova: `SURROUNDED? ${magic} WITHOUT SHARDS COSTS HEALTH`,
-    magic: `${magic} SPENDS YOUR SHARDS ON EVERY FOE`,
+    magic: `${magic} SPENDS YOUR SHARDS TO HIT EVERY FOE`,
     dash: `${run}, THEN ${atk} TO DASH`,
-    charge: `HOLD ${atk} AFTER A SWING TO CHARGE A HEAVY BLOW`,
+    charge: `TAP ${atk}, THEN HOLD IT: HEAVY BLOW`,
   }[tip];
 }

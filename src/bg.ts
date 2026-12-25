@@ -76,6 +76,7 @@ let current=outdoor, look:Look='sunset';
 export function setLook(name:Look) {
   look=name;
   current=looks[name]??=make[name]();
+  if(name==='hall')looks.dawn??=make.dawn(); // the sun rises in the middle of a fight
 }
 // Stone floors have no grass along the road.
 export const indoors=()=>look!=='sunset'&&look!=='moonlit';

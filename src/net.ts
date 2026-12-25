@@ -21,6 +21,7 @@ export interface Snapshot {
   se:number; dw:number; rg:[x:number,y:number,t:number][]; // section, dawn, falling embers
   pr:[priest:number,target:number][];
   vt:number[]; // where each vent is in its cycle, in tenths of a second
+  wv:number; // fights won
   n:number; c:number; m:number; sc:number; l:number; sh:number; go:number; pz:number; w:number; b:number;
   mk:0|[number,number,number,number,number];
   f:[id:number,kind:number,x:number,y:number,z:number,face:number,tag:number,frame:number,hp:number,flags:number,charge:number][];

@@ -24,7 +24,7 @@ interface FrameBoxes {
   shadows?:Texture[]; gem?:{x:number;h:number};
 }
 export interface Sheet {
-  name:string; json:Atlas; canvas:HTMLCanvasElement|null; left:Sheet|null;
+  name:string; json:Atlas; left:Sheet|null;
   anims:Record<string,{texture:Texture;time:number}[]>; boxes:Record<string,FrameBoxes[]>;
 }
 // ------------------------------------------------------------------------- effects
@@ -143,9 +143,9 @@ const ART = Object.fromEntries(Object.entries(art).map(([file,json]) => [
 ]));
 // The opposite profile is a separate sheet. The title only needs the first one.
 export async function loadLeft(sheet:Sheet) {
-  if (ART[sheet.name+'-left']) sheet.left = await loadSheet(sheet.name+'-left', false);
+  if (ART[sheet.name+'-left']) sheet.left = await loadSheet(sheet.name+'-left');
 }
-export async function loadSheet(name:string, includeCanvas = true): Promise<Sheet> {
+export async function loadSheet(name:string): Promise<Sheet> {
   let json:Atlas|undefined, texture:Texture|undefined;
   if (import.meta.env.DEV) {
     // drop public/assets/<name>.json + .png in (exported from Aseprite) to replace the placeholder
@@ -158,13 +158,7 @@ export async function loadSheet(name:string, includeCanvas = true): Promise<Shee
     json = ART[name].json;
     texture = Texture.from(await loadImage(ART[name].url));
   }
-  let canvas = null;
-  if (texture && includeCanvas) {
-    canvas=document.createElement('canvas');
-    canvas.width=texture.width;canvas.height=texture.height;
-    canvas.getContext('2d')!.drawImage(texture.source.resource,0,0);
-  }
-  if (!json) { const g = generateSheet(name); json = g.json; canvas = g.canvas; texture = Texture.from(g.canvas); }
+  if (!json) { const g = generateSheet(name); json = g.json; texture = Texture.from(g.canvas); }
   if(!texture) throw Error('Missing texture for '+name);
   texture.source.scaleMode = 'nearest';
   const keys = Object.keys(json.frames);
@@ -214,5 +208,5 @@ export async function loadSheet(name:string, includeCanvas = true): Promise<Shee
       boxes[tag.name].push({ shadows, hurt: rel(sliceAt('hurt', i)), hit: rel(sliceAt('hit', i)), seat: rel(sliceAt('seat', i), true), rein: rel(sliceAt('rein', i), true), gem: json.meta.gems?.[i] });
     }
   }
-  return { name, anims, boxes, json, canvas, left: null };
+  return { name, anims, boxes, json, left: null };
 }

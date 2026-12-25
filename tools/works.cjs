@@ -55,10 +55,10 @@ await p.evaluate(()=>{
   // Grell: a quarter of the damage until a vent or barrel cracks him, and all of it at the end.
   const hit=(e,data)=>{const was=e.hp;e.inv=0;e.takeHit({team:0,face:1,x:e.x-40,y:e.y},data,e.x,e.y-40);return was-e.hp};
   begin(); const m=foe('grell',420);
-  test(hit(m,{dmg:20,down:1,big:1})===5&&m.state!=='down','plated');
+  test(hit(m,{dmg:20,down:1,big:1})===8&&m.state!=='down','plated');
   test(hit(m,{dmg:28,pierce:true,crack:true})===28&&!m.plated,'a barrel cracks it');
   test(hit(m,{dmg:20})===20,'soft while cracked'); m.stagger=0;
-  g.sim(6.5); test(m.plated&&hit(m,{dmg:20})===5,'closes again');
+  g.sim(6.5); test(m.plated&&hit(m,{dmg:20})===8,'closes again');
   g.vents[0].t=4.25; Object.assign(m,{x:g.vents[0].x,y:g.vents[0].y}); g.sim(.4); test(!m.plated,'a vent cracks it');
   begin(); const n=g.spawn('grell',1); Object.assign(n,{x:420,y:200,entered:true}); n.ai.cd=9; g.god();
   n.hp=n.def.hp*.5; g.sim(2); test(n.ai.phase===1,'second phase');
