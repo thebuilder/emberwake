@@ -1,7 +1,7 @@
 // Draws the floor's set pieces, in the colours of whatever road they lie on.
-import { Container, Graphics, Sprite, Texture, TilingSprite } from 'pixi.js';
-import { HORIZON, FRONT } from './bg.ts';
-import { edgeAt, floorAt, riftMid, stepsAt, TREAD, type Belt, type Rift, type Terrace } from './ground.ts';
+import { Sprite, Texture } from 'pixi.js';
+import { HORIZON, FRONT, prop } from './bg.ts';
+import { edgeAt, floorAt, stepsAt, TREAD, type Rift, type Terrace } from './ground.ts';
 
 const DEEP = FRONT + 24 - HORIZON; // from the back of the road to well behind the front bank
 function canvas(w:number, h:number, paint:(g:CanvasRenderingContext2D) => void) {
@@ -11,30 +11,11 @@ function canvas(w:number, h:number, paint:(g:CanvasRenderingContext2D) => void) 
   return t;
 }
 const noise = (n:number) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
-const rough = (y:number, seed:number) => { const k = Math.floor(y / 5), f = y / 5 - k; return (noise(k + seed) * (1 - f) + noise(k + 1 + seed) * f - .5) * 9; };
 
-// The drop shows its far wall on the left, where the light falls, and an overhang on the right.
+// Painted. The picture's opening is centred on the lane at 194 and leans as far as the rule does.
+const RIFT_MID = 78;
 export function riftArt(r:Rift) {
-  const reach = r.half + 44, left = Math.round(r.x - reach - Math.abs(r.lean) * 50), w = Math.round(reach * 2 + Math.abs(r.lean) * 100);
-  const t = canvas(w, DEEP, g => {
-    const dot = (x:number, y:number, c:string) => { g.fillStyle = c; g.fillRect(Math.round(x), y, 1, 1); };
-    for (let y = 0; y < DEEP; y++) {
-      const mid = riftMid(r, y + HORIZON) - left, a = Math.round(mid - r.half + rough(y, 3)), b = Math.round(mid + r.half + rough(y, 71));
-      for (let x = a; x <= b; x++) {
-        const dl = x - a, dr = b - x, seam = noise(Math.floor((y + dl * .8) / 6) * 7 + Math.floor(dl / 5)) > .55;
-        dot(x, y, dl < 2 ? '#d09a78' : dl < 5 ? '#7a4a48' : dl < 12 ? (seam ? '#4a2a34' : '#5c3640') : dl < 19 ? (seam ? '#241320' : '#301a28')
-          : dr < 1 ? '#a87862' : dr < 4 ? '#1c0c16' : '#080308');
-      }
-      // Broken earth beside the edge.
-      for (const [edge, side] of [[a, -1], [b, 1]]) for (let k = 1; k < 6; k++) if (noise(y * 3.1 + k * 17 + side) > .45 + k * .1) dot(edge + side * k, y, noise(y + k) > .5 ? '#3a2028' : '#8c6050');
-    }
-    // Hairline cracks run out from it.
-    for (let i = 0; i < 9; i++) {
-      const side = i % 2 ? 1 : -1; let y = 10 + i * 11, x = riftMid(r, y + HORIZON) - left + side * (r.half + 1);
-      for (let k = 0; k < 14 + noise(i) * 24 && y > 0 && y < DEEP - 1; k++) { dot(x, Math.floor(y), '#1c0c16'); if (k < 9) dot(x, Math.floor(y) + 1, '#2c1620'); x += side; y += (noise(i * 31 + k) - .5) * 1.8; }
-    }
-  });
-  const s = new Sprite(t); s.position.set(left, HORIZON);
+  const s = new Sprite(prop('crevice')); s.position.set(Math.round(r.x - RIFT_MID), HORIZON);
   return s;
 }
 
@@ -66,27 +47,4 @@ export function terraceArt(t:Terrace, road:Texture, origin:number) {
   });
   const s = new Sprite(texture); s.position.set(left, HORIZON - up);
   return s;
-}
-
-// Iron slats between two rails. The arrows on the slats point the way it runs.
-export const SLAT = 26;
-export function beltArt(b:Belt) {
-  const h = b.bottom - b.top, w = b.to - b.from, dir = Math.sign(b.speed);
-  const slats = canvas(SLAT, h, g => {
-    for (let y = 0; y < h; y++) for (let x = 0; x < SLAT; x++) {
-      const at = dir > 0 ? x : SLAT - 1 - x, arrow = at - 7 + Math.abs(y - h / 2) * .8;
-      g.fillStyle = x % 13 === 0 ? '#0e070e' : x % 13 === 1 ? '#7a6068' : Math.abs(y - h / 2) < 9 && arrow > 6 && arrow < 11 ? '#b06a2c' : (x * 5 + y * 3) % 11 ? '#3c2a36' : '#483440';
-      g.fillRect(x, y, 1, 1);
-    }
-  });
-  const out = new Container(), run = new TilingSprite({ texture: slats, x: b.from, y: b.top, width: w, height: h });
-  const rails = new Graphics();
-  for (const y of [b.top - 4, b.bottom]) {
-    rails.rect(b.from - 5, y, w + 10, 5).fill(0x1a0f18).rect(b.from - 4, y, w + 8, 2).fill(0x8e7078);
-    for (let x = b.from + 4; x < b.to; x += 22) rails.rect(x, y + 1, 2, 2).fill(0xe0a050);
-  }
-  // It comes out from under the floor at one end and goes back at the other.
-  for (const x of [b.from - 5, b.to - 3]) rails.rect(x, b.top - 4, 8, h + 9).fill(0x1a0f18).rect(x + 2, b.top - 2, 2, h + 5).fill(0x8e7078);
-  out.addChild(run, rails);
-  return { out, run };
 }

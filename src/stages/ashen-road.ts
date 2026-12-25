@@ -33,7 +33,7 @@ export const ashenRoad:Stage = {
     ['crate',2250,176,'meat'], ['barrel',2480,222],
   ],
   // The road has split open here. Foes leap it one by one, and a good blow sends them down it.
-  rifts: [{ x: 1590, half: 23, lean: -.32 }],
+  rifts: [{ x: 1590, half: 23, lean: -.5 }],
   pools: [],
   vents: [],
 };

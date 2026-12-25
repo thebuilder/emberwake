@@ -1,4 +1,4 @@
-// Browser checks for the set pieces: the crevice, the terrace, belts and chandeliers. Build first, then run node tools/floors.cjs.
+// Browser checks for the set pieces: the crevice, the terrace, forge hammers and chandeliers. Build first, then run node tools/floors.cjs.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const {serveDist}=require('./serve-dist.cjs');
@@ -28,6 +28,10 @@ await p.evaluate(()=>{
   const foe=(kind,x,y,more={})=>Object.assign(g.spawn(kind,1),{x,y,entered:true},more);
   const tough=()=>{g.player.def={...g.player.def,hp:9999};g.player.hp=9999};
 
+  // Running on from the far edge of a fight, the hero must not outpace the view and carry the next fight along the road.
+  g.start('sirra',0); g.warp(190); g.S.paused=true; g.S.wave=1; g.player.x=g.S.camX+520; let met=0;
+  g.sim(5,(i,k)=>{i.run=true;k.KeyD=true;if(g.S.lock!==null&&!met)met=g.player.x}); test(met>0&&met<720,'the second fight begins at '+met);
+
   // The crevice: walking stops at the bank, and every hero clears it with a walking jump.
   begin(0,3,1530); walk(1); g.sim(1.5); test(g.player.x<1575&&g.player.hp===100,'walked into the crevice');
   for(const hero of ['vael','torvin','sirra','maelis']){
@@ -53,9 +57,10 @@ await p.evaluate(()=>{
   begin(3,1,1040); tough(); for(const kind of ['gnasher','hollow','ironjaw','bulwark']){const f=foe(kind,1290,190); let up=false;for(let i=0;i<48&&!up;i++){g.sim(.25);up=!f.low}test(up,kind+' did not climb');f.gone=true;g.sim(.02)}
   begin(3,1,1000); e=foe('ironjaw',1150,194,{ai:null}); g.sim(.02); e.knockdown(1,1); g.sim(2); test(e.low&&e.hp===e.def.hp-8,'thrown off the edge');
 
-  // Belts carry the living, the fallen and what they drop.
-  begin(2,2,1500,210); const x=g.player.x; g.sim(1); test(Math.abs(g.player.x-x+46)<2,'the belt moves him '+(g.player.x-x));
-  begin(2,2,1500,172); const still=g.player.x; g.sim(1); test(g.player.x===still,'the far half stands still');
+  // A forge hammer: time to step off, then it floors whoever is left, breaks plate, and stands in the way while it is down.
+  begin(2,2,1480,196); const h=g.hammers[0]; h.t=2.5; let e3=foe('ironjaw',1470,200,{ai:null}), e4=foe('bulwark',1540,196,{ai:null});
+  g.sim(.7); test(g.player.hp===100,'it warns first'); g.sim(.6); test(g.player.hp===80&&e3.hp===e3.def.hp-40&&e4.hp===e4.def.hp,'it strikes what is under it '+g.player.hp);
+  begin(2,2,1400,196); g.hammers[0].t=3.6; walk(1); g.sim(.4); test(g.player.x<=1480-45,'nobody walks through the head '+g.player.x);
 
   const fight=()=>{g.S.wave=2;g.S.lock=g.S.camX};
   // Loose boars: painted first, over one half of the road, and they trample foes as well.
@@ -87,6 +92,6 @@ await host.evaluate(()=>{__game.lamps[1].t=0});
 await guest.bringToFront();
 await guest.waitForFunction(()=>__game.stage.id==='pit'&&__game.lamps[1].t>.7&&__game.lamps[0].t===-1);
 assert.deepEqual(errors,[]);
-console.log('crevice, terrace, belts, chandeliers and co-op passed');
+console.log('crevice, terrace, hammers, chandeliers and co-op passed');
 } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exit(1)});

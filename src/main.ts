@@ -3,8 +3,8 @@ import { BOSS_EVERY, emberPit, pitStrength, pitWave } from './pit.ts';
 import type { Wave } from './stages/index.ts';
 import { poolAt, poolStep, climbOut } from './pools.ts';
 import { Water } from './water.ts';
-import { riftAt, riftStep, riftBank, riftMid, boarLeap, floorAt, edgeAt, FALL, beltAt, lamps, tickLamp, lampDown, lampHeight, underLamp, LAMP, type Lamp } from './ground.ts';
-import { riftArt, terraceArt, beltArt, SLAT } from './ground-art.ts';
+import { riftAt, riftStep, riftBank, riftMid, boarLeap, floorAt, edgeAt, FALL, hammers, tickHammer, hammerPhase, hammerHeight, underHammer, hammerStep, HAMMER, lamps, tickLamp, lampDown, lampHeight, underLamp, LAMP, type Lamp } from './ground.ts';
+import { riftArt, terraceArt } from './ground-art.ts';
 import { looseArrow, flyArrow, ARROW } from './arrow.ts';
 import type { Arrow } from './arrow.ts';
 import { deckOf, offDeck } from './lift.ts';
@@ -281,13 +281,10 @@ function setScenery() {
 }
 const waters:Water[]=[];
 // The floor's set pieces. The terrace is cut from the road, so it follows the section's colours.
-const slats:{run:TilingSprite;speed:number}[]=[];
 function setRelief() {
-  slats.length=0;
   for(const o of relief.removeChildren())o.destroy({children:true});
   for(const t of stage.terraces??[])relief.addChild(terraceArt(t,BG.road(),-100));
   for(const r of stage.rifts??[])relief.addChild(riftArt(r));
-  for(const b of stage.belts??[]){ const {out,run}=beltArt(b); relief.addChild(out); slats.push({run,speed:b.speed}); }
 }
 const rifts=()=>stage.rifts??[], floor=(x:number,y:number)=>stage.terraces ? floorAt(stage.terraces,x,y) : 0;
 // Things are placed as if the road were flat. Just before the picture is drawn, whatever stands on a terrace is lifted onto it.
@@ -1460,7 +1457,7 @@ function loadStage(n: number) {
   if (stage === ROADS[n]) return;
   stage = ROADS[n]; STAGE = stage.length; WAVES = stage.waves;
   for (const {sprite, shadow} of cargoArt) { sprite.destroy(); shadow.destroy(); }
-  cargo = containers(stage.cargo); cargoArt = cargoSprites(); forgeVents = vents(stage.vents); hung = lamps(stage.lamps ?? []); herd = null;
+  cargo = containers(stage.cargo); cargoArt = cargoSprites(); forgeVents = vents(stage.vents); hung = lamps(stage.lamps ?? []); forging = hammers(stage.hammers ?? []); herd = null;
   dressStage(); stageText();
 }
 function stageText() {
@@ -1681,6 +1678,45 @@ function updateLamps(dt: number) {
       f.takeHit({ team: -1, face: Math.sign(f.x - l.x) || 1, x: l.x, y: l.y }, { dmg: f.hero ? 18 : LAMP.dmg, down: 1, big: 1, pierce: true, crack: true }, f.x, f.y - f.z - 30);
   }
 }
+// The forge's great hammers. They strike friend and foe, and a blow from one cracks plate.
+let forging = hammers(stage.hammers ?? []);
+function updateHammers(dt: number) {
+  for (const h of forging) {
+    const phase = tickHammer(h, dt), seen = h.x > S.camX - 40 && h.x < S.camX + VW + 40;
+    if (phase === 'creak' && seen) sfx('warn');
+    if (phase === 'rest') {
+      if (seen) {
+        shake(8); sfx('boom'); sfx('clang');
+        for (const k of [-1, 1]) { fx('dust', h.x + k * 40, h.y, { front: false }); for (let i = 0; i < 9; i++) spark(h.x + k * 36, h.y - 4, k * rand(40, 170), rand(-150, -30), i % 3 ? 0xffa040 : 0xffe0a0, rand(0.3, 0.6), 2, 420, h.y + rand(-4, 8)); }
+      }
+      smashNear({ team: -1, face: 1, x: h.x, y: h.y }, h.x, h.y, HAMMER.rx * 0.6, HAMMER.ry * 0.7);
+      if (S.mode === 'play') for (const f of [...fighters]) if (f.hittable && underHammer(h, f.x, f.y))
+        f.takeHit({ team: -1, face: Math.sign(f.x - h.x) || 1, x: h.x, y: h.y }, { dmg: f.hero ? 20 : HAMMER.dmg, down: 1, big: 1, pierce: true, crack: true }, f.x, f.y - f.z - 30);
+    }
+  }
+  if (forging.length) for (const f of fighters) if (f.z < 40 && !['down', 'dead', 'held'].includes(f.state)) hammerStep(forging, f.mount ?? f);
+}
+const forgeRigs: { head: Sprite; bed: Sprite; chain: Graphics; ring: Graphics }[] = [];
+function drawHammers() {
+  while (forgeRigs.length > forging.length) for (const o of Object.values(forgeRigs.pop()!)) o.destroy();
+  forging.forEach((h, i) => {
+    const r = forgeRigs[i] ??= { bed: relief.parent!.addChildAt(new Sprite(BG.prop('bed')), relief.parent!.getChildIndex(relief) + 1), ring: shadows.addChild(new Graphics()), head: actors.addChild(new Sprite(BG.prop('hammer'))), chain: actors.addChild(new Graphics()) };
+    const phase = hammerPhase(h), up = Math.round(hammerHeight(h)), shiver = phase === 'creak' ? Math.floor(h.t * 30) % 2 * 2 - 1 : 0;
+    for (const o of Object.values(r)) o.visible = S.mode !== 'title';
+    r.bed.anchor.set(0.5, 0.3); r.bed.position.set(h.x, h.y);
+    r.head.anchor.set(0.5, 1); r.head.position.set(h.x + shiver, h.y - up + 6); r.head.zIndex = h.y + 4;
+    const top = h.y - up + 6 - r.head.height;
+    r.chain.clear(); r.chain.zIndex = h.y + 3.9;
+    // Links reach up out of sight.
+    for (let y = top + 6, k = 0; y > -BG.OFFSET - 200; y -= 7, k++) {
+      if (k % 2) r.chain.rect(h.x + shiver - 2, y - 7, 4, 9).fill(0x120a10).rect(h.x + shiver - 1, y - 6, 2, 7).fill(0x8a6a5c);
+      else r.chain.roundRect(h.x + shiver - 5, y - 8, 10, 10, 4).fill(0x120a10).roundRect(h.x + shiver - 4, y - 7, 8, 8, 3).stroke({ width: 2, color: 0x6a5058 });
+    }
+    r.ring.clear();
+    if (phase === 'creak' || phase === 'fall') { const hot = Math.floor(h.t * 14) % 2; r.ring.ellipse(h.x, h.y, HAMMER.rx, HAMMER.ry).fill({ color: 0xff2a1a, alpha: hot ? 0.35 : 0.2 }).stroke({ width: 2, color: 0xffb08a, alpha: hot ? 1 : 0.6 }); }
+    else if (up) r.ring.ellipse(h.x, h.y, HAMMER.rx * 0.9, HAMMER.ry * 0.9).fill({ color: 0x08040c, alpha: 0.45 - 0.25 * up / HAMMER.high });
+  });
+}
 type Rig = { lamp: Sprite; winch: Sprite; rope: Graphics; ring: Graphics; of: Lamp[] };
 const rigs: Rig[] = [];
 function drawLamps() {
@@ -1706,9 +1742,9 @@ function drawLamps() {
   });
 }
 
-// ------------------------------------------------------------------ steps, edges, gaps and belts
+// ------------------------------------------------------------------ steps, edges and gaps
 // Whoever crosses a terrace's edge drops, and whoever comes at it from below has to be in the air above it.
-function footing(f: Fighter, dt: number) {
+function footing(f: Fighter) {
   const t = stage.terraces?.find((t) => f.x > t.from - 60);
   const edge = t ? edgeAt(t, f.y) : 0;
   if (t && Math.abs(f.x - edge) > 60) f.low = f.x > edge;
@@ -1728,8 +1764,6 @@ function footing(f: Fighter, dt: number) {
       else { f.x = edge + 1; if (f.state === 'jump' || f.state === 'down') f.vx = 0; }
     }
   }
-  const b = stage.belts && f.z === 0 && !f.mount && f.state !== 'held' && beltAt(stage.belts, f.x, f.y);
-  if (b) f.x = f.entered && f.state !== 'dead' ? clamp(f.x + b.speed * dt, S.camX + 18, arenaR() - 18) : f.x + b.speed * dt;
 }
 // A foe with a gap or an edge between him and where he is going leaps it.
 function leapAcross(f: Fighter) {
@@ -1740,9 +1774,6 @@ function leapAcross(f: Fighter) {
   if (gap) return go((riftMid(gap, f.y) - f.x) * dir + gap.half + 14);
   const t = stage.terraces?.find((t) => f.low && dir < 0 && f.x - edgeAt(t, f.y) < 9);
   if (t) go(34);
-}
-function drawFloor() {
-  for (const { run, speed } of slats) run.tilePosition.x = Math.round(S.time * speed) % SLAT;
 }
 // lingering effects: hex (damage over time that feeds the witch), slow, paralysis, stone skin
 function status(f: Fighter, dt: number) {
@@ -2453,7 +2484,7 @@ function clearWorld() {
   for (const h of hogs) { h.destroy(); } hogs.length = 0;
   for (const it of items) removePickup(it); items.length = 0;
   for (const s of fxs) s.destroy(); fxs.length = 0; timers.length = 0;
-  bolts.length = 0; arrows.length = 0; S.rings.length = 0; forgeVents = vents(stage.vents); hung = lamps(stage.lamps ?? []);
+  bolts.length = 0; arrows.length = 0; S.rings.length = 0; forgeVents = vents(stage.vents); hung = lamps(stage.lamps ?? []); forging = hammers(stage.hammers ?? []);
 }
 // from: the fight to continue at, 0 for a fresh run
 function startGame(from = 0) {
@@ -2582,8 +2613,8 @@ function update(dt: number) {
   updateVents(dt);
   updateLamps(dt);
   updateHerd(dt);
-  if (stage.terraces || stage.belts) { for (const f of fighters) footing(f, dt); }
-  if (stage.belts) for (const it of items) if (it.z === 0) it.x += (beltAt(stage.belts, it.x, it.y)?.speed ?? 0) * dt;
+  if (stage.terraces) for (const f of fighters) footing(f);
+  updateHammers(dt);
   updateRings(dt);
   if (S.rest > 0) S.rest -= dt;
   updateCargo(dt);
@@ -2740,7 +2771,9 @@ function update(dt: number) {
       // Whoever stands still, or is stuck, is shown the way again.
       if (inPit() || section()?.lift || S.rest > 0 || foesLeft() || player.x > goX + 60) { goX = player.x; goWait = 0; }
       else if ((goWait += dt) > 5) { goWait = 0; S.goT = 3; }
-      if (target > S.camX) S.camX += Math.min(target - S.camX, Math.max(140, ...awake.map((h) => Math.abs(h.vx) * 1.2)) * dt); // keeps up with a runner
+      // Keeps up with a runner, and closes a gap quickly. Whoever ran on from the far edge of a fight used to
+      // outpace it, and the next fight, which waits for the view, began hundreds of steps too late.
+      if (target > S.camX) S.camX += Math.min(target - S.camX, (Math.max(140, ...awake.map((h) => Math.abs(h.vx) * 1.2)) + (target - S.camX) * 3) * dt);
       // The way on opens once this part's fights are won. The lift arrives by itself.
       const s = section(), next = stage.sections?.[S.section + 1];
       if (s && next && (!w || w.at >= s.to) && (S.leave > 0 || s.lift || up.some((h) => h.x > s.to - 40))) {
@@ -2953,8 +2986,7 @@ function render(dt: number) {
   drawCargo();
   drawArrows();
   drawVents();
-  drawFloor();
-  drawLamps();
+  drawLamps(); drawHammers();
   drawWaters();
   drawWards();
   for (const f of fighters) f.sync();
@@ -3137,7 +3169,7 @@ function hostSend(dt: number) {
   const m = S.mark;
   netSend({ s: {
     cargo: packCargo(cargo),
-    st: ROADS.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir, r1(a.left)]), vt: forgeVents.map((v) => r1(v.t * 10)), lp: hung.map((l) => r1(l.t * 20)), hd: herd && herd.t >= 0 ? [r1(herd.t * 20), herd.pass % 2] : 0,
+    st: ROADS.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir, r1(a.left)]), vt: forgeVents.map((v) => r1(v.t * 10)), lp: hung.map((l) => r1(l.t * 20)), hm: forging.map((h) => r1(h.t * 20)), hd: herd && herd.t >= 0 ? [r1(herd.t * 20), herd.pass % 2] : 0,
     se: S.section, dw: S.dawn ? 1 : 0, rg: S.rings.map((r) => [r1(r.x), r1(r.y), r1(r.t * 100)]), pr: fighters.filter((f) => f.state === 'chant' && f.prayer).map((f) => [f.id, f.prayer!.id]),
     n: ++snapN, c: r1(S.camX), m: MODES.indexOf(S.mode), sc: S.score, l: S.lives, sh: S.shards, go: S.goT > 0 ? 1 : 0, pz: S.paused ? 1 : 0, w: VW,
     b: S.boss ? S.boss.id : 0,
@@ -3232,6 +3264,7 @@ function guestApply(s: Snapshot) {
   for (const [x, y, dir, left] of s.ar || []) arrows.push({ x, y, dir, left, dmg: 0, team: 1 });
   S.rings = (s.rg || []).map(([x, y, t]) => ({ x, y, t: t / 100 }));
   s.vt?.forEach((t, i) => { if (forgeVents[i]) forgeVents[i].t = t / 10; });
+  s.hm?.forEach((t, i) => { if (forging[i]) forging[i].t = t / 20; });
   s.lp?.forEach((t, i) => { if (hung[i]) hung[i].t = t / 20; });
   const seenI = new Set();
   for (const [id, k, x, y, z, blink] of s.it || []) {
@@ -3323,7 +3356,7 @@ function downloadSheet(name: string) {
 const debugGame = {
   S, fighters, hogs, items, fxs, get cargo(){ return cargo; }, get herd(){ return herd; }, SHEETS, heroes, bolts, net, get player() { return player; }, get mate() { return mate; },
   start: (h = 'vael', n = 0) => { S.hero = h; pickStage(n); startGame(); },
-  get stage() { return stage; }, arrows, get vents() { return forgeVents; }, waters, get lamps() { return hung; },
+  get stage() { return stage; }, arrows, get vents() { return forgeVents; }, waters, get lamps() { return hung; }, get hammers() { return forging; },
   sim(sec:number, inputFn?:(buttons:typeof input,keys:Record<string,boolean>,time:number)=>void) { setBackDown(); for (let t = 0; t < sec; t += 1 / 120) { if (inputFn) inputFn(input, keys, t); update(1 / 120); } render(0); },
   spawn, boxes: (v = true) => (showBoxes = v), exportSheet: downloadSheet,
   warp(x:number) { if(!player)return; player.x = x; S.section = Math.max(0, stage.sections?.findIndex((s) => x < s.to) ?? 0); setScenery(); S.camX = camClamp(x - VW * 0.42); while (WAVES[S.wave] && WAVES[S.wave].at < x - 1) S.wave++; },

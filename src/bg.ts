@@ -111,6 +111,7 @@ type Prop=keyof typeof rects|keyof typeof stageRects;
 // Things to hit or pick up keep their own colours in every stage.
 export function prop(name:Prop, scenery=false) {
   const later=name in stageRects;
+  if(later && !art) return Texture.EMPTY; // still loading behind the title
   const from=later ? art!.props : scenery ? current.atlas : atlas, key=name+from.uid;
   if(!props.has(key)) props.set(key,new Texture({
     source:from.source,frame:new Rectangle(...(later ? stageRects[name as keyof typeof stageRects] : rects[name as keyof typeof rects]))
