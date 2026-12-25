@@ -228,7 +228,7 @@ for(const [name,cfg] of Object.entries(recruits)){
   const png=read('src/art/arcade/'+name+'.png'), list=Object.values(frames);
   const slice=(key,i)=>meta.slices.find(s=>s.name===key).keys[i].bounds;
   const tag=t=>meta.frameTags.find(a=>a.name===t);
-  const distinct={idle:1,walk:4,run:6,sidestep:3,atk1:4,hurt:3,down:6,death:3,getup:4,held:1,charge:1,land:2,jump:1,fall:1,magic:1};
+  const distinct={idle:1,walk:8,run:8,sidestep:4,atk1:4,hurt:3,down:6,death:3,getup:4,held:1,charge:1,land:2,jump:1,fall:1,magic:1};
   for(const [t,least] of Object.entries(distinct)){
     assert.ok(tag(t),name+' is missing '+t);
     const poses=new Set(list.slice(tag(t).from,tag(t).to+1).map(f=>f.frame.x+','+f.frame.y));
