@@ -5,7 +5,9 @@ const {read,key,blank}=require('./pixels.cjs');
 module.exports=function extract(name,cols=name==='hog'?4:5,rows=name==='hog'?3:5){
   // The turquoise armour on the grip studies has a stronger green channel.
   const ratio=['left-guard','forward-grip','sirra-pike','sirra-walk','sirra-run','sirra-strike','sirra-air','sirra-hit','heroes-collapse','knights-mount','depth','depth-left','left-air','sirra-swing'].includes(name)?2.6:1.25;
-  const image=key(read(__dirname+'/source/'+name+'.png'),ratio);
+  const file=read(__dirname+'/source/'+name+'.png');
+  // Green cloth cannot sit on a green screen, so some studies come cut out.
+  const image=file.data[3]?key(file,ratio):file;
   const {width:w,height:h,data}=image;
   const seen=new Uint8Array(w*h), todo=new Int32Array(w*h), groups=[];
   for(let n=0;n<seen.length;n++){

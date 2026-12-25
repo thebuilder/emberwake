@@ -75,4 +75,4 @@ function swings(name,views){
     });
   }
 }
-module.exports={swings,strides,ankle};
+module.exports={swings,strides,ankle,stance};

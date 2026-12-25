@@ -221,4 +221,30 @@ for(const name of Object.keys(cast))for(const face of left[name]?[1,-1]:[1]){
     });
   }
 }
+// Recruits have one profile and borrow their boxes, so check the art against them.
+const {recruits}=require('./recruits.cjs');
+for(const [name,cfg] of Object.entries(recruits)){
+  const {frames,meta}=require('../../src/art/arcade/'+name+'.json');
+  const png=read('src/art/arcade/'+name+'.png'), list=Object.values(frames);
+  const slice=(key,i)=>meta.slices.find(s=>s.name===key).keys[i].bounds;
+  const tag=t=>meta.frameTags.find(a=>a.name===t);
+  const distinct={idle:1,walk:4,run:6,sidestep:3,atk1:4,hurt:3,down:6,death:3,getup:4,held:1,charge:1,land:2,jump:1,fall:1,magic:1};
+  for(const [t,least] of Object.entries(distinct)){
+    assert.ok(tag(t),name+' is missing '+t);
+    const poses=new Set(list.slice(tag(t).from,tag(t).to+1).map(f=>f.frame.x+','+f.frame.y));
+    assert.ok(poses.size>=least,name+' '+t+' needs distinct poses');
+  }
+  for(const {name:t,from,to} of meta.frameTags)for(let i=from;i<=to;i++){
+    const {x,y,w,h}=list[i].frame, pivot=slice('origin',i), hurt=slice('hurt',i), hit=slice('hit',i);
+    assert.ok(x>=0&&y>=0&&x+w<=png.width&&y+h<=png.height&&pivot.x>0&&pivot.x<w&&pivot.y===h,name+' '+t+' feet');
+    assert.ok(hurt.h<=cfg.height*1.1&&hurt.x>=-10&&hurt.x+hurt.w<=w+10,name+' '+t+' hurt box off the body');
+    if(['atk1','atk3'].includes(t)&&hit.w){
+      assert.ok(Math.abs(w-hit.x-hit.w)<=24,name+' '+t+' box ends away from the weapon');
+      let sum=0,n=0;
+      for(let u=w-4;u<w;u++)for(let v=0;v<h;v++)if(png.data[((y+v)*png.width+x+u)*4+3]>200){sum+=h-v;n++;}
+      assert.ok(sum/n>=cfg.height*.42,name+' '+t+' strikes the ground');
+    }
+    count++;
+  }
+}
 console.log('Verified',count,'frames including distinct facings, attack reach, foot contacts, projected shadows, blade lengths, pivots, gem positions, seats and attack timing.');

@@ -5,6 +5,7 @@ const {reactions,reactionTags,reaction}=require('./reactions.cjs');
 const {airborne}=require('./airborne.cjs');
 const {strikes,attack}=require('./strikes.cjs');
 const {swings}=require('./swings.cjs');
+const {recruits,drawn,recruitTags,perform,cycle:paces}=require('./recruits.cjs');
 const steps=require('./steps.cjs');
 const sabaton=require('./sabaton.cjs');
 // Bake keyframes, timings and gameplay slices into Aseprite JSON Hash sheets.
@@ -40,11 +41,12 @@ function gem(image,px,py){
 function build(name,cfg,views,combat,facing){
   const rigs={1:registration(name,false),[-1]:registration(name,true)};
   const sheetName=facing<0?name+'-left':name;
-  const base=require('../../sample-sheets/'+name+'.json'), frames=Object.values(base.frames);
-  const tags=base.meta.frameTags.slice();
+  const base=require('../../sample-sheets/'+(cfg.base||name)+'.json'), frames=Object.values(base.frames);
+  let tags=base.meta.frameTags.slice();
   const hog=name==='hog';
   if(!hog)tags.push({name:'land',from:0,to:1},{...tags.find(t=>t.name==='walk'),name:'sidestep'});
   if(!hog)reactionTags(name,tags);
+  if(cfg.base)tags=recruitTags(name,tags);
   const json={frames:{},meta:{image:sheetName+'.png',facing,format:'RGBA8888',scale:'1',frameTags:[],slices:[],gems:{}}};
   const get=(key,i)=>base.meta.slices.find(s=>s.name===key).keys.findLast(v=>v.frame<=i)?.bounds;
   const slices={origin:[],hurt:[],hit:[],seat:[],rein:[]};
@@ -60,9 +62,10 @@ function build(name,cfg,views,combat,facing){
     const t=tag.name, first=index;
     const stride=json.meta.gait?.[t];
     const mounted=t==='ride' && !!poses[name];
-    const cycle=stride ? steps(name,cfg,facing<0,t) : null;
+    const recruit=!!cfg.base;
+    const cycle=stride ? recruit ? paces(name,combat,t) : steps(name,cfg,facing<0,t) : null;
     const source=frames.slice(tag.from,tag.to+1);
-    const move=!hog && (reaction(t,source) || attack(name,t,source));
+    const move=!hog && !cycle && (recruit ? perform(name,t,source) : reaction(t,source) || attack(name,t,source));
     if(move)json.meta.beats[t]=move.map(f=>f.beat);
     const ids=move ? move.map(f=>f.pose) : mounted ? [0,1,2,3,4,5] : cycle ? Array(cycle.length).fill(0) : sequence(name,t);
     ids.forEach((raw,i)=>{
@@ -71,14 +74,14 @@ function build(name,cfg,views,combat,facing){
       const pose=Math.abs(raw), reverse=raw<0, from=tag.from+beat%(tag.to-tag.from+1);
       const duration= t==='idle' ? hog?185:108 : t==='land'?65:
         move ? move[i].duration : frames[from].duration;
-      const custom=!!stride || t==='ride';
+      const custom=!!stride || t==='ride'&&!recruit;
       const view=reverse?-facing:facing;
       const drawings=views[view]||views[1];
       const pivots=view<0&&views[-1] ? left[name] : [];
       const asset=cycle?cycle[i]:mounted?rider(name,i,facing):hog?saddle(drawings[pose],pose):combat[view][pose];
       if(pose>=30&&!asset)throw Error(name+' '+t+' invalid pose '+pose);
       let pic=asset?.pic ?? drawings[pose];
-      if(!hog&&(['charge','idle'].includes(t)||(!asset&&t==='ride')))pic=breathe(pic,i,t);
+      if(!hog&&(t==='idle'||t==='charge'&&!recruit||(!asset&&t==='ride')))pic=breathe(pic,i,t);
       let anchor=({5:.48,6:.49,7:.49,8:.4,9:.46,10:.47,11:.37,12:.39,13:.49,
         14:.42,15:.52,16:.51,17:.5,18:.47,19:.46,20:.41,21:.45,22:.47,23:.47,24:.46})[pose]??cfg.hip;
       if(hog)anchor=.5;
@@ -118,7 +121,12 @@ function build(name,cfg,views,combat,facing){
         slices[key].push({frame:index,bounds});
       };
       const pivot=get('origin',from);
-      const rel=key=>{const b=get(key,from);return b?.w?{...b,x:b.x-pivot.x,y:b.y-pivot.y}:null;};
+      const grow=cfg.grow??1;
+      const rel=key=>{
+        const b=get(key,from);
+        if(!b?.w)return null;
+        return {x:Math.round((b.x-pivot.x)*grow),y:Math.round((b.y-pivot.y)*grow),w:Math.round(b.w*grow),h:Math.round(b.h*grow)};
+      };
       slice('origin',{x:0,y:0,w:1,h:1});
       slice('hurt',rel('hurt'));
       slice('hit',rel('hit'));
@@ -159,4 +167,8 @@ for(const [name,cfg] of Object.entries(cast)){
   if(left[name])views[-1]=name==='ironjaw'?views[1]:drawings(name,cfg,true);
   build(name,cfg,views,combat,1);
   if(left[name])build(name,cfg,views,combat,-1);
+}
+for(const [name,cfg] of Object.entries(recruits)){
+  if(only.length&&!only.includes(name))continue;
+  build(name,cfg,{1:[]},drawn(name),1);
 }
