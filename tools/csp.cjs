@@ -20,6 +20,7 @@ try{
   await p.waitForFunction(()=>window.__game,null,{timeout:15000})
   await p.click('#start')
   await p.click('.hero[data-hero="vael"]')
+  await p.click('#start')
   await p.waitForFunction(()=>window.decoded>40&&window.played>0,null,{timeout:15000})
   assert.equal(await p.evaluate(()=>__game.S.mode),'play')
   // Chrome asks for a favicon that this page does not have.

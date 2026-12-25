@@ -47,7 +47,8 @@ export class Grid {
     this.c[y * this.w + x] = col; this.id[y * this.w + x] = this.part;
   }
   at(x: number, y: number) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? null : this.c[y * this.w + x]; }
-  set(x: number, y: number, col: string) { this.px(Math.floor(x * this.k), Math.floor(y * this.k), col); }
+  // one design pixel, which is k by k real ones
+  set(x: number, y: number, col: string) { this.dot(x, y, col, this.k); }
   dot(x: number, y: number, col: string, n = 1) { const X = Math.floor(x * this.k), Y = Math.floor(y * this.k); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this.px(X + i, Y + j, col); }
   get(x: number, y: number) { return this.at(Math.round(x * this.k), Math.round(y * this.k)); }
   // generic shaded fill: inside(x,y) -> null | {nx, ny, edge}

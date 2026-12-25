@@ -1553,8 +1553,10 @@ function drawArrows() {
     arrowArt.ellipse(x - d * 8, y, 9, 2).fill({ color: 0x03070f, alpha: 0.45 });
     const bar = (from: number, w: number, dy: number, h: number, color: number) => arrowArt.rect(d > 0 ? x + from : x - from - w, top + dy, w, h).fill(color);
     bar(-33, 35, -1, 4, 0x1d1410); bar(-32, 32, 0, 2, 0xc08a50);   // dark edge keeps it readable against the night
-    bar(-34, 8, -3, 8, 0x1d1410); bar(-33, 6, -2, 6, 0x7fc050);
-    bar(0, 7, -2, 6, 0x1d1410); bar(1, 5, -1, 4, 0xf4fbff);
+    // split fletching, and a head that narrows to a point
+    bar(-37, 10, -4, 4, 0x1d1410); bar(-37, 10, 2, 4, 0x1d1410); bar(-36, 8, -3, 2, 0x7fc050); bar(-36, 8, 3, 2, 0x7fc050);
+    bar(0, 4, -4, 10, 0x1d1410); bar(4, 3, -3, 8, 0x1d1410); bar(7, 4, -1, 4, 0x1d1410);
+    bar(1, 3, -3, 8, 0xb8c8d4); bar(3, 3, -2, 6, 0xf4fbff); bar(6, 4, 0, 2, 0xf4fbff);
   }
 }
 // The forge's grates. Bursts belong to nobody, so they pay no points and spare no side.
@@ -1934,7 +1936,8 @@ function coach(dt: number) {
 
 // A foe that cannot find its way into view must not hold up the fight. After a while it is set down at the edge.
 function comeAlong(f: Fighter, dt: number) {
-  const seen = f.x > S.camX - 10 && f.x < S.camX + VW + 10;
+  // One held at the rim by a hero who stands there is in view, but not in the fight yet.
+  const seen = f.entered && f.x > S.camX - 10 && f.x < S.camX + VW + 10;
   f.awayT = seen || S.lock === null || !f.alive || f.state === 'bones' ? 0 : f.awayT + dt;
   if (f.awayT < 8) return;
   f.awayT = 0;
@@ -2118,7 +2121,7 @@ function pickHero(h: string) {
     c.classList.toggle('sel', c.dataset.hero === h);
   });
 }
-document.querySelectorAll<HTMLElement>('.hero').forEach((c) => c.addEventListener('click', () => { unlock(); if (S.hero === c.dataset.hero && net.role !== 'guest') startGame(); else pickHero(c.dataset.hero!); }));
+document.querySelectorAll<HTMLElement>('.hero').forEach((c) => c.addEventListener('click', () => { unlock(); pickHero(c.dataset.hero!); }));
 // The title opens on the cover. Its start button leads to the heroes, where the same button starts the fight.
 function showHeroes(on: boolean) { $('title').classList.toggle('home', !on); clearCursor(); drawTitle(); }
 const onCover = () => $('title').classList.contains('home');
@@ -2212,6 +2215,7 @@ function drawCards(dt: number) {
 }
 
 function clearWorld() {
+  if (inPit() && player && S.mode === 'play' && net.role !== 'guest') pitScore(); // leaving mid-wave keeps the points
   cargo = containers(stage.cargo);
   for (const f of fighters) f.destroy(); fighters.length = 0;
   for (const h of hogs) { h.destroy(); } hogs.length = 0;
@@ -2462,7 +2466,7 @@ function update(dt: number) {
     const lead = awake.length ? awake.reduce((a, h) => a + h.x, 0) / awake.length : player.x;
     const target = camClamp(lead - VW * (awake.length > 1 ? 0.5 : 0.42));
     // A fight waits for the camera, so that nobody starts it pinned to the edge.
-    if (S.lock === null && w && up.some((h) => h.x >= w.at) && S.camX > target - (w.boss || w.intro ? 2 : 24) && S.rest <= 0) {
+    if (S.lock === null && w && up.some((h) => h.x >= w.at) && S.camX > target - (w.boss || w.intro ? 2 : 24) && S.rest <= 0 && !S.boss) {
       S.lock = S.camX; S.queue = muster(w);
       const intro = w.boss ? stage.bossIntro : w.intro;
       if (intro) banner(intro, 2);
@@ -2494,6 +2498,7 @@ function update(dt: number) {
         else if (S.mode === 'play') { reachFight(save, record(stage.id), S.wave); writeSave(); }
       }
     } else {
+      if (inPit() && target < S.camX) S.camX = Math.max(target, S.camX - 140 * dt); // the arena has no way on, so the view may turn back
       if (target > S.camX) S.camX += Math.min(target - S.camX, Math.max(140, ...awake.map((h) => Math.abs(h.vx) * 1.2)) * dt); // keeps up with a runner
       // The way on opens once this part's fights are won. The lift arrives by itself.
       const s = section(), next = stage.sections?.[S.section + 1];
@@ -2535,6 +2540,8 @@ function scaleBoss(f: Fighter) {
 function pitCleared(n: number) {
   WAVES.push(pitWave(n + 1));
   const x = S.camX + (VW - thumbs) / 2, rec = record(emberPit.id);
+  // One spare boar stays. The others trot off.
+  hogs.filter((h) => !h.rider && !h.dead && h.state === 'idle').slice(0, -1).forEach((h) => { h.state = 'flee'; h.t = 0; h.fleeDir = h.x < x ? -1 : 1; });
   dropItem('shard', x, 186);
   if (n % 3 === 0) {
     dropItem('meat', x + 40, 200); save.renown++;

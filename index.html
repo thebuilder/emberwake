@@ -70,6 +70,7 @@ body.touch.playing #pad{display:block}
 /* landscape phone: pad floats over the game, so make it lighter */
 body:not(.portrait) #stickbase{top:auto;bottom:28px;margin:0;left:max(24px,env(safe-area-inset-left))}
 body #stickzone #stickbase.on{margin:-52px 0 0 -52px;bottom:auto}
+body:not(.portrait) #stickbase:not(.on){opacity:.3}
 body:not(.portrait) #btns button{opacity:.5}
 body:not(.portrait) #btns button.down{opacity:.8}
 body:not(.portrait) #btns{transform:scale(.85);transform-origin:100% 100%}
@@ -110,6 +111,9 @@ button.alt.sel{border-color:var(--gold);color:var(--gold)}
 #earned{color:var(--gold)}
 body.portrait .ov{zoom:1.38}
 body.portrait .ov :is(button.alt,.big){min-height:36px}
+/* on an upright phone the menus take the whole window, which puts their buttons near the thumbs */
+body.touch.portrait .ov{zoom:1.6;top:calc(var(--gapy)/var(--hudpx)*-1.5/1.6);bottom:calc(var(--below)/var(--hudpx)*-1.5/1.6);background:rgba(12,7,16,.84);gap:14px}
+body.touch.portrait .vol .alt{width:34px}
 /* The title and upgrade screens cover the whole window, not only the game picture. One unit is 1/320 of a
    phone's width held upright, or 1/330 of its height held sideways, so everything scales together. */
 .front{--u:min(100vw/320,100vh/600);position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;overflow:hidden;
@@ -145,7 +149,8 @@ body.portrait .ov :is(button.alt,.big){min-height:36px}
 .hero b{font-size:calc(11*var(--u));font-weight:400;text-shadow:1px 1px #190e22}
 .hero.sel b{color:var(--gold)}
 /* Stack descriptions so the longest always reserves its space. */
-#specialty{display:grid;text-wrap:balance;color:#ffdc95;font-size:calc(6.9*var(--u));line-height:1.8;text-shadow:1px 1px #130a1a}
+#specialty{display:grid;color:#ffdc95;font-size:calc(7.8*var(--u));line-height:1.7;text-shadow:1px 1px #130a1a}
+#specialty i{display:block;font-style:normal;text-wrap:balance}
 #specialty span{grid-area:1/1;visibility:hidden}
 #specialty .sel{visibility:visible}
 .keys,.pkeys,.tkeys{font-size:calc(5.6*var(--u));line-height:1.8;color:#d9bab2}
@@ -220,10 +225,10 @@ button.net{margin:0 .3em;padding:0 1em;min-height:calc(32*var(--u));font-size:ca
       <button class="hero" data-hero="maelis"><canvas width="112" height="96" data-sheet="maelis"></canvas><b>MAELIS</b></button>
     </div>
     <div id="specialty" aria-live="polite">
-      <span data-hero="vael" class="sel">Barbarian · 3-hit claymore combo and lunge<br>Fire rain knocks enemies down</span>
-      <span data-hero="torvin">Stonehand · 2 axe blows and an armoured charge<br>Anvil drop pulls enemies in and launches them</span>
-      <span data-hero="sirra">Reed Lance · 4 fast hits and a piercing thrust<br>Chain lightning stuns enemies</span>
-      <span data-hero="maelis">Hedge Witch · 2 staff strikes and a hex bolt<br>Her curse slows enemies and drains their health</span>
+      <span data-hero="vael" class="sel"><i>Barbarian · 3-hit claymore combo and lunge</i><i>Fire rain knocks enemies down</i></span>
+      <span data-hero="torvin"><i>Stonehand · 2 axe blows and an armoured charge</i><i>Anvil drop pulls enemies in and launches them</i></span>
+      <span data-hero="sirra"><i>Reed Lance · 4 fast hits and a piercing thrust</i><i>Chain lightning stuns enemies</i></span>
+      <span data-hero="maelis"><i>Hedge Witch · 2 staff strikes and a hex bolt</i><i>Her curse slows enemies and drains their health</i></span>
     </div>
     <button id="stagepick" class="net" title="Change stage">STAGE 1: THE ASHEN ROAD</button>
     <div class="keys"><kbd>ARROWS</kbd> move &middot; <kbd>J</kbd> attack &middot; <kbd>K</kbd> jump &middot; <kbd>L</kbd> magic<br>Double-tap to run &middot; <kbd>J</kbd> near a red barrel to throw</div>
@@ -268,7 +273,7 @@ function fitScreen() {
   document.getElementById('pad').style.top = portrait ? top + VH * scale + 'px' : '0px';
   document.body.classList.toggle('portrait', portrait);
   document.body.classList.toggle('roomy', portrait && top >= 88);
-  for (const [name, value] of [['--gapx', left + 'px'], ['--gapy', top + 'px'], ['--hudpx', scale * 1.5]]) screen.style.setProperty(name, value);
+  for (const [name, value] of [['--gapx', left + 'px'], ['--gapy', top + 'px'], ['--below', vh - top - VH * scale + 'px'], ['--hudpx', scale * 1.5]]) screen.style.setProperty(name, value);
   screen.style.width = width + 'px';
   screen.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
   return { width, scale };
