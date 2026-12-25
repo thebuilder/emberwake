@@ -118,7 +118,9 @@ function playthrough({hero,skill,seed,stage}){
     const near=foes.some(e=>!(e.guarding&&(e.x-p.x)*e.face<0&&judge('s'+e.id+Math.floor(t/3),skill.plan?.9:.6))&&!['down','getup'].includes(e.state)&&Math.abs((e.mount||e).x-p.x)<reach&&Math.abs(e.y-p.y)<13);
     const box=g.cargo.some(c=>c.state==='solid'&&Math.abs(c.x-p.x)<42&&Math.abs(c.y-p.y)<11);
     // Pressed against a crate with a foe beyond it: break it.
-    const blocked=box&&move[0]&&p.x===p._was; p._was=p.x;
+    const pressed=move[0]&&p.x===p._was, blocked=box&&pressed; p._was=p.x;
+    // Nothing to break: it is a crevice or a ledge, so jump.
+    if(pressed&&!box&&p.free&&(g.stage.rifts||g.stage.terraces))input.jump=true;
     if(near||p.mount&&foes.some(e=>Math.abs(e.y-p.y)<14&&Math.abs(e.x-p.x)<130)||box&&!foes.length||blocked)tap();
   });
   return {hero,fights,clear:g.S.mode==='clear',rank:g.S.mode==='clear'?document.getElementById('rank').textContent:'-',wave:g.S.wave,x:Math.round(p.x),y:Math.round(p.y)};

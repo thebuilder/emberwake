@@ -31,8 +31,8 @@ export const cinderKeep:Stage = {
   ambience: 'amb_wind',
   landmarks: [
     ['wall',110,155,1],['brazier',250,157,1],['statue',380,156,1],['column',560,155,1],['brazier',700,157,1],
-    ['gate',860,155,1],['statue',1040,156,1],['brazier',1180,157,1],['column',1330,155,1],['statue',1480,156,1],
-    ['column',hall+90,155,1],['candles',hall+210,157,1],['statue',hall+330,156,1],['column',hall+480,155,1],
+    ['gate',830,155,1],['statue',1040,156,1],['brazier',1230,157,1],['column',1330,155,1],['statue',1480,156,1],
+    ['column',hall+90,155,1],['candles',hall+210,157,1],['statue',hall+330,156,1],['column',hall+410,155,1],
     ['brazier',hall+610,157,1],['statue',hall+740,156,1],['column',hall+890,155,1],['candles',hall+1010,157,1],
     ['column',hall+1130,155,1],['brazier',hall+1240,157,1],['statue',hall+1360,156,1],
   ],
@@ -44,6 +44,10 @@ export const cinderKeep:Stage = {
     ['jar',hall+170,168], ['crate',hall+260,222,'meat'], ['barrel',hall+560,172], ['barrel',hall+640,222],
     ['crate',hall+820,168], ['jar',hall+880,224,'shard'], ['jar',hall+960,166], ['crate',hall+1040,220], ['barrel',hall+1180,222], ['crate',hall+1370,168],
   ],
+  // Steps up to a broken terrace, then a drop. Hold the edge, or be thrown off it.
+  terraces: [{ from: 900, to: 1180, rise: 26, steps: 4 }],
+  // Mordrake fights beneath it.
+  lamps: [{ x: hall + 560, y: 196, winch: hall + 476 }],
   pools: [],
   vents: [],
 };

@@ -3,6 +3,8 @@ import { BOSS_EVERY, emberPit, pitStrength, pitWave } from './pit.ts';
 import type { Wave } from './stages/index.ts';
 import { poolAt, poolStep, climbOut } from './pools.ts';
 import { Water } from './water.ts';
+import { riftAt, riftStep, riftBank, riftMid, boarLeap, floorAt, edgeAt, FALL, beltAt, lamps, tickLamp, lampDown, lampHeight, underLamp, LAMP, type Lamp } from './ground.ts';
+import { riftArt, terraceArt, beltArt, SLAT } from './ground-art.ts';
 import { looseArrow, flyArrow, ARROW } from './arrow.ts';
 import type { Arrow } from './arrow.ts';
 import { deckOf, offDeck } from './lift.ts';
@@ -221,9 +223,9 @@ const bank = new TilingSprite({texture:BG.roadside(), width:STAGE+200, height:BG
 bank.position.set(-100,96);
 const embers = new Container<Ember>();
 const world = new Container();
-const props = new Container(), pools = new Container(), grates = new Container(), shadows = new Container(), actors = new Container(), fxl = new Container();
+const relief = new Container(), props = new Container(), pools = new Container(), grates = new Container(), shadows = new Container(), actors = new Container(), fxl = new Container();
 actors.sortableChildren = true;
-world.addChild(road, bank, props, pools, grates, shadows, actors, fxl);
+world.addChild(road, bank, relief, props, pools, grates, shadows, actors, fxl);
 const flash = new Graphics().rect(0, -400, BG.MAXW, 1200).fill(0xffffff);
 flash.alpha = 0;
 // The lift's shaft wall slides past behind a floating floor.
@@ -262,7 +264,8 @@ function setScenery() {
   ledge.texture=BG.front(); ledge.height=ledge.texture.height; ledge.y=BG.FRONT-BG.frontRim(); ledge.tint=stage.look==='moonlit' ? 0xa8c4d0 : BG.indoors() ? 0xc8bcd0 : 0xffffff;
   const d=deck();
   shaft.visible=platform.visible=!!d;
-  skyS.visible=road.visible=props.visible=ledge.visible=!d;
+  skyS.visible=road.visible=relief.visible=props.visible=ledge.visible=!d;
+  setRelief();
   for(const s of platform.removeChildren())s.destroy();
   if(!d)return;
   shaft.texture=BG.wallTex(); shaft.tint=0x8a84a0;
@@ -277,6 +280,26 @@ function setScenery() {
   platform.addChild(new TilingSprite({texture:BG.road(),x:d.left,y:top,width,height:front-top}),steel);
 }
 const waters:Water[]=[];
+// The floor's set pieces. The terrace is cut from the road, so it follows the section's colours.
+const slats:{run:TilingSprite;speed:number}[]=[];
+function setRelief() {
+  slats.length=0;
+  for(const o of relief.removeChildren())o.destroy({children:true});
+  for(const t of stage.terraces??[])relief.addChild(terraceArt(t,BG.road(),-100));
+  for(const r of stage.rifts??[])relief.addChild(riftArt(r));
+  for(const b of stage.belts??[]){ const {out,run}=beltArt(b); relief.addChild(out); slats.push({run,speed:b.speed}); }
+}
+const rifts=()=>stage.rifts??[], floor=(x:number,y:number)=>stage.terraces ? floorAt(stage.terraces,x,y) : 0;
+// Things are placed as if the road were flat. Just before the picture is drawn, whatever stands on a terrace is lifted onto it.
+const lifted:[Container,number][]=[];
+function liftOntoFloor() {
+  if(!stage.terraces)return;
+  for(const layer of [props,shadows,actors,fxl,partLayer])for(const o of layer.children){
+    const up=o.x ? floor(o.x,layer===actors && o.zIndex>0 ? o.zIndex : o.y) : 0; // an actor is sorted by where its feet are
+    if(up){ o.y-=up; lifted.push([o,up]); }
+  }
+}
+function setBackDown() { for(const [o,up] of lifted.splice(0))if(!o.destroyed)o.y+=up; }
 function dressStage() {
   setScenery();
   road.width=bank.width=STAGE+200;
@@ -378,6 +401,7 @@ const CHARGE_FULL = 0.55; // seconds of holding for a full-power heavy
 const NOVA_COST = 10, NOVA = { rx: 90, ry: 24 }; // health, and the reach on the ground
 const FREE = ['idle', 'walk'];
 export class Fighter {
+  low = false; hop = 0; // past a terrace's edge; the leap a foe is about to make
   wadeX = 0; wadeY = 0; // where these feet last stirred a pool
   id:number; kind:string; def:Definition; sheet:Sheet; team:number;
   spr:AnimatedSprite; glow:Sprite; shadow:Sprite; ring:Graphics;
@@ -485,6 +509,8 @@ export class Fighter {
   startJump() {
     this.state = 'jump'; this.vz = this.def.jump; this.z = Math.max(this.z, 0.1); this.atkTag = null; this.jatk = false;
     this.vx = this.intent.mx * (this.intent.run ? this.def.run : this.def.speed[0]); this.vy = this.intent.my * this.def.speed[1] * 0.6;
+    // A foe leaps exactly as far as the gap in his way asks.
+    if (this.hop) { this.vx = this.hop / (2 * this.vz / G); this.vy = 0; this.hop = 0; }
     this.play('jump'); sfx('jump');
   }
   swing() { sfx('swing_' + ({ vael: 'sword', torvin: 'big', sirra: 'spear', maelis: 'staff', gnasher: 'club', hollow: 'spear', ironjaw: 'big', warlord: 'big', reedshot: 'spear', brack: 'big', bulwark: 'club', grell: 'hammer', priest: 'staff', oathbound: 'big', cindral: 'staff' }[this.kind] || 'sword')); }
@@ -613,6 +639,7 @@ export class Fighter {
     else if (this.x > S.camX + 18 && this.x < arenaR() - 18) { this.entered = true; const cry = { gnasher: 'goblin_taunt', hollow: 'bone_rattle', ironjaw: 'brute_growl', reedshot: 'bone_rattle', bulwark: 'brute_growl' }[this.kind]; if (cry && this.team === 1 && Math.random() < 0.5) sfx(cry); }
     if (!this.entered || this.z > 0) return;
     // A fall is allowed to end in the water: splash() handles that landing.
+    if (!['dash', 'down', 'jump'].includes(this.state)) riftStep(rifts(),this,oldX,oldY);
     if (!['dash', 'down', 'jump'].includes(this.state)) poolStep(stage.pools,this,oldX,oldY,TOP,BOT,this.free && (this.ai || !this.intent.my) ? this.def.speed[1]*dt : 0);
     if (this.state === 'dash' || this.def.boss) smashNear(this,this.x,this.y,10,9);
     else if (this.free || this.state === 'atk') return blockStep(cargo,this,oldX,oldY);
@@ -938,7 +965,7 @@ export class Fighter {
       }
       case 'down': {
         // Jump after the first bounce rolls a hero back up early.
-        if (this.hero && I.jump && this.hp > 0 && (this.bounce || this.z === 0) && !poolAt(stage.pools, this.x, this.y)) {
+        if (this.hero && I.jump && this.hp > 0 && (this.bounce || this.z === 0) && !poolAt(stage.pools, this.x, this.y) && !riftAt(rifts(), this.x, this.y)) {
           this.z = this.vx = this.vy = this.vz = 0; this.state = 'getup'; this.t = 0; this.inv = 0.5; this.quick = true;
           this.tag = ''; this.play('getup', false, 1.7); fx('dust', this.x, this.y, { front: false }); sfx('jump');
           break;
@@ -973,11 +1000,12 @@ export class Fighter {
       }
       // Under the black water, or off the lift. Heavy foes and heroes climb out; the rest do not.
       case 'sunk': {
-        const d = deck();
-        if (d && this.t < 0.6) { this.vz -= G * dt; this.z += this.vz * dt; }
+        const d = deck(), r = riftAt(rifts(), this.x, this.y);
+        if ((d || r) && this.t < 0.6) { this.vz -= G * dt; this.z += this.vz * dt; }
         if (this.t < 0.6) break;
         const p = poolAt(stage.pools, this.x, this.y);
         if (p) climbOut(p, this, TOP, BOT);
+        if (r) { this.z = this.vz = 0; riftBank(r, this); }
         if (d) { this.z = this.vz = 0; this.x = clamp(this.x, d.left + 14, d.right - 14); }
         this.spr.visible = true;
         if (this.hp > 0) { this.state = 'getup'; this.t = 0; this.tag = ''; this.play('getup'); fx('dust', this.x, this.y, { front: false }); }
@@ -1038,13 +1066,14 @@ export class Fighter {
   // Came down in a pool, or past the end of the lift. Returns false on firm ground.
   splash() {
     const fell = offDeck(deck(), this.x);
-    if (!fell && !poolAt(stage.pools, this.x, this.y)) return false;
+    const rift = riftAt(rifts(), this.x, this.y);
+    if (!fell && !rift && !poolAt(stage.pools, this.x, this.y)) return false;
     const heavy = this.team === 0 || !!this.def.boss || !!this.def.heavyGrab;
     const lost = heavy ? Math.min(this.hp, this.team === 0 ? 15 : 25) : this.hp;
     this.hp -= lost;
     if (this.hero) run.taken += lost / this.def.hp;
     this.state = 'sunk'; this.t = 0; this.z = 0; this.vx = this.vy = this.vz = 0; this.atkTag = null; this.thrown = null; this.juggle = 0; this.bounce = 0;
-    if (fell) { this.vz = -60; sfx('throw'); return true; }
+    if (fell || rift) { this.vz = -60; sfx('throw'); if (rift) debris(this.x, this.y, 8, 0x7a4a48); return true; }
     this.spr.visible = false;
     plunge(this.x, this.y); shake(4); sfx('splash');
     return true;
@@ -1156,6 +1185,7 @@ export class Fighter {
     s.tint = this.flashT > 0.05 ? 0xffffff : this.flashT > 0 ? 0xff5a4a : this.inv > 0 && this.team === 0 && this.state !== 'magic' && Math.floor(this.inv * 16) % 2 ? 0x9a9aff
       : this.stunT > 0 ? (Math.floor(S.time * 18) % 2 ? 0xbfe6ff : 0x7aa8ff) : this.hexT > 0 ? 0xc79aff : this.slowT > 0 ? 0xb8a0e8 : this.armorT > 0 ? (this.armorT < 1.2 && Math.floor(S.time * 10) % 2 ? 0xffffff : 0xd0b890) : this.crack > 0 ? (this.crack < 1.5 && Math.floor(S.time * 10) % 2 ? STEEL : 0xffffff) : this.plated ? STEEL : 0xffffff;
     if (this.stunT > 0 && this.z === 0) s.x += Math.floor(S.time * 30) % 2 ? 1 : -1;
+    s.alpha = this.state === 'sunk' && riftAt(rifts(), this.x, this.y) ? clamp(1.1 - this.t * 2.4, 0, 1) : 1; // lost in the dark
     const gl = this.glow;
     const warn = this.warn > 0 && this.flashT <= 0.04, rage = (this.def.plate ? this.plated : this.enraged && !S.dawn) && this.alive && !warn && this.flashT <= 0.04;
     gl.visible = s.visible && (this.flashT > 0.04 || ch || warn || rage);
@@ -1356,6 +1386,9 @@ class Hog {
         this.play(vx || vy ? 'run' : 'idle', true);
       }
     } else this.play('idle', true);
+    // A boar carries its leap through, so it never comes to rest over the gap.
+    const gap = riftAt(rifts(), this.x, this.y);
+    if (gap && this.state !== 'charge' && this.state !== 'gore') this.x += (this.x - riftMid(gap, this.y) + this.face * 12 > 0 ? 1 : -1) * 90 * dt;
     if (r && r.entered) this.x = clamp(this.x, S.camX + 22, arenaR() - 22);
     else if (r && this.x > S.camX + 20 && this.x < arenaR() - 20) r.entered = true;
     if (!r && (this.x < S.camX - 200 || this.x > S.camX + VW + 300) && this.state === 'idle' && S.mode === 'play') this.x = clamp(this.x, S.camX - 60, S.camX + VW + 60);
@@ -1377,11 +1410,12 @@ class Hog {
     r.show('ride',pose);
     const s = this.frame.seat, rs = r.frame.seat;
     r.y = this.y; r.x = this.x + this.face * ((s?.x ?? -4) - (rs?.x ?? 0));
-    r.z = (rs?.y ?? -16) - (s?.y ?? -26);
+    r.z = (rs?.y ?? -16) - (s?.y ?? -26) + this.leap;
   }
+  get leap() { return boarLeap(rifts(), this.x, this.y); }
   destroy() { this.spr.destroy(); this.shadow.destroy(); this.reins.destroy(); }
   sync() {
-    this.spr.x = Math.round(this.x); this.spr.y = Math.round(this.y); this.spr.scale.x = this.face; this.spr.zIndex = this.y;
+    this.spr.x = Math.round(this.x); this.spr.y = Math.round(this.y - this.leap); this.spr.scale.x = this.face; this.spr.zIndex = this.y;
     syncShadow(this);
     // Draw between the boar and the rider so the fist closes over the strap.
     const hand = this.rider?.frame.rein, bit = this.frame.rein, line = this.reins;
@@ -1420,7 +1454,7 @@ function loadStage(n: number) {
   if (stage === ROADS[n]) return;
   stage = ROADS[n]; STAGE = stage.length; WAVES = stage.waves;
   for (const {sprite, shadow} of cargoArt) { sprite.destroy(); shadow.destroy(); }
-  cargo = containers(stage.cargo); cargoArt = cargoSprites(); forgeVents = vents(stage.vents);
+  cargo = containers(stage.cargo); cargoArt = cargoSprites(); forgeVents = vents(stage.vents); hung = lamps(stage.lamps ?? []);
   dressStage(); stageText();
 }
 function stageText() {
@@ -1466,6 +1500,7 @@ function smash(p: Cargo, by: Attacker) {
   if (by.team === 0) S.score += 25;
 }
 function smashNear(by:Attacker,x:number,y:number,rx:number,ry:number) {
+  if (by.team === 0 || S.boss === by) for (const l of hung) if (l.t === -1 && Math.abs(x - l.winch) <= rx + 16 && Math.abs(y - LAMP.winchY) <= ry) cut(l);
   for (const p of cargo) {
     if (p.state === 'solid' && Math.abs(x-p.x) <= rx + p.radius && Math.abs(y-p.y) <= ry) smash(p,by);
   }
@@ -1513,6 +1548,7 @@ function removePickup(it:PickupArt) {
   it.shadow.destroy();
 }
 function dropItem(kind: string, x: number, y: number) {
+  const gap = riftAt(rifts(), x, y); if (gap) { const at = { x, y }; riftBank(gap, at); x = at.x; }
   items.push({ id: uid++, kind, ...pickupArt(kind==='meat'), x: clamp(x, leftEdge(12), rightEdge(12)), y, z: 6, vz: 110, t: 0 });
 }
 // a jagged line of sparks between two points (lightning, blink trail)
@@ -1549,7 +1585,7 @@ function updateArrows(dt: number) {
 function drawArrows() {
   arrowArt.clear(); arrowArt.zIndex = 9999;
   for (const a of arrows) {
-    const x = Math.round(a.x), y = Math.round(a.y), d = a.dir;
+    const x = Math.round(a.x), y = Math.round(a.y - floor(a.x, a.y)), d = a.dir;
     // It leaves the bow at the shoulder and settles to the height that a jump clears.
     const top = y - ARROW.height - Math.round(24 * Math.max(0, 1 - (ARROW.range - a.left) / 170));
     arrowArt.ellipse(x - d * 8, y, 9, 2).fill({ color: 0x03070f, alpha: 0.45 });
@@ -1592,6 +1628,81 @@ function drawVents() {
     ventGlow.ellipse(v.x, v.y, v.rx, v.ry).fill({ color: 0xff7a1a, alpha: 0.15 + 0.45 * k }).stroke({ width: 2, color: pulse ? 0xffe08a : 0xff5a1a, alpha: 0.5 + 0.5 * k });
     if (phase === 'hiss' && Math.random() < 0.25 + k * 0.4) spark(v.x + rand(-v.rx, v.rx) * 0.8, v.y + rand(-v.ry, v.ry) * 0.6, rand(-6, 6), rand(-70, -30), pulse ? 0xffd25a : 0xff8a3a, 0.4, 1);
   }
+}
+// Chandeliers. One blow to the winch brings the light down on whoever stands under it, friend or foe.
+let hung: Lamp[] = lamps(stage.lamps ?? []);
+function cut(l: Lamp) { l.t = 0; sfx('warn'); sfx('hit_bone'); debris(l.winch, LAMP.winchY - 16, 8, 0xd8c49a); }
+function updateLamps(dt: number) {
+  for (const l of hung) if (tickLamp(l, dt)) {
+    shake(9); sfx('boom'); sfx('clang'); debris(l.x, l.y, 18, 0x6a5a72); debris(l.x, l.y - 8, 14, 0xffb050);
+    for (const k of [-1, 1]) fx('dust', l.x + k * 30, l.y, { front: false });
+    smashNear({ team: -1, face: 1, x: l.x, y: l.y }, l.x, l.y, LAMP.rx * 0.6, LAMP.ry * 0.7);
+    for (const f of [...fighters]) if (f.hittable && underLamp(l, f.x, f.y))
+      f.takeHit({ team: -1, face: Math.sign(f.x - l.x) || 1, x: l.x, y: l.y }, { dmg: f.hero ? 18 : LAMP.dmg, down: 1, big: 1, pierce: true, crack: true }, f.x, f.y - f.z - 30);
+  }
+}
+type Rig = { lamp: Sprite; winch: Sprite; rope: Graphics; ring: Graphics; of: Lamp[] };
+const rigs: Rig[] = [];
+function drawLamps() {
+  while (rigs.length > hung.length) { const r = rigs.pop()!; r.lamp.destroy(); r.winch.destroy(); r.rope.destroy(); r.ring.destroy(); }
+  if (S.mode === 'title') { for (const r of rigs) r.lamp.visible = r.winch.visible = r.rope.visible = r.ring.visible = false; return; }
+  hung.forEach((l, i) => {
+    if (!rigs[i]) {
+      const r = rigs[i] = { lamp: actors.addChild(new Sprite()), winch: actors.addChild(new Sprite()), rope: actors.addChild(new Graphics()), ring: shadows.addChild(new Graphics()), of: hung };
+      r.lamp.anchor.set(0.5, 1); r.winch.anchor.set(0.5, 1);
+    }
+    const r = rigs[i], down = lampDown(l), up = lampHeight(l), y = Math.round(l.y - up), top = -BG.OFFSET - 200;
+    r.lamp.visible = r.winch.visible = r.rope.visible = r.ring.visible = true;
+    r.lamp.texture = BG.prop(down ? 'wreck' : 'lamp'); r.lamp.position.set(l.x + (l.t >= 0 && l.t < LAMP.creak ? Math.floor(l.t * 30) % 2 * 2 - 1 : 0), down ? l.y + 9 : y + 8);
+    r.lamp.zIndex = down ? l.y - 10 : l.y + 12;
+    r.winch.texture = BG.prop(l.t < 0 ? 'winch' : 'winchcut'); r.winch.position.set(l.winch, LAMP.winchY); r.winch.zIndex = LAMP.winchY - 4;
+    r.rope.clear(); r.rope.zIndex = LAMP.winchY - 5;
+    const line = (x: number, from: number, to: number) => r.rope.rect(x - 2, from, 4, to - from).fill(0x1a1014).rect(x - 1, from, 2, to - from).fill(0xc8b48c);
+    if (l.t < 0) line(l.winch - 2, top, LAMP.winchY - 24);
+    if (l.t < LAMP.creak) line(l.x, top, y - 60);
+    r.ring.clear();
+    if (l.t >= 0 && !down) { const hot = Math.floor(l.t * 16) % 2; r.ring.ellipse(l.x, l.y, LAMP.rx, LAMP.ry).fill({ color: 0xff2a1a, alpha: hot ? 0.35 : 0.2 }).stroke({ width: 2, color: 0xffb08a, alpha: hot ? 1 : 0.6 }); }
+    else if (!down) r.ring.ellipse(l.x, l.y, LAMP.rx * 0.8, LAMP.ry * 0.8).fill({ color: 0x08040c, alpha: 0.3 });
+  });
+}
+
+// ------------------------------------------------------------------ steps, edges, gaps and belts
+// Whoever crosses a terrace's edge drops, and whoever comes at it from below has to be in the air above it.
+function footing(f: Fighter, dt: number) {
+  const t = stage.terraces?.find((t) => f.x > t.from - 60);
+  const edge = t ? edgeAt(t, f.y) : 0;
+  if (t && Math.abs(f.x - edge) > 60) f.low = f.x > edge;
+  else if (t && !f.mount && f.state !== 'held') {
+    const low = f.x > edge;
+    if (low && !f.low) {
+      if (['idle', 'walk', 'hurt', 'jump', 'down'].includes(f.state)) {
+        if (f.state === 'hurt') f.knockdown(1, 0.5);
+        const stepped = f.free;
+        f.z += t.rise;
+        if (stepped) { f.state = 'jump'; f.vz = 0; f.jatk = false; f.atkTag = null; f.vx = Math.max(f.vx, 60); f.play('fall'); }
+        else if (f.state === 'down' && f.alive) { const lost = Math.min(f.hp, FALL); f.hp -= lost; if (f.hero) run.taken += lost / f.def.hp; }
+        f.low = true;
+      } else f.x = edge - 1; // a swing or a dash stops at the edge
+    } else if (!low && f.low) {
+      if (f.z >= t.rise - 4) { f.z = Math.max(0.1, f.z - t.rise); f.low = false; }
+      else { f.x = edge + 1; if (f.state === 'jump' || f.state === 'down') f.vx = 0; }
+    }
+  }
+  const b = stage.belts && f.z === 0 && !f.mount && f.state !== 'held' && beltAt(stage.belts, f.x, f.y);
+  if (b) f.x = f.entered && f.state !== 'dead' ? clamp(f.x + b.speed * dt, S.camX + 18, arenaR() - 18) : f.x + b.speed * dt;
+}
+// A foe with a gap or an edge between him and where he is going leaps it.
+function leapAcross(f: Fighter) {
+  const dir = Math.sign(f.intent.mx);
+  if (!dir || !f.free || f.z > 0 || f.mount || !f.entered || f.intent.atk || f.intent.jump) return;
+  const go = (far: number) => { if (f.x + dir * far < leftEdge(20) || f.x + dir * far > rightEdge(20)) return; f.hop = dir * far; f.intent.jump = true; if (f.ai) f.ai.jatk = false; };
+  const gap = rifts().find((r) => { const d = (riftMid(r, f.y) - f.x) * dir; return d > 0 && d < r.half + 9; });
+  if (gap) return go((riftMid(gap, f.y) - f.x) * dir + gap.half + 14);
+  const t = stage.terraces?.find((t) => f.low && dir < 0 && f.x - edgeAt(t, f.y) < 9);
+  if (t) go(34);
+}
+function drawFloor() {
+  for (const { run, speed } of slats) run.tilePosition.x = Math.round(S.time * speed) % SLAT;
 }
 // lingering effects: hex (damage over time that feeds the witch), slow, paralysis, stone skin
 function status(f: Fighter, dt: number) {
@@ -2302,7 +2413,7 @@ function clearWorld() {
   for (const h of hogs) { h.destroy(); } hogs.length = 0;
   for (const it of items) removePickup(it); items.length = 0;
   for (const s of fxs) s.destroy(); fxs.length = 0; timers.length = 0;
-  bolts.length = 0; arrows.length = 0; S.rings.length = 0; forgeVents = vents(stage.vents);
+  bolts.length = 0; arrows.length = 0; S.rings.length = 0; forgeVents = vents(stage.vents); hung = lamps(stage.lamps ?? []);
 }
 // from: the fight to continue at, 0 for a fresh run
 function startGame(from = 0) {
@@ -2315,7 +2426,7 @@ function startGame(from = 0) {
   run = newRun(!from); carried = 0;
   // continue a short walk before the fight
   let x = Math.max(from ? WAVES[from].at - 200 : 80, sectionStart());
-  while ([...stage.pools, ...stage.vents].some((p) => Math.hypot((x - p.x) / (p.rx + 24), (186 - p.y) / (p.ry + 8)) < 1)) x -= 10;
+  while ([...stage.pools, ...stage.vents].some((p) => Math.hypot((x - p.x) / (p.rx + 24), (186 - p.y) / (p.ry + 8)) < 1) || riftAt(rifts(), x, 186) || riftAt(rifts(), x + 30, 186)) x -= 10;
   Object.assign(S, { mode: 'play', camX: camClamp(x - VW * 0.42), lock: null, fade: 0, leave: 0, rest: 0, wave: from, queue: [], score: 0, lives: 2, shards: 1, hits: 0, hitsT: 0, boss: null, goT: 0, clearT: 0, time: 0, paused: false, magicT: 0, mark: null });
   setScenery();
   heroes.length = 0; mate = null; benched = null; evq.length = 0; // ids keep counting, so a co-op guest never mistakes a new fighter for an old one
@@ -2385,6 +2496,7 @@ function respawn(h: Fighter) {
   h.hp = h.def.hp; h.state = 'jump'; h.z = 90; h.vz = 0; h.vx = 0; h.jatk = true; h.atkTag = null; h.tag = ''; h.play('fall');
   h.spr.visible = true; h.inv = 2.5; h.gone = false; h.x = clamp(h.x, leftEdge(30), rightEdge(30));
   const wet = poolAt(stage.pools, h.x, h.y); if (wet) climbOut(wet, h, TOP, BOT);
+  const gap = riftAt(rifts(), h.x, h.y); if (gap) riftBank(gap, h);
   for (const f of fighters) if (f.team === 1 && f.alive && Math.abs(f.x - h.x) < 120) f.knockdown(Math.sign(f.x - h.x) || 1, 0.7);
 }
 let bannerT = 0;
@@ -2416,7 +2528,7 @@ function update(dt: number) {
 
   // enemies freeze while the hero casts
   const frozen = S.magicT > 0.4;
-  for (const f of fighters) if (f.ai) (f.def.boss ? thinkBoss : think)(f, dt);
+  for (const f of fighters) if (f.ai) { (f.def.boss ? thinkBoss : think)(f, dt); if (stage.rifts || stage.terraces) leapAcross(f); }
   for (const f of fighters) {
     status(f, dt);
     if (frozen && f.team === 1 && f.state !== 'down') continue;
@@ -2428,6 +2540,9 @@ function update(dt: number) {
   updateBolts(dt);
   updateArrows(dt);
   updateVents(dt);
+  updateLamps(dt);
+  if (stage.terraces || stage.belts) { for (const f of fighters) footing(f, dt); }
+  if (stage.belts) for (const it of items) if (it.z === 0) it.x += (beltAt(stage.belts, it.x, it.y)?.speed ?? 0) * dt;
   updateRings(dt);
   if (S.rest > 0) S.rest -= dt;
   updateCargo(dt);
@@ -2626,6 +2741,7 @@ function scaleBoss(f: Fighter) {
 // Between waves the pit gives something back: a shard every second time, meat every third, and a life for a champion.
 function pitCleared(n: number) {
   WAVES.push(pitWave(n + 1));
+  for (const l of hung) if (l.t >= 0) l.t = -2;
   const x = S.camX + (VW - thumbs) / 2, rec = record(emberPit.id);
   // One spare boar stays. The others trot off.
   hogs.filter((h) => !h.rider && !h.dead && h.state === 'idle').slice(0, -1).forEach((h) => { h.state = 'flee'; h.t = 0; h.leaving = true; h.fleeDir = h.x < x ? -1 : 1; });
@@ -2685,7 +2801,7 @@ function drawMark(dt: number) {
   mark.clear();
   for (const f of fighters) if (f.state === 'draw') {
     const x = f.face > 0 ? f.x + 24 : f.x - 24 - ARROW.range;
-    mark.rect(x, f.y - ARROW.depth, ARROW.range, ARROW.depth * 2).fill({ color: 0xffd25a, alpha: 0.22 }).stroke({ width: 1, color: 0xffd25a, alpha: 0.6 });
+    mark.rect(x, f.y - floor(f.x, f.y) - ARROW.depth, ARROW.range, ARROW.depth * 2).fill({ color: 0xffd25a, alpha: 0.22 }).stroke({ width: 1, color: 0xffd25a, alpha: 0.6 });
   }
   for (const r of S.rings) if (r.t > 0) {
     const k = Math.min(1, r.t / EMBER.fall), ry = ringDepth(EMBER.rx);
@@ -2753,7 +2869,7 @@ function drawWards() {
   wardArt.clear(); wardArt.zIndex = 9998;
   const blink = Math.floor(S.time * 10) % 2;
   for (const f of fighters) {
-    const x = Math.round(f.x), y = Math.round(f.y - f.z);
+    const x = Math.round(f.x), y = Math.round(f.y - f.z - floor(f.x, f.y));
     const k = Math.max(1, (f.sheet.boxes.idle[0].hurt?.h ?? 66) / 66); // big foes need a bigger ring
     if (f.ward > 0) wardArt.ellipse(x, y - 27 * k, 21 * k, 33 * k).fill({ color: 0xffa030, alpha: 0.13 }).stroke({ width: 2, color: blink ? 0xffe2a0 : 0xffb040, alpha: 0.85 });
     const to = f.state === 'chant' ? f.prayer : null; if (!to) continue;
@@ -2788,9 +2904,12 @@ function drawOver(dt: number) {
 }
 const setText = (id: string, text: string) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
 function render(dt: number) {
+  setBackDown();
   drawCargo();
   drawArrows();
   drawVents();
+  drawFloor();
+  drawLamps();
   drawWaters();
   drawWards();
   for (const f of fighters) f.sync();
@@ -2856,6 +2975,7 @@ app.ticker.add((tk) => {
   }
 });
 function frame(tk: Ticker) {
+  setBackDown();
   ambience(S.mode === 'play' ? section()?.ambience ?? stage.ambience : null);
   music(S.mode === 'play' ? (S.boss ? 'boss' : 'stage') : S.mode === 'clear' ? 'clear' : S.mode === 'over' ? null : 'title');
   const dt = Math.min(tk.deltaMS / 1000, 1 / 20);
@@ -2868,6 +2988,7 @@ function frame(tk: Ticker) {
   document.body.classList.toggle('playing', S.mode === 'play');
   $('hud').hidden = S.mode === 'title' || !player;
   render(dt);
+  liftOntoFloor();
 }
 
 // ------------------------------------------------------------------ screen fit (phone first)
@@ -2971,7 +3092,7 @@ function hostSend(dt: number) {
   const m = S.mark;
   netSend({ s: {
     cargo: packCargo(cargo),
-    st: ROADS.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir, r1(a.left)]), vt: forgeVents.map((v) => r1(v.t * 10)),
+    st: ROADS.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir, r1(a.left)]), vt: forgeVents.map((v) => r1(v.t * 10)), lp: hung.map((l) => r1(l.t * 20)),
     se: S.section, dw: S.dawn ? 1 : 0, rg: S.rings.map((r) => [r1(r.x), r1(r.y), r1(r.t * 100)]), pr: fighters.filter((f) => f.state === 'chant' && f.prayer).map((f) => [f.id, f.prayer!.id]),
     n: ++snapN, c: r1(S.camX), m: MODES.indexOf(S.mode), sc: S.score, l: S.lives, sh: S.shards, go: S.goT > 0 ? 1 : 0, pz: S.paused ? 1 : 0, w: VW,
     b: S.boss ? S.boss.id : 0,
@@ -3065,6 +3186,7 @@ function guestApply(s: Snapshot) {
   for (const [x, y, dir, left] of s.ar || []) arrows.push({ x, y, dir, left, dmg: 0, team: 1 });
   S.rings = (s.rg || []).map(([x, y, t]) => ({ x, y, t: t / 100 }));
   s.vt?.forEach((t, i) => { if (forgeVents[i]) forgeVents[i].t = t / 10; });
+  s.lp?.forEach((t, i) => { if (hung[i]) hung[i].t = t / 20; });
   const seenI = new Set();
   for (const [id, k, x, y, z, blink] of s.it || []) {
     let it = mirI.get(id);
@@ -3155,8 +3277,8 @@ function downloadSheet(name: string) {
 const debugGame = {
   S, fighters, hogs, items, fxs, get cargo(){ return cargo; }, SHEETS, heroes, bolts, net, get player() { return player; }, get mate() { return mate; },
   start: (h = 'vael', n = 0) => { S.hero = h; pickStage(n); startGame(); },
-  get stage() { return stage; }, arrows, get vents() { return forgeVents; }, waters,
-  sim(sec:number, inputFn?:(buttons:typeof input,keys:Record<string,boolean>,time:number)=>void) { for (let t = 0; t < sec; t += 1 / 120) { if (inputFn) inputFn(input, keys, t); update(1 / 120); } render(0); },
+  get stage() { return stage; }, arrows, get vents() { return forgeVents; }, waters, get lamps() { return hung; },
+  sim(sec:number, inputFn?:(buttons:typeof input,keys:Record<string,boolean>,time:number)=>void) { setBackDown(); for (let t = 0; t < sec; t += 1 / 120) { if (inputFn) inputFn(input, keys, t); update(1 / 120); } render(0); },
   spawn, boxes: (v = true) => (showBoxes = v), exportSheet: downloadSheet,
   warp(x:number) { if(!player)return; player.x = x; S.section = Math.max(0, stage.sections?.findIndex((s) => x < s.to) ?? 0); setScenery(); S.camX = camClamp(x - VW * 0.42); while (WAVES[S.wave] && WAVES[S.wave].at < x - 1) S.wave++; },
   god() { if(!player)return; player.def = { ...player.def, hp: 99999 }; player.hp = 99999; },

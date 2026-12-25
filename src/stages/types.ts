@@ -2,6 +2,7 @@
 import type { CargoSpot } from '../road-cargo.ts';
 import type { Pool } from '../pools.ts';
 import type { VentSpot } from '../vents.ts';
+import type { Belt, LampSpot, Rift, Terrace } from '../ground.ts';
 import type { Look } from '../bg.ts';
 
 export interface Wave {
@@ -36,4 +37,9 @@ export interface Stage {
   cargo:CargoSpot[];  // at most 32: co-op sends one bit per object
   pools:Pool[];
   vents:VentSpot[];
+  // Rare set pieces, see ground.ts. A stage has one kind at most.
+  rifts?:Rift[];
+  terraces?:Terrace[];
+  belts?:Belt[];
+  lamps?:LampSpot[];
 }

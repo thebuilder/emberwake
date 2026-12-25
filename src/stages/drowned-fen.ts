@@ -40,10 +40,8 @@ export const drownedFen:Stage = {
   // Each pool touches one side of the road, so there is always a way around the other.
   pools: [
     {x:410,y:170,rx:48,ry:17}, {x:920,y:218,rx:54,ry:17},
-    {x:1390,y:170,rx:46,ry:17}, {x:1570,y:220,rx:44,ry:15},
-    {x:1730,y:220,rx:40,ry:15}, {x:1990,y:170,rx:52,ry:18},
-    {x:2180,y:169,rx:40,ry:15}, {x:2400,y:219,rx:52,ry:17},
-    {x:2590,y:169,rx:42,ry:15}, {x:2860,y:221,rx:46,ry:15},
+    {x:1390,y:170,rx:46,ry:17}, {x:1990,y:170,rx:52,ry:18},
+    {x:2400,y:219,rx:52,ry:17}, {x:2860,y:221,rx:46,ry:15},
   ],
   vents: [],
 };

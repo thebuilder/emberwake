@@ -38,12 +38,14 @@ export const emberworks:Stage = {
     ['barrel',2700,184], ['barrel',2860,220], ['barrel',2985,170],
   ],
   pools: [],
+  // Belts that run toward a grate. Fight on the far half of the road, or let one carry a foe into the fire.
+  belts: [{ from: 1345, to: 1590, top: 190, bottom: 228, speed: -46 }, { from: 2300, to: 2495, top: 190, bottom: 228, speed: 46 }],
   vents: [
     {x:440,y:194,rx:34,ry:13,wait:1},
-    {x:900,y:210,rx:34,ry:13,wait:2}, {x:1080,y:176,rx:34,ry:13,wait:.6},
-    {x:1420,y:200,rx:34,ry:13,wait:1.4}, {x:1600,y:212,rx:34,ry:13,wait:3},
-    {x:1900,y:178,rx:38,ry:14,wait:1}, {x:2010,y:208,rx:38,ry:14,wait:3},
-    {x:2420,y:206,rx:36,ry:13,wait:2}, {x:2530,y:176,rx:36,ry:13,wait:.4},
+    {x:900,y:210,rx:34,ry:13,wait:2},
+    {x:1305,y:209,rx:34,ry:14,wait:1.4},
+    {x:1900,y:178,rx:38,ry:14,wait:1},
+    {x:2535,y:209,rx:34,ry:14,wait:2},
     // Grell's two, on a steady alternating beat.
     {x:2770,y:204,rx:40,ry:15,wait:1.5}, {x:2930,y:186,rx:40,ry:15,wait:3.2},
   ],

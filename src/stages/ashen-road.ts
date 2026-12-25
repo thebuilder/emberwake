@@ -23,7 +23,7 @@ export const ashenRoad:Stage = {
   ambience: 'amb_fire',
   landmarks: [
     ['hut',53,153,.94],['cart',344,158,.92],['tree',621,151,1],['ruin',824,155,1],['wall',1038,149,.72],
-    ['cart',1193,156,1],['tree',1410,159,1.1],['ruin',1610,151,.88],['wall',1840,149,1],
+    ['cart',1193,156,1],['tree',1410,159,1.1],['ruin',1720,151,.88],['wall',1840,149,1],
     ['tree',2015,155,1],['cart',2197,159,.84],['wall',2364,150,1],['gate',2550,155,1],['wall',2740,150,1],
   ],
   cargo: [
@@ -35,6 +35,8 @@ export const ashenRoad:Stage = {
     ['barrel',2025,206], ['jar',2174,184,'shard'], ['barrel',2318,174],
     ['crate',2470,225,'meat'], ['jar',2620,162],
   ],
+  // The road has split open here. Foes leap it one by one, and a good blow sends them down it.
+  rifts: [{ x: 1590, half: 23, lean: -.32 }],
   pools: [],
   vents: [],
 };
