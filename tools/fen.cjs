@@ -20,11 +20,14 @@ const p=await open('http://localhost:4173/');
 await p.evaluate(()=>localStorage.setItem('emberwake-save-1',JSON.stringify({heroes:{maelis:{vigor:1}},stages:{fen:{best:500,hero:'vael',rank:'B',checkpoint:3,reached:3}}})));
 await p.reload(); await p.waitForFunction(()=>window.__game);
 assert.equal(await p.isVisible('#stagepick'),false);
-assert.equal(await p.isVisible('#resumerun'),false);
+// The cover opens on the stage with a saved fight, so CONTINUE is there after a reload.
+assert.equal(await p.textContent('#resumerun'),'CONTINUE: FIGHT 4');
 await p.click('#start');
-for(let i=0;i<9&&!await p.evaluate(()=>document.querySelector('.cur')?.id==='stagepick');i++)await p.keyboard.press('ArrowDown');
-await p.keyboard.press('Enter');
-assert.equal(await p.textContent('#stagepick'),'STAGE 2: THE DROWNED FEN');
+for(const stage of ['STAGE 3: THE EMBERWORKS','STAGE 4: CINDER KEEP','STAGE 1: THE ASHEN ROAD','STAGE 2: THE DROWNED FEN']){
+  for(let i=0;i<9&&!await p.evaluate(()=>document.querySelector('.cur')?.id==='stagepick');i++)await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('Enter');
+  assert.equal(await p.textContent('#stagepick'),stage);
+}
 await p.click('#back');
 assert.equal(await p.textContent('#resumerun'),'CONTINUE: FIGHT 4');
 assert.match(await p.textContent('#best'),/0000500 VAEL · RANK B/);

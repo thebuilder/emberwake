@@ -84,6 +84,8 @@ function pillarFrames() {
   put('fire', 80, (g) => { fire(g, 50, gy, 11); g.ellipse(16, gy - 3, 15, 6, '#ff8a2a'); }, true);
   put('fire', 80, (g) => { fire(g, 76, gy, 8); });
   put('fire', 80, (g) => { fire(g, 94, gy, 5); });
+  // blaze: the same fire out of the ground, for grates and the queen's lane
+  for (const [h, w, d] of [[34, 7, 50], [92, 9, 70], [70, 11, 80], [34, 8, 80], [14, 5, 80]]) put('blaze', d, (g) => { fire(g, gy - h, gy, w); g.ellipse(16, gy - 2, w + 5, 4, '#ffd25a'); }, h > 60);
   [6, 22, 38, 32, 18].forEach((h, i) => put('rock', i === 2 ? 90 : 70, (g) => {
     for (let k = -1; k <= 1; k++) { const hh = h - Math.abs(k) * h * 0.4; g.line([16 + k * 6, gy], [16 + k * 4, gy - hh], 4 - Math.abs(k), k ? '#7a6a5a' : '#9a8a76', 0.6); }
     g.line([13, gy - 2], [19, gy - h * 0.6], 0.6, '#c4b49a');

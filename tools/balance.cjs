@@ -105,7 +105,7 @@ function playthrough({hero,skill,seed,stage}){
     const reach=hero==='sirra'?70:hero==='maelis'&&skill.plan?112:54;
     const near=foes.some(e=>!(e.guarding&&(e.x-p.x)*e.face<0&&judge('s'+e.id+Math.floor(t/3),skill.plan?.9:.6))&&!['down','getup'].includes(e.state)&&Math.abs((e.mount||e).x-p.x)<reach&&Math.abs(e.y-p.y)<13);
     const box=g.cargo.some(c=>c.state==='solid'&&Math.abs(c.x-p.x)<42&&Math.abs(c.y-p.y)<11);
-    if(near||p.mount&&foes.some(e=>Math.abs(e.y-p.y)<14&&Math.abs(e.x-p.x)<130)||box&&!foes.length)tap();
+    if(near||p.mount&&foes.some(e=>Math.abs(e.y-p.y)<14&&Math.abs(e.x-p.x)<130)||box&&(!foes.length||p.tag==='idle'&&move[0]))tap();
   });
   return {hero,fights,clear:g.S.mode==='clear',rank:g.S.mode==='clear'?document.getElementById('rank').textContent:'-',wave:g.S.wave,x:Math.round(p.x),y:Math.round(p.y)};
 }

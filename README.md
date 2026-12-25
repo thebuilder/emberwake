@@ -37,7 +37,7 @@ Enemies raise their weapon before they swing, and a hit during that pause interr
 
 ### The Drowned Fen (rough version)
 
-Tap the stage name under the heroes, or move to it with up and down, to start on the second stage. Clearing the Ashen Road also leads there, with your score, shards and a spare life.
+Tap the stage name under the heroes, or move to it with up and down, to start on another stage. Clearing a stage also leads to the next, with your score, shards and a spare life.
 
 - **Black pools:** walking stops at the edge. Goblins, Hollows and Reedshots that are thrown or knocked in are gone. Ironjaw and bosses lose 25 HP and heroes lose 15 before they climb out.
 - **Reedshot:** an archer who paints his lane yellow while he draws. Leave the lane, jump, or put a crate in the way. A hit spoils the shot.
@@ -51,16 +51,16 @@ The third stage lies under the castle. The scenery is painted for it, the fighte
 
 - **Fire vents:** a grate glows and hisses for about a second, then bursts. The burst deals 14 damage and floors anyone on it, friend or foe. Enemies do not avoid them.
 - **Bulwark:** his shield stops light blows from the front. A full charge, a grab, a plunge, a barrel, magic or a blow from behind gets through and leaves him open for a moment after he is back on his feet. So does hitting him while he swings. Torvin's finishing blow is heavy enough on its own.
-- **Forgemaster Grell:** his glowing plate cuts damage to a quarter. His health bar is grey while it holds. A vent or a thrown barrel cracks it for six seconds. From 62% health his slams set off the nearest vent. At 30% the plate falls off, and he speeds up.
+- **Forgemaster Grell:** his steel plate cuts damage to a quarter. His health bar is grey while it holds. A vent or a thrown barrel cracks it for six seconds. From 62% health his slams set off the nearest vent. At 30% the plate falls off, and he speeds up.
 
 ### Cinder Keep (rough version)
 
 The last stage has three parts: the courtyard, a lift up the great tower, and the throne hall. The fighters are stand-ins here too.
 
 - **Cinderpriest:** he hangs back and chants. A ward on an ally absorbs 24 damage. While he lives, each fallen Hollow gets up once with half its health. Any hit ends the chant, and a grab ignores the ward.
-- **The lift:** feet stop at the edge, falling bodies do not. Small foes are gone, an Ironjaw loses 25 health, a hero loses 15, and both climb back. Foes drop in from above. After two fights the lift arrives by itself.
+- **The lift:** feet stop at the edge, falling bodies do not. Small foes are gone, an Ironjaw loses 25 health, a hero loses 15, and both climb back. Foes drop in from above. After two fights the lift arrives by itself, once the last foe has dropped what he carried.
 - **Mordrake, the Oathbound:** the first boss again, with 60% of his health and no warband.
-- **Queen Cindral:** she steps through fire into your lane and burns it. From 65% health she also calls two Hollows and rains embers on ringed spots. At 30% dawn breaks and her fire fails, so she fights hand to hand.
+- **Queen Cindral:** she steps through fire into your lane and burns it. The lane stays painted until the flames have passed. From 65% health she also calls two Hollows and rains embers on ringed spots. At 30% dawn breaks and her fire fails, so she fights hand to hand.
 
 A stage with `sections` changes scenery on the way. The view stays inside the current section, and the next one opens when its fights are won.
 

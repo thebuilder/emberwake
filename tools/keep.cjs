@@ -53,9 +53,18 @@ await p.evaluate(()=>{
   g.sim(3,()=>{for(const f of g.fighters)if(f.team)from=Math.max(from,f.z)}); test(from>200,'dropped in');
   g.sim(60,()=>{for(const f of g.fighters)if(f.team&&f.alive&&f.z===0&&f.free){f.hp=0;f.knockdown(1)}});
   test(g.S.section===2&&g.S.wave===4&&g.player.x>2340,'arrived '+[g.S.section,g.S.wave]);
+  // A hero who dies as the lift arrives comes back instead of walking on with no health.
+  begin(); g.S.wave=1; g.warp(1950); g.S.wave=4; g.S.lock=null; g.sim(2.5); const p=g.player; p.hp=0; p.knockdown(1,1.2);
+  g.sim(6); test(g.S.section===2&&p.hp>0&&g.S.lives===1,'no ghost '+[g.S.section,p.hp,g.S.lives]);
+  // The last foe on the lift pays out before it leaves.
+  begin(); g.S.wave=1; g.warp(1950); g.S.wave=3; g.god(); g.S.lock=1662; g.S.queue=[]; const jaw=foe('ironjaw',1960); jaw.hp=0; jaw.knockdown(1,.7);
+  let meat=0; g.sim(8,()=>{if(g.S.section===1&&g.items.some(i=>i.kind==='meat'))meat+=1/120}); test(meat>.9&&g.S.score>=400&&g.S.section===2,'loot '+meat);
+  // The queen's lane stays painted until the flames have passed.
+  begin(); g.warp(3431); g.S.wave=6; const c=g.spawn('cindral',1); Object.assign(c,{x:3300,y:200,entered:true}); c.ai=null; Object.assign(g.player,{x:3520,y:200});
+  c.face=1; c.telegraph('fire',.85,g.player); let bare=0; g.sim(1.6,()=>{if(g.player.hp===100&&!g.S.mark)bare++}); test(g.player.hp<100&&!bare&&!g.S.mark,'lane '+[g.player.hp,bare]);
   // Mordrake, then the queen in all three parts of her fight.
-  g.warp(2761); g.sim(3); test(g.S.boss?.kind==='oathbound','Mordrake'); g.S.boss.hp=0; g.S.boss.knockdown(1); g.sim(4); test(g.S.wave===5&&g.S.mode==='play','the stage goes on');
-  g.warp(3431); g.sim(3); const q=g.S.boss; test(q?.kind==='cindral','Cindral');
+  begin(); g.S.wave=0; g.god(); g.warp(2761); g.sim(3); test(g.S.boss?.kind==='oathbound','Mordrake'); g.S.boss.hp=0; g.S.boss.knockdown(1); g.sim(4); g.items.length=0; test(g.S.wave===5&&g.S.mode==='play','the stage goes on');
+  g.warp(3431); g.sim(5); const q=g.S.boss; test(q?.kind==='cindral','Cindral');
   let fire=0,rain=0; const watch=()=>{fire+=q.next==='fire'&&q.state==='btele';rain+=g.S.rings.length};
   g.sim(12,watch); test(fire&&!rain,'fire lanes only'); q.hp=q.def.hp*.5; g.sim(25,watch); test(rain,'ember rain'); test(g.fighters.some(f=>f.kind==='hollow'),'raised help');
   q.hp=q.def.hp*.25; g.sim(4); test(g.S.dawn&&!g.S.rings.length&&!g.fighters.some(f=>f.kind==='hollow'&&f.alive),'dawn');

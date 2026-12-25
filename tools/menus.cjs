@@ -31,6 +31,7 @@ const fight=(page,until=99)=>page.evaluate(until=>{
   for(let i=0;i<200&&g.S.mode==='play'&&g.S.wave<until;i++)g.sim(.5,()=>{
     p.hp=p.def.hp;
     if(g.S.lock===null&&p.free){p.x+=2;p.y=225}
+    if(g.S.lock===null&&p.mount)p.mount.x+=2; // he may have walked into a loose boar
     for(const f of g.fighters)if(f.team===1&&f.alive&&f.entered&&(f.z===0||f.mount)){f.hp=1;f.takeHit(p,{dmg:50,kb:0,down:1})}
   });
   return g.S.mode;
@@ -85,7 +86,7 @@ const fight=(page,until=99)=>page.evaluate(until=>{
   await shot(page,'title-saved');
   await page.click('#resumerun');
   assert.equal(await page.evaluate(()=>__game.S.wave),first.checkpoint);
-  await page.evaluate(()=>__game.sim(3,()=>{if(__game.S.lock===null)__game.player.x+=2}));
+  await page.evaluate(()=>{__game.player.y=230;__game.sim(3,(input,keys)=>{keys.KeyD=__game.S.lock===null});__game.sim(.1,(input,keys)=>{keys.KeyD=false})});
   assert.notEqual(await page.evaluate(()=>__game.S.lock),null,'the saved fight starts');
   assert.equal(await fight(page),'clear');
   await waitShown(page,'clear');await shot(page,'clear');
