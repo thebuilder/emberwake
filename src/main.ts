@@ -67,9 +67,9 @@ interface GameState {
   score:number; lives:number; shards:number; shake:number; time:number; boss:Fighter|null;
   goT:number; clearT:number; magicT:number; paused:boolean; flashA:number; kick:number;
   zoom:number; zoomAt:[number,number]; slow:number;
-  hits:number; hitsT:number; // hits landed without a pause, and the seconds left to add one
-  section:number; dawn:boolean; fade:number; leave:number; // where in a stage of several parts
+  section:number; dawn:boolean; fade:number; leave:number; rest:number; // where in a stage of several parts
   rings:Ring[];
+  hits:number; hitsT:number; // hits landed without a pause, and the seconds left to add one
   mark:(Point & {kind:'lane'|'ring';t:number;rx?:number;dir?:number;follow?:Fighter})|null;
 }
 type Ring = Point & {t:number}; // falling embers: they land when t reaches EMBER.fall
@@ -90,6 +90,7 @@ const TOP = 156, BOT = 232; // walkable depth band (feet y)
 const HIT_MEMORY = 1.5; // seconds without a hit before the count toward a knockdown resets
 const G = 620; // gravity px/s^2
 const BOAR_TELL = 0.3; // seconds between an enemy boar's snort and its charge
+const WHIRL = 104; // reach of Mordrake's whirl, painted on the ground
 const CHARGE_DEPTH = 13; // Mordrake's charge hits exactly the lane it paints
 const DEPTH = 14; // how far apart in depth two fighters can be and still connect
 const $ = (id:string) => document.getElementById(id)!;
@@ -151,7 +152,7 @@ const DEFS:Record<string,Definition> = {
   bulwark: { sheet: 'ironjaw', tint: 0x8fb4d8, size: 0.86, shield: true, hp: 52, speed: [58, 40], run: 150, jump: 255, combo: ['atk1'], score: 350, mat: 'metal', drop: { shard: 0.5 },
     atk: { atk1: { dmg: 9, push: 150 }, dash: { dmg: 9 } },
     ai: { range: 44, combo: 1, cd: [1.4, 2.4], tell: [0.3, 0.3] } },
-  grell: { name: 'Forgemaster Grell', sheet: 'ironjaw', tint: 0xff9a5a, size: 1.3, plate: true, hp: 270, speed: [50, 36], run: 150, jump: 255, combo: ['atk1', 'atk3'], score: 7000, poise: 2, mat: 'metal',
+  grell: { name: 'Forgemaster Grell', sheet: 'ironjaw', tint: 0xff9a5a, size: 1.3, plate: true, hp: 250, speed: [50, 36], run: 150, jump: 255, combo: ['atk1', 'atk3'], score: 7000, poise: 2, mat: 'metal',
     boss: { moves: ['combo', 'slam'], hold: 80, stagger: 90, roars: [
       { below: 0.62, text: 'THE FORGE ANSWERS HIM', calls: [] },
       { below: 0.3, text: 'HIS PLATE FALLS AWAY', enrage: true, calls: [] },
@@ -159,17 +160,17 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 12 }, atk3: { dmg: 18, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 66, combo: 2, cd: [0.9, 1.7], tell: [0.38, 0.38] } },
   // ---- Cinder Keep
-  priest: { sheet: 'maelis', tint: 0xff7a5a, priest: true, hp: 30, speed: [74, 48], run: 170, jump: 280, combo: ['atk1'], score: 400, mat: 'flesh', drop: { shard: 0.7 },
+  priest: { sheet: 'maelis', tint: 0xff7a5a, priest: true, hp: 38, speed: [74, 48], run: 170, jump: 280, combo: ['atk1'], score: 400, mat: 'flesh', drop: { shard: 0.7 },
     atk: { atk1: { dmg: 5, push: 120 }, dash: { dmg: 5 } },
-    ai: { range: 44, combo: 1, cd: [1.4, 2.4], tell: [0.25, 0.25], keep: [115, 200] } },
-  oathbound: { name: 'Mordrake, the Oathbound', sheet: 'warlord', tint: 0xb8a8d0, hp: 230, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 4000, poise: 2, mat: 'metal',
-    boss: { moves: ['combo', 'spin', 'dash', 'leap'], hold: 110, roars: [{ below: 0.35, text: 'HIS OATH HOLDS HIM UP', enrage: true, calls: [] }] },
+    ai: { range: 44, combo: 1, cd: [1.4, 2.4], tell: [0.25, 0.25], keep: [150, 220] } },
+  oathbound: { name: 'Mordrake, the Oathbound', sheet: 'warlord', tint: 0xb8a8d0, hp: 230, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 4000, poise: 2, mat: 'metal', drop: { meat: 1 },
+    boss: { moves: ['combo', 'spin', 'dash', 'leap'], hold: 110, roars: [{ below: 0.35, text: 'HIS OATH HOLDS', enrage: true, calls: [] }] },
     atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 16, down: 1 }, dash: { dmg: 16, down: 1 } },
     ai: { range: 76, combo: 2, cd: [0.8, 1.6], tell: [0.3, 0.3] } },
   cindral: { name: 'Queen Cindral', sheet: 'maelis', tint: 0xffd890, size: 1.12, hp: 250, speed: [112, 70], run: 250, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 10000, poise: 1, mat: 'flesh',
     boss: { moves: ['combo', 'fire', 'rain'], hold: 130, stagger: 45, roars: [
       { below: 0.65, text: 'RISE, MY FALLEN', calls: [['hollow', -1], ['hollow', 1]] },
-      { below: 0.3, text: 'DAWN BREAKS. HER FIRE FAILS', enrage: true, dawn: true, calls: [] },
+      { below: 0.3, text: 'DAWN BREAKS', enrage: true, dawn: true, calls: [] },
     ] },
     atk: { atk1: { dmg: 7 }, atk2: { dmg: 7 }, atk3: { dmg: 12, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 44, combo: 3, cd: [0.6, 1.1], tell: [0.3, 0.3] } },
@@ -309,7 +310,7 @@ function dressStage() {
 for (let i = 0; i < 26; i++) { const e = new Sprite(Texture.WHITE) as Ember; e.width = e.height = i % 4 ? 1 : 2; e.x = rand(0, VW); e.y = rand(0, VH); e.vy = rand(8, 22); e.vx = rand(-10, 2); embers.addChild(e); }
 
 // ------------------------------------------------------------------ game state
-const S:GameState = { camT:0, flashA:0, kick:0, zoom:0, zoomAt:[0,0], slow:0, hits:0, hitsT:0, mark:null, mode: 'title', stage: 0, hero: 'vael', camX: 0, lock: null, wave: 0, queue: [], score: 0, lives: 2, shards: 1, shake: 0, time: 0, boss: null, goT: 0, clearT: 0, magicT: 0, paused: false, section: 0, dawn: false, fade: 0, leave: 0, rings: [] };
+const S:GameState = { camT:0, flashA:0, kick:0, zoom:0, zoomAt:[0,0], slow:0, hits:0, hitsT:0, mark:null, mode: 'title', stage: 0, hero: 'vael', camX: 0, lock: null, wave: 0, queue: [], score: 0, lives: 2, shards: 1, shake: 0, time: 0, boss: null, goT: 0, clearT: 0, magicT: 0, paused: false, section: 0, dawn: false, fade: 0, leave: 0, rest: 0, rings: [] };
 const fighters:Fighter[] = [], hogs:Hog[] = [], items:Pickup[] = [], fxs:FxSprite[] = [];
 let player:Fighter|null = null; // the hero this screen controls
 let mate:Fighter|null = null; // the other hero in online co-op
@@ -360,6 +361,7 @@ function syncShadow(actor: Fighter|Hog) {
 let atkSerial = 0;
 const PRAYER = { every: 5, ward: 0.9, rise: 1.4, absorbs: 24 }; // the Cinderpriest's chants
 const EMBER = { fall: 1.15, rx: 34, dmg: 13 }; // Cindral's rain
+const STEEL = 0xaab6cc; // Grell while his plate is whole
 const PLATE_OPEN = 6; // seconds Grell's plate stays cracked
 const SHIELD_OPEN = 1.6; // seconds a shield stays down once beaten aside
 const CHARGE_FULL = 0.55; // seconds of holding for a full-power heavy
@@ -557,7 +559,8 @@ export class Fighter {
       // In the saddle only heavy blows, plunges and barrels shake him loose.
       if (this.plated) {
         impact(this, att, cx, cy, dir, false, false); sfx('clang');
-        if (++this.dents % 14 === 5) banner('BURST A VENT UNDER HIM', 2.2);
+        if (++this.dents % 16 === 4) banner('LURE HIM ONTO A GRATE', 2.2);
+        else if (this.dents % 16 === 12) banner('OR THROW A BARREL', 2.2);
         return;
       }
       this.stagger += this.mount ? dmg * (data.down ? 1.3 : open ? 1 : 0.4) : dmg * (open ? 2 : 0.5) * (data.big ? 1.5 : 1);
@@ -598,7 +601,7 @@ export class Fighter {
   move(dt: number) {
     const oldX=this.x, oldY=this.y;
     this.x += this.vx * dt; this.y = clamp(this.y + this.vy * dt, TOP, BOT);
-    if (this.entered && this.state === 'down') this.x = clamp(this.x, S.camX + 18, arenaR() - 18);
+    if (this.entered && this.state === 'down') this.x = clamp(this.x, S.camX + 18, (deck() ? S.camX + VW : arenaR()) - 18);
     else if (this.entered) this.x = clamp(this.x, Math.max(S.camX + 18, leftEdge(8)), Math.min(arenaR() - 18, rightEdge(8)));
     else if (this.x > S.camX + 18 && this.x < arenaR() - 18) { this.entered = true; const cry = { gnasher: 'goblin_taunt', hollow: 'bone_rattle', ironjaw: 'brute_growl', reedshot: 'bone_rattle', bulwark: 'brute_growl' }[this.kind]; if (cry && this.team === 1 && Math.random() < 0.5) sfx(cry); }
     if (!this.entered || this.z > 0) return;
@@ -756,7 +759,7 @@ export class Fighter {
         const m = S.mark;
         if (m && this.spr.currentFrame >= 4) {
           S.mark = null; this.warn = 0;
-          slamQuake(this, true); areaHit(this, m.x, m.y, m.rx!, ringDepth(m.rx!), { dmg: this.enraged ? 22 : 18, down: 1, big: 1 });
+          slamQuake(this, true); areaHit(this, m.x, m.y, m.rx!, ringDepth(m.rx!), { dmg: this.enraged ? 20 : 15, down: 1, big: 1 });
           const v = this.ai?.phase ? ventNear(m.x) : null;
           if (v) setOff(v);
         }
@@ -1014,7 +1017,7 @@ export class Fighter {
       }
       case 'ride': break; // The mount advances the rider after updating its own pose.
       case 'dead': {
-        this.spr.visible = this.t < 0.6 || Math.floor(this.t * 14) % 2 === 0;
+        this.spr.visible = !this.out && (this.t < 0.6 || Math.floor(this.t * 14) % 2 === 0);
         if (this.t > 1.4) this.gone = true;
         break;
       }
@@ -1044,7 +1047,7 @@ export class Fighter {
     if (next === 'slam') S.mark = { kind: 'ring', x: clamp(this.x + this.face * 48, S.camX + 30, arenaR() - 30), y: this.y, rx: 72, t: 0 };
     if (next === 'fire') S.mark = { kind: 'lane', x: this.x, y: this.y, dir: this.face, rx: 330, t: 0 };
     if (next === 'dash') S.mark = { kind: 'lane', x: this.x, y: this.y, dir: this.face, t: 0 };
-    if (next === 'spin') S.mark = { kind: 'ring', x: this.x, y: this.y, rx: 104, t: 0, follow: this };
+    if (next === 'spin') S.mark = { kind: 'ring', x: this.x, y: this.y, rx: WHIRL, t: 0, follow: this };
   }
   bossGo() {
     if (this.next === 'leap') {
@@ -1057,12 +1060,12 @@ export class Fighter {
     } else if (this.next === 'slam') {
       this.state = 'bslam'; this.t = 0; this.tag = ''; this.play('atk3'); this.swing();
     } else if (this.next === 'fire') {
-      S.mark = null; sfx('magic_fire'); flameLine(this, 8, 14, CHARGE_DEPTH); this.recover(1.4);
+      sfx('magic_fire'); this.recover(1.4); burnLane(this);
     } else if (this.next === 'rain') {
       // One ring under each hero, the rest around them, a beat apart.
       sfx('magic_fire'); shake(4);
       for (let i = 0; i < 6; i++) {
-        const h = heroes[i % 2 ? 0 : i % heroes.length], near = i < heroes.length;
+        const up = heroes.filter((h) => h.alive && !h.out), h = up[i % up.length] ?? this, near = i < up.length;
         S.rings.push({ x: clamp(h.x + (near ? 0 : rand(-150, 150)), leftEdge(30), rightEdge(30)), y: near ? h.y : rand(TOP + 6, BOT - 6), t: -0.28 * i });
       }
       this.recover(1.5);
@@ -1105,7 +1108,11 @@ export class Fighter {
     S.magicT = 1.4;
   }
   die() {
-    if (this.kind === 'hollow' && !this.raised && this.state === 'down' && fighters.some((f) => f.def.priest && f.alive)) { this.state = 'bones'; this.t = 0; sfx('die_bone'); return; }
+    if (this.kind === 'hollow' && !this.raised && this.state === 'down' && fighters.some((f) => f.def.priest && f.alive)) {
+      this.state = 'bones'; this.t = 0; sfx('die_bone');
+      for (const f of fighters) if (f.def.priest && f.ai) f.ai.pray = Math.min(f.ai.pray ?? 1, 0.4);
+      return;
+    }
     this.state = 'dead'; this.t = 0;
     sfx(this.team === 1 ? 'die_' + ({ gnasher: 'goblin', hollow: 'bone', ironjaw: 'brute', warlord: 'boss', reedshot: 'bone', brack: 'boss', bulwark: 'brute', grell: 'boss', priest: 'goblin', oathbound: 'boss', cindral: 'boss' }[this.kind] || 'goblin') : 'ko');
     if (this.team === 1) {
@@ -1137,7 +1144,7 @@ export class Fighter {
     const ch = this.state === 'charge', ck = ch ? Math.min(1, this.t / CHARGE_FULL) : 0;
     if (ch) s.x += Math.round(rand(-1, 1) * (0.4 + ck)); // trembles with the effort
     s.tint = this.flashT > 0.05 ? 0xffffff : this.flashT > 0 ? 0xff5a4a : this.inv > 0 && this.team === 0 && this.state !== 'magic' && Math.floor(this.inv * 16) % 2 ? 0x9a9aff
-      : this.stunT > 0 ? (Math.floor(S.time * 18) % 2 ? 0xbfe6ff : 0x7aa8ff) : this.hexT > 0 ? 0xc79aff : this.slowT > 0 ? 0xb8a0e8 : this.armorT > 0 ? (this.armorT < 1.2 && Math.floor(S.time * 10) % 2 ? 0xffffff : 0xd0b890) : this.crack > 0 ? (this.crack < 1.5 && Math.floor(S.time * 10) % 2 ? this.def.tint! : 0xb9b2c4) : this.def.plate && this.enraged ? 0xb9b2c4 : this.def.tint ?? 0xffffff;
+      : this.stunT > 0 ? (Math.floor(S.time * 18) % 2 ? 0xbfe6ff : 0x7aa8ff) : this.hexT > 0 ? 0xc79aff : this.slowT > 0 ? 0xb8a0e8 : this.armorT > 0 ? (this.armorT < 1.2 && Math.floor(S.time * 10) % 2 ? 0xffffff : 0xd0b890) : this.crack > 0 ? (this.crack < 1.5 && Math.floor(S.time * 10) % 2 ? STEEL : this.def.tint!) : this.plated ? STEEL : this.def.tint ?? 0xffffff;
     if (this.stunT > 0 && this.z === 0) s.x += Math.floor(S.time * 30) % 2 ? 1 : -1;
     const gl = this.glow;
     const warn = this.warn > 0 && this.flashT <= 0.04, rage = (this.def.plate ? this.plated : this.enraged && !S.dawn) && this.alive && !warn && this.flashT <= 0.04;
@@ -1150,7 +1157,7 @@ export class Fighter {
         gl.alpha = this.charged && this.t - this.chargedAt < 0.08 ? 1 : this.charged ? 0.45 + 0.35 * (Math.floor(this.t * 20) % 2) : 0.12 + 0.4 * ck * pulse;
         gl.tint = this.charged ? (Math.floor(this.t * 20) % 2 ? 0xffffff : 0xffc860) : 0xff8a20;
       } else if (warn) { const hot = Math.floor(S.time * 14) % 2; gl.alpha = hot ? 0.9 : 0.5; gl.tint = hot ? 0xffd8c0 : 0xff2a1a; }
-      else if (rage) { gl.alpha = 0.16 + 0.1 * Math.sin(S.time * 9); gl.tint = 0xff5a1a; }
+      else if (rage) { gl.alpha = 0.16 + 0.1 * Math.sin(S.time * (this.plated ? 3 : 9)); gl.tint = this.plated ? 0xc8d8ff : 0xff5a1a; }
       else { gl.alpha = 1; gl.tint = 0xffffff; }
     }
     if (this.shield) {
@@ -1229,12 +1236,25 @@ function areaHit(att: Attacker, x: number, y: number, rx: number, ry: number, da
     if (dx * dx + dy * dy < 1) t.takeHit(att, { ...data, pierce: true }, t.x, t.y - 16);
   }
 }
-function flameLine(f: Fighter, n = 4, dmg = 12, depth = 10) {
+function flameLine(f: Fighter, n = 4, dmg = 12) {
   const dir = f.face, x0 = f.x, y0 = f.y;
   for (let k = 1; k <= n; k++) setTimeoutGame(0.1 + k * 0.15, () => {
     const x = x0 + dir * (34 + k * 36);
     fx('fire', x, y0 + 1, { sheet: 'pillar', front: false }); sfx('heavy');
-    if (f.alive) areaHit(f, x, y0, 20, depth, { dmg, down: 1 });
+    if (f.alive) areaHit(f, x, y0, 20, 10, { dmg, down: 1 });
+  });
+}
+// Cindral's lane. The paint stays until the flames have passed over it, and dies with her stance.
+function burnLane(f: Fighter) {
+  const lane = S.mark, dir = f.face, x0 = f.x, y0 = f.y;
+  for (let k = 1; k <= 8; k++) setTimeoutGame(k * 0.07, () => {
+    if (!lane || S.mark !== lane) return;
+    const x = x0 + dir * (34 + k * 36);
+    fx('blaze', x, y0 + 1, { sheet: 'pillar', front: false }); sfx('heavy');
+    areaHit(f, x, y0, 24, CHARGE_DEPTH, { dmg: 14, down: 1 });
+    if (S.mark !== lane) return;
+    lane.x = x + dir * 18; lane.rx = Math.max(1, lane.rx! - (k === 1 ? 88 : 36));
+    if (k === 8) S.mark = null;
   });
 }
 function groundBurst(x: number, y: number) {
@@ -1538,7 +1558,7 @@ function updateVents(dt: number) {
       if (phase === 'hiss') sfx('charge');
       if (phase === 'burst') {
         sfx('fire_ignite'); shake(3);
-        for (const k of [-1, 0, 1]) fx('fire', v.x + k * v.rx * 0.55, v.y + (k ? 0 : v.ry * 0.4), { sheet: 'pillar', front: false, scale: k ? 0.8 : 1 });
+        for (const k of [-1, 0, 1]) fx('blaze', v.x + k * v.rx * 0.55, v.y + (k ? 0 : v.ry * 0.4), { sheet: 'pillar', front: false, scale: k ? 0.8 : 1 });
       }
     }
     if (ventPhase(v) !== 'burst' || S.mode !== 'play') continue;
@@ -1785,9 +1805,11 @@ function breakDawn(queen: Fighter) {
 function updateRings(dt: number) {
   for (let i = S.rings.length - 1; i >= 0; i--) {
     const r = S.rings[i];
-    if ((r.t += dt) < EMBER.fall) continue;
+    const was = r.t; r.t += dt;
+    if (was < EMBER.fall - 0.1 && r.t >= EMBER.fall - 0.1) fx('fire', r.x, r.y, { sheet: 'pillar', front: false }); // two frames above the ground
+    if (r.t < EMBER.fall) continue;
     S.rings.splice(i, 1);
-    fx('fire', r.x, r.y, { sheet: 'pillar', front: false }); sfx('heavy'); shake(3);
+    sfx('heavy'); shake(3);
     areaHit({ x: r.x, y: r.y, face: 1, team: 1 }, r.x, r.y, EMBER.rx, ringDepth(EMBER.rx), { dmg: EMBER.dmg, down: 1 });
   }
 }
@@ -1845,7 +1867,7 @@ function thinkBoss(f: Fighter, dt: number) {
   if (pick === 'combo') {
     if (d > f.def.ai.range + 9) { I.mx = Math.sign(dxp); ai.cd = 0; ai.last = null; return; }
     f.face = Math.sign(dxp) || f.face; I.atk = true; f.comboLimit = f.enraged ? 3 : plan.moves.includes('fire') ? 2 : 2 + Math.floor(Math.random() * 2);
-  } else f.telegraph(pick, pick === 'spin' ? 0.7 : pick === 'dash' ? 0.75 : pick === 'slam' ? 0.95 : pick === 'fire' ? 0.85 : 0.5, p);
+  } else f.telegraph(pick, pick === 'spin' ? 0.7 : pick === 'dash' ? 0.75 : pick === 'slam' ? 1.05 : pick === 'fire' ? 0.85 : 0.5, p);
 }
 
 // Brack in the saddle: trot into the hero's lane at a distance, paint it, then ride through.
@@ -1873,6 +1895,7 @@ function coach(dt: number) {
   const done:Record<Tip, boolean> = {
     attack: p.state === 'atk', dash: p.state === 'dash', barrel: p.state === 'toss', grab: p.state === 'throw',
     ride: !!p.mount, rise: p.quick, magic: p.state === 'magic', nova: p.state === 'nova', charge: p.state === 'charge' && p.charged,
+    shield: foes.some((f) => f.def.shield && f.open > 0), plate: foes.some((f) => f.crack > 0), priest: tip === 'priest' && tipT < 0.5,
   };
   for (const id of TIPS) if (done[id] && !save.tips.includes(id)) { save.tips.push(id); writeSave(); if (tip === id) tipT = Math.min(tipT, 0.4); }
   // A grab is over in two seconds, so its tip cannot wait for another to finish.
@@ -1887,6 +1910,8 @@ function coach(dt: number) {
     barrel: save.tips.includes('attack') && S.wave > 0 && cargo.some((c) => c.kind === 'barrel' && c.state === 'solid' && Math.abs(c.x - p.x) < 70),
     nova: !S.shards && near(80) > 1 && p.hp > 30,
     magic: S.shards > 0 && foes.length > 1 && S.wave > 0,
+    shield: foes.some((f) => f.guarding && Math.abs(f.x - p.x) < 120), plate: !!S.boss?.plated && S.boss.entered,
+    priest: foes.some((f) => f.state === 'chant'),
     dash: S.lock === null && S.wave > 0,
     charge: S.wave > 1 && foes.length > 0 && near(130) === 0,
   };
@@ -2189,15 +2214,16 @@ function clearWorld() {
 function startGame(from = 0) {
   if (!castReady) { startQueued = from; showHeroes(true); return; }
   playSfx('ui_start');
-  clearWorld(); loadStage(S.stage); endTip();
-  if (inPit()) WAVES.splice(0, WAVES.length, pitWave(1));
-  from = Math.min(from, WAVES.length - 1); disarm(); clearInput();
+  const to = ROADS[S.stage];
+  if (to === emberPit) to.waves.splice(0, to.waves.length, pitWave(1));
+  from = Math.min(from, to.waves.length - 1);
+  S.section = Math.max(0, to.sections?.findIndex((s) => to.waves[from].at < s.to) ?? 0); S.dawn = false;
+  clearWorld(); loadStage(S.stage); endTip(); disarm(); clearInput();
   run = newRun(!from); carried = 0;
   // continue a short walk before the fight
-  S.section = Math.max(0, stage.sections?.findIndex((s) => WAVES[from].at < s.to) ?? 0); S.dawn = false;
   let x = Math.max(from ? WAVES[from].at - 200 : 80, sectionStart());
   while ([...stage.pools, ...stage.vents].some((p) => Math.hypot((x - p.x) / (p.rx + 24), (186 - p.y) / (p.ry + 8)) < 1)) x -= 10;
-  Object.assign(S, { mode: 'play', camX: camClamp(x - VW * 0.42), lock: null, fade: 0, leave: 0, wave: from, queue: [], score: 0, lives: 2, shards: 1, hits: 0, hitsT: 0, boss: null, goT: 0, clearT: 0, time: 0, paused: false, magicT: 0, mark: null });
+  Object.assign(S, { mode: 'play', camX: camClamp(x - VW * 0.42), lock: null, fade: 0, leave: 0, rest: 0, wave: from, queue: [], score: 0, lives: 2, shards: 1, hits: 0, hitsT: 0, boss: null, goT: 0, clearT: 0, time: 0, paused: false, magicT: 0, mark: null });
   setScenery();
   heroes.length = 0; mate = null; benched = null; evq.length = 0; // ids keep counting, so a co-op guest never mistakes a new fighter for an old one
   player = addHero(S.hero, x, 186, levels(S.hero));
@@ -2226,6 +2252,7 @@ function enterSection(n: number) {
   heroes.forEach((h, i) => {
     h.releaseGrab(); if (h.mount) h.dismount();
     h.x = sectionStart() - i * 30; h.y = 186 + i * 14; h.face = 1;
+    if (h.hp <= 0 && h.state !== 'dead') Object.assign(h, { state: 'dead', t: 0, z: 0 });
     if (h.state !== 'dead') Object.assign(h, { state: 'idle', z: 0, vx: 0, vy: 0, vz: 0, atkTag: null, thrown: null, juggle: 0, inv: Math.max(h.inv, 0.8) });
     h.spr.visible = !h.out;
   });
@@ -2237,7 +2264,7 @@ function nextStage() {
   clearWorld(); endTip(); heroes.length = 0; mate = null;
   pickStage(S.stage + 1); S.section = 0; S.dawn = false; loadStage(S.stage);
   run = newRun(); carried = S.score;
-  Object.assign(S, { mode: 'play', camX: 0, lock: null, fade: 0, leave: 0, wave: 0, queue: [], boss: null, goT: 0, clearT: 0, mark: null, lives: Math.min(9, S.lives + 1), shards: Math.max(1, S.shards) });
+  Object.assign(S, { mode: 'play', camX: 0, lock: null, fade: 0, leave: 0, rest: 0, wave: 0, queue: [], boss: null, goT: 0, clearT: 0, mark: null, lives: Math.min(9, S.lives + 1), shards: Math.max(1, S.shards) });
   player = addHero(S.hero, 80, 186, levels(S.hero));
   benched = null;
   if (old) joinMate(old.kind, old.levels);
@@ -2298,7 +2325,7 @@ function update(dt: number) {
   for (const f of fighters) {
     status(f, dt);
     if (frozen && f.team === 1 && f.state !== 'down') continue;
-    if (f.stunT > 0 && f.z === 0 && !['down', 'getup', 'dead', 'held'].includes(f.state)) continue;   // paralysed: stands there and takes it
+    if (f.stunT > 0 && f.z === 0 && !['down', 'getup', 'dead', 'held', 'sunk'].includes(f.state)) continue;   // paralysed: stands there and takes it
     if (f.team === 1) comeAlong(f, dt);
     f.update(dt * (f.slowT > 0 ? (f.def.boss ? 0.75 : 0.5) : 1));
   }
@@ -2307,6 +2334,7 @@ function update(dt: number) {
   updateArrows(dt);
   updateVents(dt);
   updateRings(dt);
+  if (S.rest > 0) S.rest -= dt;
   updateCargo(dt);
   // an action started: the buffered press is used up
   for (const h of heroes) {
@@ -2349,6 +2377,8 @@ function update(dt: number) {
       let o = overlap(sweep && hu ? { ...hb, y: hu.y, h: hu.h } : level ? { ...hb, y: hb.y + t.y - a.y } : hb, hu);
       if (!o && t.mount) o = overlap(hb, t.mount.hurtBox());
       if (!o) continue;
+      // The whirl reaches exactly as far as its painted ring.
+      if (a instanceof Fighter && a.def.boss && a.atkTag === 'heavy' && ((t.x - a.x) / (WHIRL + 6)) ** 2 + ((t.y - a.y) / (ringDepth(WHIRL) + 2)) ** 2 > 1) continue;
       let d = data;
       if (a instanceof Fighter && a.atkTag === 'dash' && a.team === 0 && a.def.kit) {
         // only the first foe a dash meets goes down; the rest are shoved aside. Sirra's thrust runs everyone through and floors nobody.
@@ -2422,8 +2452,8 @@ function update(dt: number) {
     const present = up.filter((h) => h.idleT < 4), awake = present.length ? present : up;
     const lead = awake.length ? awake.reduce((a, h) => a + h.x, 0) / awake.length : player.x;
     const target = camClamp(lead - VW * (awake.length > 1 ? 0.5 : 0.42));
-    // A boss waits for the camera, so that the whole arena is in view.
-    if (S.lock === null && w && up.some((h) => h.x >= w.at) && !(inPit() && S.goT > 0) && (!(w.boss || w.intro) || S.camX > target - 2)) {
+    // A fight waits for the camera, so that nobody starts it pinned to the edge.
+    if (S.lock === null && w && up.some((h) => h.x >= w.at) && S.camX > target - (w.boss || w.intro ? 2 : 24) && S.rest <= 0) {
       S.lock = S.camX; S.queue = muster(w);
       const intro = w.boss ? stage.bossIntro : w.intro;
       if (intro) banner(intro, 2);
@@ -2447,6 +2477,7 @@ function update(dt: number) {
       const left = active > 0 || falling || S.queue.some((q) => !q.done);
       if (!left) {
         S.lock = null;
+        if (w.intro) S.rest = 3; // a breather after a duel
         if (w.boss) { S.mode = 'clear'; S.clearT = 0; banner('STAGE CLEAR', 99); showResult(); }
         else if (!section()?.lift) { S.goT = 3; sfx('go'); }
         S.wave++;
@@ -2458,8 +2489,9 @@ function update(dt: number) {
       // The way on opens once this part's fights are won. The lift arrives by itself.
       const s = section(), next = stage.sections?.[S.section + 1];
       if (s && next && (!w || w.at >= s.to) && (S.leave > 0 || s.lift || up.some((h) => h.x > s.to - 40))) {
-        S.leave += dt;
-        if (S.leave > (s.lift ? 1.8 : 0.35)) enterSection(S.section + 1);
+        // The lift waits for the last body and a moment to pick up what it dropped.
+        if (!s.lift || !fighters.some((f) => f.team === 1)) S.leave += dt;
+        if (S.leave > (s.lift ? 2.6 : 0.35)) enterSection(S.section + 1);
       }
     }
     if (S.boss && !S.boss.alive && S.mode === 'play') {
@@ -2630,7 +2662,7 @@ function render(dt: number) {
   skyS.x = -Math.round((skyS.width-VW) * (.29 + .71 * (cam - from) / Math.max(1, to - from - VW)));
   if (shaft.visible) { shaft.width = VW; shaft.tilePosition.set(VW / 2, S.time * 70); }
   S.fade = Math.max(0, S.fade - dt * 2.2);
-  curtain.alpha = Math.max(S.fade, section()?.lift ? (S.leave - 1.4) / 0.4 : S.leave / 0.35);
+  curtain.alpha = Math.max(S.fade, section()?.lift ? (S.leave - 2.2) / 0.4 : S.leave / 0.35);
   if (S.flashA > 0) { flash.alpha = S.flashA; S.flashA = Math.max(0, S.flashA - dt * 1.2); } else flash.alpha = 0;
   if (S.magicT > 0) { flash.alpha = Math.max(flash.alpha, 0.18); }
   drawMark(dt);
@@ -2921,7 +2953,7 @@ function guestFrame(dt: number) {
 function quitNet(msg?: string) {
   const was = net.role;
   leaveGame();
-  if (was === 'guest') { guestMenu = false; drawTitle(); guestReset(); gSeq = 0; gN = -1; gHostSeen = 0; gMode = -1; S.mode = 'title'; S.paused = false; $('title').hidden = false; $('over').hidden = true; $('clear').hidden = true; $('bossbar').hidden = true; }
+  if (was === 'guest') { guestMenu = false; drawTitle(); guestReset(); Object.assign(S, { section: 0, dawn: false, fade: 0, leave: 0, rings: [] }); setScenery(); gSeq = 0; gN = -1; gHostSeen = 0; gMode = -1; S.mode = 'title'; S.paused = false; $('title').hidden = false; $('over').hidden = true; $('clear').hidden = true; $('bossbar').hidden = true; }
   refreshNetUi(msg);
 }
 let netNote = '', netNoteUntil = 0; // a message for the player outlives the one-second refresh

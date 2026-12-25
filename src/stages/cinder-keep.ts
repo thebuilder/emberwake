@@ -16,14 +16,14 @@ export const cinderKeep:Stage = {
     // The priest stands behind two weak bodies. Reach him, or beat his wards.
     { at: 400, maxActive: 3, spawn: [['gnasher', 1, 0], ['gnasher', 1, .8], ['priest', 1, 1.6]] },
     // Now the fallen get up again, once, for as long as he lives.
-    { at: 1060, maxActive: 4, spawn: [['hollow', 1, 0], ['hollow', 1, 1.2], ['priest', 1, 2], ['reedshot', 1, 9]] },
+    { at: 1060, maxActive: 4, spawn: [['priest', 1, 0], ['hollow', 1, .3], ['hollow', 1, 1.2], ['reedshot', 1, 9]] },
     // On the lift: easy throws first.
     { at: lift, maxActive: 3, spawn: [['gnasher', 1, 1.8], ['gnasher', -1, 2.6], ['gnasher', 1, 5], ['gnasher', -1, 8], ['gnasher', 1, 11]] },
     { at: lift, maxActive: 3, flank: true, spawn: [['bulwark', 1, 1.6], ['priest', -1, 4], ['ironjaw', 1, 9]] },
     { at: hall + 420, maxActive: 2, flank: true, intro: 'MORDRAKE BARS THE DOOR', spawn: [['oathbound', 1, .4]] },
     { at: length - 330, maxActive: 4, flank: true, boss: true, spawn: [['cindral', 1, 0]] },
   ],
-  bossIntro: 'CINDRAL, THE EMBER QUEEN',
+  bossIntro: 'QUEEN CINDRAL',
   clearText: 'The ember crown goes dark. Morning comes to the Ashen Road.',
   overText: 'The throne burns on.',
   look: 'keep',
