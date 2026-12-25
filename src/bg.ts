@@ -27,21 +27,33 @@ const SOOT:Palette=[[10,5,12],[48,26,40],[112,62,56],[246,176,104]];
 const SLATE:Palette=[[8,8,22],[34,36,66],[84,88,122],[206,204,226]];
 const MARBLE:Palette=[[16,8,20],[62,32,56],[126,78,98],[240,206,196]];
 const DAWN:Palette=[[26,12,30],[96,44,66],[206,118,96],[255,232,180]];
-function remap(t:Texture,palette:Palette,keep=.14) {
+type Recolour=(data:Uint8ClampedArray,i:number,y:number)=>void;
+function repaint(t:Texture,paint:Recolour) {
   const c=document.createElement('canvas'), {width,height}=t.source;
   c.width=width;c.height=height;
   const g=c.getContext('2d')!;
   g.drawImage(t.source.resource,0,0);
   const image=g.getImageData(0,0,width,height), d=image.data;
-  for(let i=0;i<d.length;i+=4){
-    const light=Math.min(.999,(d[i]*.3+d[i+1]*.55+d[i+2]*.15)/235)*3, k=Math.floor(light);
-    for(let j=0;j<3;j++)d[i+j]=(palette[k][j]+(palette[k+1][j]-palette[k][j])*(light-k))*(1-keep)+d[i+j]*keep;
-  }
+  for(let i=0;i<d.length;i+=4)paint(d,i,Math.floor(i/4/width)/height);
   g.putImageData(image,0,0);
   const out=Texture.from(c);
   out.source.scaleMode='nearest';
   return out;
 }
+const remap=(t:Texture,palette:Palette,keep=.14)=>repaint(t,(d,i)=>{
+  const light=Math.min(.999,(d[i]*.3+d[i+1]*.55+d[i+2]*.15)/235)*3, k=Math.floor(light);
+  for(let j=0;j<3;j++)d[i+j]=(palette[k][j]+(palette[k+1][j]-palette[k][j])*(light-k))*(1-keep)+d[i+j]*keep;
+});
+// The night outside the hall's windows is its only blue. It turns to morning, and the stone warms with it.
+const sunrise=(t:Texture)=>repaint(t,(d,i,y)=>{
+  const [r,g,b]=[d[i],d[i+1],d[i+2]];
+  if(b>r*1.25&&b>g*1.05){
+    const light=Math.min(1,.42+b/150), low=Math.min(1,y*1.6);
+    d[i]=light*(214+41*low);d[i+1]=light*(112+104*low);d[i+2]=light*(104+34*low);
+  } else {
+    d[i]=r*1.32+16;d[i+1]=g*1.24+9;d[i+2]=b*1.08+6;
+  }
+});
 export type Look='sunset'|'moonlit'|'forge'|'keep'|'hall'|'dawn';
 interface Scenery {sky:Texture;road:Texture;roadside:Texture;atlas:Texture}
 const outdoor:Scenery={sky:vista,road:ground,roadside:bank,atlas};
@@ -58,7 +70,7 @@ const make:Record<Look,()=>Scenery>={
   forge:()=>({...outdoor,sky:art.forge,road:remap(ground,SOOT)}),
   keep:()=>({...outdoor,sky:art.keep,road:remap(ground,SLATE),atlas:remap(atlas,SLATE,.3)}),
   hall:()=>({...outdoor,sky:art.hall,road:remap(ground,MARBLE)}),
-  dawn:()=>({...outdoor,sky:remap(art.hall,DAWN,.45),road:remap(ground,DAWN,.3)}),
+  dawn:()=>({...outdoor,sky:sunrise(art.hall),road:remap(ground,DAWN,.3)}),
 };
 let current=outdoor, look:Look='sunset';
 export function setLook(name:Look) {

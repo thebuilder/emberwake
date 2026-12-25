@@ -53,6 +53,17 @@ The third stage lies under the castle. The scenery is painted for it, the fighte
 - **Bulwark:** his shield stops light blows from the front. A full charge, a grab, a plunge, a barrel, magic or a blow from behind gets through and leaves him open for a moment after he is back on his feet. So does hitting him while he swings. Torvin's finishing blow is heavy enough on its own.
 - **Forgemaster Grell:** his glowing plate cuts damage to a quarter. His health bar is grey while it holds. A vent or a thrown barrel cracks it for six seconds. From 62% health his slams set off the nearest vent. At 30% the plate falls off, and he speeds up.
 
+### Cinder Keep (rough version)
+
+The last stage has three parts: the courtyard, a lift up the great tower, and the throne hall. The fighters are stand-ins here too.
+
+- **Cinderpriest:** he hangs back and chants. A ward on an ally absorbs 24 damage. While he lives, each fallen Hollow gets up once with half its health. Any hit ends the chant, and a grab ignores the ward.
+- **The lift:** feet stop at the edge, falling bodies do not. Small foes are gone, an Ironjaw loses 25 health, a hero loses 15, and both climb back. Foes drop in from above. After two fights the lift arrives by itself.
+- **Mordrake, the Oathbound:** the first boss again, with 60% of his health and no warband.
+- **Queen Cindral:** she steps through fire into your lane and burns it. From 65% health she also calls two Hollows and rains embers on ringed spots. At 30% dawn breaks and her fire fails, so she fights hand to hand.
+
+A stage with `sections` changes scenery on the way. The view stays inside the current section, and the next one opens when its fights are won.
+
 ## Progress and upgrades
 
 Clearing a fight saves a checkpoint, and Continue on the title starts from there. Finishing the stage gives a rank from S to D based on damage taken, falls and time. A run from a checkpoint or after a continue earns a B at most. Ranks and newly reached fights pay renown, which buys each hero more health, more damage or an extra starting shard. Progress and sound levels are kept in the browser's local storage, separately for each stage. `src/save.ts` reads and repairs the saved data, and `src/progress.ts` holds the rank and upgrade rules.
@@ -80,7 +91,7 @@ For the optional browser smoke test, install Playwright in the development envir
 
 `node tools/menus.cjs` checks the pause menu, saves, upgrades, controller, co-op menus and phone layouts in the same way. Pass a folder to keep its screenshots.
 
-`node tools/works.cjs` checks the vents, the shield and Grell in the Emberworks. `node tools/atlas/stages.cjs` cuts the painted backdrops and props in `tools/atlas/source/stages` down to game size.
+`node tools/works.cjs` checks the vents, the shield and Grell in the Emberworks. `node tools/keep.cjs` checks Cinder Keep: priests, the lift, both bosses and the change of sections. `node tools/atlas/stages.cjs` cuts the painted backdrops and props in `tools/atlas/source/stages` down to game size.
 
 To check difficulty after changing an encounter, build and run `node tools/balance.cjs`. It plays the whole stage with every hero at two skill levels and reports time, damage, deaths and pacing for each fight. Pass a build folder, a run count, a window width and a stage number to compare builds, screen shapes or stages. The scripted players are for comparing versions and do not replace a playtest.
 
