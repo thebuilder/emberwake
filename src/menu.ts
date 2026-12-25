@@ -8,8 +8,8 @@ const SCREENS = ['forge', 'pause', 'over', 'clear', 'title']; // topmost first
 let cursor: HTMLElement | null = null;
 
 export const openMenu = () => SCREENS.map($).find((el) => !el.hidden) ?? null;
-// Heroes are chosen with left and right, so the cursor skips them.
-const choices = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLButtonElement>('button:not(.hero)')].filter((b) => !b.disabled && b.getClientRects().length);
+// Heroes are chosen with left and right, and so are stages, so the cursor skips them.
+const choices = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLButtonElement>('button:not(.hero,.spot)')].filter((b) => !b.disabled && b.getClientRects().length);
 function setCursor(button: HTMLElement | null) {
   cursor?.classList.remove('cur');
   cursor = button;

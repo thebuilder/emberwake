@@ -16,21 +16,25 @@ const open=async url=>{
   return p;
 };
 const p=await open('http://localhost:4173/');
-// Each stage keeps its own checkpoint, and the arrow keys reach the stage button.
+// Each stage keeps its own checkpoint, and the arrow keys walk the map.
 await p.evaluate(()=>localStorage.setItem('emberwake-save-1',JSON.stringify({heroes:{maelis:{vigor:1}},stages:{fen:{best:500,hero:'vael',rank:'B',checkpoint:3,reached:3}}})));
 await p.reload(); await p.waitForFunction(()=>window.__game);
-assert.equal(await p.isVisible('#stagepick'),false);
-// The cover opens on the stage with a saved fight, so CONTINUE is there after a reload.
-assert.equal(await p.textContent('#resumerun'),'CONTINUE: FIGHT 4');
-await p.click('#start');
-for(const stage of ['STAGE 3: THE EMBERWORKS','STAGE 4: CINDER KEEP','ENDLESS: THE EMBER PIT','STAGE 1: THE ASHEN ROAD','STAGE 2: THE DROWNED FEN']){
-  for(let i=0;i<9&&!await p.evaluate(()=>document.querySelector('.cur')?.id==='stagepick');i++)await p.keyboard.press('ArrowDown');
-  await p.keyboard.press('Enter');
-  assert.equal(await p.textContent('#stagepick'),stage);
+// The cover gives way to the menu, where CONTINUE names the saved fight. The map has the same choice for each stage.
+assert.equal(await p.isVisible('#start'),false);
+await p.keyboard.press('Space');
+assert.match(await p.textContent('#resumerun'),/DROWNED FEN, FIGHT 4/);
+await p.click('#start'); await p.click('#choose');
+assert.equal(await p.textContent('#placename'),'THE DROWNED FEN');
+assert.equal(await p.textContent('#placebest'),'BEST 500 WITH VAEL, RANK B');
+assert.equal(await p.isVisible('#fightsaved'),true);
+for(const stage of ['THE EMBERWORKS','CINDER KEEP','THE EMBER PIT','THE ASHEN ROAD']){
+  await p.keyboard.press('ArrowRight');
+  assert.equal(await p.textContent('#placename'),stage);
+  assert.equal(await p.isVisible('#fightsaved'),false);
 }
-await p.click('#back');
-assert.equal(await p.textContent('#resumerun'),'CONTINUE: FIGHT 4');
-assert.match(await p.textContent('#best'),/0000500 VAEL · RANK B/);
+await p.click('.spot[data-stage=fen]');
+assert.equal(await p.textContent('.spot.sel span'),'DROWNED FEN B');
+await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
 await p.click('#resumerun');
 await p.waitForFunction(()=>__game.S.mode==='play');
 assert.deepEqual(await p.evaluate(()=>[__game.stage.id,__game.S.wave]),['fen',3]);
@@ -101,17 +105,17 @@ assert.equal(await p.evaluate(()=>__game.S.mode),'clear');
 await p.close();
 // A guest follows the host from one stage to the next and sees the arrows.
 const host=await open('http://localhost:4173/?mocknet');
-await host.click('#start');
+await host.click('#title'); await host.click('#start');
 await host.click('#hostbtn');
 const guest=await open('http://localhost:4173/?mocknet');
 await guest.evaluate(()=>localStorage.setItem('emberwake-save-1','{"heroes":{"vael":{"vigor":2}}}'));
 await guest.reload(); await guest.waitForFunction(()=>window.__game);
-await guest.click('#start');
-assert.equal(await guest.isVisible('#stagepick'),true);
+await guest.click('#title'); await guest.click('#start');
+assert.equal(await guest.isVisible('#choose'),true);
 await guest.waitForSelector('#joinlist button');
 await guest.click('#joinlist button');
 await guest.waitForSelector('#leavebtn:not([hidden])');
-assert.equal(await guest.isVisible('#stagepick'),false,'the host chooses the stage');
+assert.equal(await guest.isVisible('#choose'),false,'the host chooses the stage');
 await host.bringToFront();
 await host.evaluate(()=>__game.start('vael',0));
 await host.waitForFunction(()=>__game.mate);

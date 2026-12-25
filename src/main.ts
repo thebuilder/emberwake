@@ -12,6 +12,8 @@ import 'pixi.js/unsafe-eval';
 import { AnimatedSprite, Application, Container, Graphics, Sprite, Texture, TextureSource, Ticker, TilingSprite } from 'pixi.js';
 import { loadLeft, loadSheet } from './sprites.ts';
 import * as BG from './bg.ts';
+import mapUpright from './art/interface/map-portrait.webp';
+import mapWide from './art/interface/map-landscape.webp';
 import { sfx as playSfx, unlock, music, ambience, hush } from './audio.ts';
 import { net, initNet, hostGame, joinGame, leaveGame, netSend, netPeers, setLobbyHero, advertise } from './net.ts';
 
@@ -80,7 +82,7 @@ type FxSprite = AnimatedSprite & {dead?:boolean};
 type Ember = Sprite & {vx:number;vy:number};
 
 // Defined inline in index.html so it can size the title while this bundle is still loading.
-declare function fitScreen(): { width:number; scale:number };
+declare function fitScreen(): { width: number; scale: number; up: number; down: number };
 TextureSource.defaultOptions.scaleMode = 'nearest';
 const VH = BG.VH;
 let VW:number = BG.VW; // view width in game pixels: grows to fill wide phone screens (see fit())
@@ -206,13 +208,13 @@ app.canvas.id = 'cv';
 const SHEETS:Record<string,Sheet> = {};
 const HEROES = ['vael', 'torvin', 'sirra', 'maelis'];
 const loadCast = (names:string[]) => Promise.all(names.map(async (n) => { SHEETS[n] = await loadSheet(n); }));
-// The title needs one profile of each hero. Everyone else arrives while the player chooses (see castReady).
+// The title needs one profile of each hero. Everyone else arrives behind the loading bar.
 await loadCast([...HEROES, 'fx', 'pillar']);
 
 const root = new Container();
 app.stage.addChild(root);
 const skyS = new Sprite(BG.sky());
-const road = new TilingSprite({ texture: BG.road(), width: STAGE + 200, height: VH - BG.HORIZON - BG.OFFSET + 32 });
+const road = new TilingSprite({ texture: BG.road(), width: STAGE + 200, height: VH - BG.HORIZON - BG.OFFSET + 332 });
 road.x = -100;
 road.y = BG.HORIZON;
 const bank = new TilingSprite({texture:BG.roadside(), width:STAGE+200, height:BG.roadside().height});
@@ -222,14 +224,17 @@ const world = new Container();
 const props = new Container(), pools = new Container(), grates = new Container(), shadows = new Container(), actors = new Container(), fxl = new Container();
 actors.sortableChildren = true;
 world.addChild(road, bank, props, pools, grates, shadows, actors, fxl);
-const flash = new Graphics().rect(0, 0, BG.MAXW, VH).fill(0xffffff);
+const flash = new Graphics().rect(0, -400, BG.MAXW, 1200).fill(0xffffff);
 flash.alpha = 0;
 // The lift's shaft wall slides past behind a floating floor.
-const shaft = new TilingSprite({ texture: Texture.WHITE, width: BG.MAXW, height: VH }); shaft.visible = false;
+const shaft = new TilingSprite({ texture: Texture.WHITE, y: -400, width: BG.MAXW, height: 1200 }); shaft.visible = false;
 const platform = new Container(); platform.visible = false;
 world.addChildAt(platform, world.getChildIndex(bank) + 1);
-const curtain = new Graphics().rect(0, 0, BG.MAXW, VH).fill(0x08040c); curtain.alpha = 0;
-root.addChild(skyS, shaft, embers, world, flash, curtain);
+const curtain = new Graphics().rect(0, -400, BG.MAXW, 1200).fill(0x08040c); curtain.alpha = 0;
+// The top of a tall view darkens in steps, so the readouts and the phone's clock stay legible.
+const dusk = new Graphics();
+for (let i = 0; i < 9; i++) dusk.rect(0, i ? i * 10 : -400, BG.MAXW, i ? 10 : 410).fill({ color: 0x120a18, alpha: 1 - i / 9 });
+root.addChild(skyS, shaft, embers, world, dusk, flash, curtain);
 
 // Landmarks scroll with the fighting plane. Keep their shadows behind the actors.
 function place(layer:Container,kind:Parameters<typeof BG.prop>[0],x:number,y:number,scale=1) {
@@ -242,9 +247,17 @@ function place(layer:Container,kind:Parameters<typeof BG.prop>[0],x:number,y:num
 }
 const SH = BG.shadowTex();
 const verge=world.addChild(new Container());
+// How far the view reaches above and below the 324 pixels every screen shows (see fitScreen in index.html).
+let UP = 0, DOWN = 0;
+function setSky() {
+  const tall = UP ? BG.tallSky() : null;
+  skyS.texture = tall ?? BG.sky();
+  skyS.height = skyS.texture.height;
+  skyS.y = tall ? BG.HORIZON + BG.OFFSET + 22 - tall.height : 0;
+}
 function setScenery() {
   BG.setLook(S.dawn ? 'dawn' : section()?.look ?? stage.look);
-  skyS.texture=BG.sky(); skyS.tint=BG.indoors() && !S.dawn ? 0xc4b8c8 : 0xffffff; road.texture=BG.road(); bank.texture=BG.roadside();
+  setSky(); skyS.tint=BG.indoors() && !S.dawn ? 0xc4b8c8 : 0xffffff; road.texture=BG.road(); bank.texture=BG.roadside();
   const d=deck();
   shaft.visible=platform.visible=!!d;
   skyS.visible=road.visible=props.visible=!d;
@@ -254,7 +267,7 @@ function setScenery() {
   const width=d.right-d.left, top=BG.HORIZON, front=BOT+16;
   const steel=new Graphics();
   for(const x of [d.left+7,d.right-7]){
-    for(let y=-BG.OFFSET;y<top;y+=10)steel.rect(x-(y%20 ? 1 : 3),y,y%20 ? 2 : 6,8).fill(y%20 ? 0x6a5f78 : 0x91849a);
+    for(let y=-BG.OFFSET-400;y<top;y+=10)steel.rect(x-(y%20 ? 1 : 3),y,y%20 ? 2 : 6,8).fill(y%20 ? 0x6a5f78 : 0x91849a);
     steel.rect(x-8,top-7,16,10).fill(0x4a4258).rect(x-8,top-7,16,2).fill(0xb8a8b8);
   }
   steel.rect(d.left-4,front,width+8,15).fill(0x2a2434).rect(d.left-4,front,width+8,3).fill(0x8d7f96).rect(d.left-4,front+12,width+8,3).fill(0x15101c);
@@ -1979,6 +1992,10 @@ const KEYMAP:Record<string,Action> = { KeyJ: 'atk', KeyZ: 'atk', KeyK: 'jump', K
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
   unlock();
+  if (openMenu() === $('title') && step() === 'cover') {
+    if (e.ctrlKey || e.metaKey || e.altKey || /^(F\d+|Tab|Shift.*|Control.*|Alt.*|Meta.*|CapsLock)$/.test(e.code)) return;
+    e.preventDefault(); leaveCover(); return;
+  }
   if (openMenu()) {
     const row = ['ArrowDown', 'KeyS'].includes(e.code) ? 1 : ['ArrowUp', 'KeyW'].includes(e.code) ? -1 : 0;
     const side = ['ArrowRight', 'KeyD'].includes(e.code) ? 1 : ['ArrowLeft', 'KeyA'].includes(e.code) ? -1 : 0;
@@ -2013,6 +2030,10 @@ function readPad(dt: number) {
   menuT = openMenu() ? menuT + dt : 0;
   if (!p) { Object.assign(pad, { mx: 0, my: 0, run: false, hold: false }); document.body.classList.remove('gamepad'); return; }
   if (p.active) document.body.classList.add('gamepad');
+  if (openMenu() === $('title') && step() === 'cover') {
+    if (menuT > 0.5 && (p.confirm || p.back || p.pause || p.atk || p.magic)) leaveCover();
+    return;
+  }
   if (openMenu()) {
     if (p.dir) menuStep(...p.dir);
     // A jump pressed as the stage ends must not dismiss the result.
@@ -2047,14 +2068,16 @@ function readMove() {
 const stickZone = $('stickzone'), knob = $('knob'), base = $('stickbase');
 let stickId:number|null = null, stickO = [0, 0];
 const STICK_R = 46;
-function placeStick() { const zone = stickZone.getBoundingClientRect(); base.style.left = stickO[0] - zone.left + 'px'; base.style.top = stickO[1] - zone.top + 'px'; }
+// On the control panel the base is bolted down and only the ball follows the thumb.
+const onPanel = () => document.body.classList.contains('portrait');
+function placeStick() { if (onPanel()) return; const zone = stickZone.getBoundingClientRect(); base.style.left = stickO[0] - zone.left + 'px'; base.style.top = stickO[1] - zone.top + 'px'; }
 function restStick() { base.classList.remove('on'); base.style.left = base.style.top = ''; knob.style.transform = ''; }
 stickZone.addEventListener('pointerdown', (e) => {
   e.preventDefault(); unlock();
   if (stickId !== null) return; // a second finger or a palm must not take the stick
   stickId = e.pointerId; try { stickZone.setPointerCapture(e.pointerId); } catch {}
   // Leave room to push left of a thumb that lands near the screen edge.
-  stickO = [Math.max(50, e.clientX), e.clientY]; placeStick(); base.classList.add('on');
+  stickO = [Math.max(50, e.clientX), e.clientY]; placeStick(); if (!onPanel()) base.classList.add('on');
   knob.style.transform = 'translate(-50%,-50%)';
 });
 stickZone.addEventListener('pointermove', (e) => {
@@ -2110,8 +2133,17 @@ addEventListener('touchstart', () => document.body.classList.add('touch'), { onc
 addEventListener('touchstart', () => document.body.classList.remove('gamepad'), { passive: true });
 
 // ------------------------------------------------------------------ menus
-let castReady = false, startQueued: number|null = null; // the fight to start at once everything is loaded
-const startBtn = $('start') as HTMLButtonElement;
+// The title goes from its cover to the menu, the heroes and the stage map.
+type Step = 'cover'|'home'|'pick'|'map';
+const step = () => $('title').dataset.step as Step;
+function showStep(to: Step) { $('title').dataset.step = to; clearCursor(); drawTitle(); }
+// The first press also lets the browser play sound.
+function leaveCover() {
+  if (window.loadError) return location.reload();
+  if (document.body.classList.contains('loading')) return;
+  unlock(); playSfx('ui_start'); showStep('home');
+}
+$('title').addEventListener('click', () => { if (step() === 'cover') leaveCover(); });
 function pickHero(h: string) {
   playSfx('ui_select');
   cardT = 0;
@@ -2122,13 +2154,20 @@ function pickHero(h: string) {
   });
 }
 document.querySelectorAll<HTMLElement>('.hero').forEach((c) => c.addEventListener('click', () => { unlock(); pickHero(c.dataset.hero!); }));
-// The title opens on the cover. Its start button leads to the heroes, where the same button starts the fight.
-function showHeroes(on: boolean) { $('title').classList.toggle('home', !on); clearCursor(); drawTitle(); }
-const onCover = () => $('title').classList.contains('home');
-$('start').addEventListener('click', () => { unlock(); if (onCover()) { playSfx('ui_select'); showHeroes(true); } else if (net.role !== 'guest') startGame(); });
-$('back').addEventListener('click', () => { playSfx('ui_pause'); startQueued = null; if (net.role) quitNet(); showHeroes(false); });
+$('start').addEventListener('click', (e) => { e.stopPropagation(); playSfx('ui_select'); showStep('pick'); });
+$('choose').addEventListener('click', () => { playSfx('ui_select'); showStep('map'); });
+$('fight').addEventListener('click', () => startGame());
+$('fightsaved').addEventListener('click', () => startGame(record(ROADS[S.stage].id).checkpoint));
+function stepBack() {
+  if (step() !== 'map' && step() !== 'pick') return;
+  playSfx('ui_pause');
+  if (step() === 'map') return showStep('pick');
+  if (net.role) quitNet();
+  showStep('home');
+}
+for (const b of document.querySelectorAll('.back')) b.addEventListener('click', stepBack);
 $('again').addEventListener('click', () => { unlock(); if (net.role === 'guest') gIn[7]++; else leaveClear(); });
-function leaveClear() { if (S.stage < STAGES.length - 1) nextStage(); else { toTitle(); showHeroes(true); } }
+function leaveClear() { if (S.stage < STAGES.length - 1) nextStage(); else { toTitle(); showStep('map'); } }
 $('cont').addEventListener('click', () => { unlock(); if (net.role === 'guest') gIn[7]++; else continueGame(); });
 // iOS and Chrome send no click while another finger is down, so a touch pauses at once.
 let pausedAt = -1e9;
@@ -2164,23 +2203,53 @@ $('resume').addEventListener('click', togglePause);
 confirmTwice('restart', () => startGame());
 confirmTwice('quit', () => { guestMenu = false; if (net.role === 'guest') quitNet(); else toTitle(); });
 $('leave').addEventListener('click', () => { if (net.role === 'guest') quitNet(); else toTitle(); });
-$('resumerun').addEventListener('click', () => { unlock(); startGame(record(ROADS[S.stage].id).checkpoint); });
+$('resumerun').addEventListener('click', () => { const to = unfinished(); if (to === null) return; pickStage(to); startGame(record(STAGES[to].id).checkpoint); });
 for (const id of ['upgrade', 'upgrade2']) $(id).addEventListener('click', () => { unlock(); playSfx('ui_select'); openForge(S.hero, () => { setLobbyHero(S.hero, levels(S.hero)); drawTitle(); }); });
+const fightName = (stage: number, fight: number) => fight >= ROADS[stage].waves.length - 1 ? 'BOSS' : 'FIGHT ' + (fight + 1);
 function drawTitle() {
-  if (!window.loadError) startBtn.textContent = onCover() ? 'START GAME' : startQueued !== null && !castReady ? 'LOADING...' : 'FIGHT';
-  const { best, hero, rank, checkpoint, reached } = record(ROADS[S.stage].id);
-  $('best').hidden = !best;
-  $('best').textContent = ROADS[S.stage] === emberPit ? `BEST: ${reached} ${reached === 1 ? 'WAVE' : 'WAVES'} · ${String(best).padStart(7, '0')} ${DEFS[hero]?.name?.toUpperCase() ?? ''}` : `BEST ${String(best).padStart(7, '0')} ${DEFS[hero]?.name?.toUpperCase() ?? ''}${rank ? ' · RANK ' + rank : ''}`;
-  $('resumerun').hidden = !checkpoint || net.role === 'guest';
-  $('resumerun').textContent = checkpoint >= ROADS[S.stage].waves.length - 1 ? 'CONTINUE: BOSS' : 'CONTINUE: FIGHT ' + (checkpoint + 1);
+  const to = unfinished(), going = $('resumerun');
+  going.hidden = to === null;
+  $('start').classList.toggle('big', to === null); // one gold button: the likeliest choice
+  if (to !== null) {
+    const { checkpoint } = record(STAGES[to].id);
+    going.querySelector('small')!.textContent = STAGES[to].name.replace('THE ', '') + (checkpoint ? ', ' + fightName(to, checkpoint) : '');
+  }
   $('upgrade').textContent = save.renown ? `UPGRADES (${save.renown})` : 'UPGRADES';
+  drawMap();
 }
-$('stagepick').addEventListener('click', () => { unlock(); playSfx('ui_move'); pickStage((S.stage + 1) % ROADS.length); });
+// ---- the stage map
+const spots = ROADS.map((road, n) => {
+  const spot = document.createElement('button');
+  spot.className = 'spot'; spot.dataset.stage = road.id;
+  spot.innerHTML = `<i></i><span>${road.name.replace('THE ', '')}</span>`;
+  spot.addEventListener('click', () => { playSfx('ui_move'); pickStage(n); });
+  $('land').append(spot);
+  return spot;
+});
+function drawMap() {
+  spots.forEach((spot, n) => {
+    const { rank } = record(ROADS[n].id);
+    spot.classList.toggle('sel', n === S.stage);
+    spot.setAttribute('aria-pressed', String(n === S.stage));
+    spot.firstElementChild!.textContent = ROADS[n] === emberPit ? '' : String(n + 1);
+    spot.lastElementChild!.textContent = ROADS[n].name.replace('THE ', '') + (rank ? ' ' + rank : '');
+  });
+  const road = ROADS[S.stage], { best, hero, rank, checkpoint, reached } = record(road.id);
+  $('placename').textContent = road.name; $('placeabout').textContent = road.about;
+  const by = DEFS[hero]?.name;
+  $('placebest').textContent = !best ? '' : `BEST ${best}${by ? ' WITH ' + by.toUpperCase() : ''}` + (road === emberPit ? `, ${reached} ${reached === 1 ? 'WAVE' : 'WAVES'}` : rank ? `, RANK ${rank}` : '');
+  const saved = checkpoint > 0 && road !== emberPit;
+  $('fightsaved').hidden = !saved;
+  if (saved) $('fightsaved').querySelector('small')!.textContent = fightName(S.stage, checkpoint);
+  $('fight').classList.toggle('big', !saved);
+}
 function menuStep(side: number, row: number) {
-  if (openMenu() === $('title') && side && !onCover()) pickHero(HEROES[(HEROES.indexOf(S.hero) + side + HEROES.length) % HEROES.length]);
+  const at = openMenu() === $('title') ? step() : null;
+  if (side && at === 'pick') pickHero(HEROES[(HEROES.indexOf(S.hero) + side + HEROES.length) % HEROES.length]);
+  else if (side && at === 'map') { playSfx('ui_move'); pickStage((S.stage + side + ROADS.length) % ROADS.length); }
   else moveCursor(row || side);
 }
-function menuBack() { if (openMenu() === $('forge')) closeForge(); else if (openMenu() === $('title')) { if (!onCover()) $('back').click(); } else if (openMenu() === $('pause') && !$('resume').hidden) togglePause(); }
+function menuBack() { if (openMenu() === $('forge')) closeForge(); else if (openMenu() === $('title')) stepBack(); else if (openMenu() === $('pause') && !$('resume').hidden) togglePause(); }
 // Nobody is playing a page they cannot see. A co-op host only stops when the page is really hidden.
 function background() {
   clearInput();
@@ -2239,7 +2308,6 @@ function clearWorld() {
 }
 // from: the fight to continue at, 0 for a fresh run
 function startGame(from = 0) {
-  if (!castReady) { startQueued = from; showHeroes(true); return; }
   playSfx('ui_start');
   const to = ROADS[S.stage];
   if (to === emberPit) to.waves.splice(0, to.waves.length, pitWave(1));
@@ -2300,21 +2368,21 @@ function nextStage() {
   warmCast();
   banner(stage.name, 2);
 }
-// Open on the furthest saved fight, or on the first stage still to be cleared.
-function openingStage() {
+// Where CONTINUE leads: the furthest saved fight, or else the stage after those already cleared.
+function unfinished() {
   const saved = STAGES.map((s) => record(s.id).checkpoint > 0).lastIndexOf(true);
-  return saved >= 0 ? saved : Math.max(0, STAGES.findIndex((s) => !record(s.id).best));
+  const next = saved >= 0 ? saved : STAGES.findIndex((s) => !record(s.id).best);
+  return next > 0 || saved === 0 ? next : null;
 }
 function joinMate(kind: string, own?: Levels) { mate = addHero(kind, player!.x - 30, 200, own); }
 function pickStage(n: number) {
   S.stage = n;
-  $('stagepick').textContent = ROADS[n] === emberPit ? `ENDLESS: ${emberPit.name}` : `STAGE ${n + 1}: ${STAGES[n].name}`;
   drawTitle();
 }
 function continueGame() {
   if (inPit()) { const old = mate; startGame(); if (old) joinMate(old.kind, old.levels); return; }
   benched = null; run.full = false; S.lives = 2; S.score = carried = 0; $('over').hidden = true; S.mode = 'play'; for (const h of heroes) { h.out = false; respawn(h); } }
-function toTitle() { endTip(); clearWorld(); disarm(); showHeroes(!!net.role); Object.assign(S, { paused: false, boss: null, mark: null, lock: null, camX: 0, section: 0, dawn: false, fade: 0, leave: 0 }); setScenery(); $('msg').hidden = true; heroes.length = 0; player = null; mate = null; S.mode = 'title'; $('title').hidden = false; $('clear').hidden = true; $('over').hidden = true; $('bossbar').hidden = true; }
+function toTitle() { endTip(); clearWorld(); disarm(); showStep(net.role ? 'pick' : 'home'); Object.assign(S, { paused: false, boss: null, mark: null, lock: null, camX: 0, section: 0, dawn: false, fade: 0, leave: 0 }); setScenery(); $('msg').hidden = true; heroes.length = 0; player = null; mate = null; S.mode = 'title'; $('title').hidden = false; $('clear').hidden = true; $('over').hidden = true; $('bossbar').hidden = true; }
 function respawn(h: Fighter) {
   h.hp = h.def.hp; h.state = 'jump'; h.z = 90; h.vz = 0; h.vx = 0; h.jatk = true; h.atkTag = null; h.tag = ''; h.play('fall');
   h.spr.visible = true; h.inv = 2.5; h.gone = false; h.x = clamp(h.x, leftEdge(30), rightEdge(30));
@@ -2585,12 +2653,14 @@ function showResult() {
   writeSave();
   $('rank').textContent = rank;
   // Damage weighs most in the rank, so it is shown with the rest.
-  const notes = [newBest && 'NEW BEST', !run.full && 'CONTINUED: B AT MOST'].filter(Boolean).join(' · ');
-  $('stats').textContent = `${timeAndFalls(Math.round(run.time), run.falls)}\nHEALTH LOST ${Math.round(shared.taken * 100)}%${notes && '\n' + notes}`;
+  drawStats(Math.round(run.time), run.falls, [['HEALTH LOST', Math.round(shared.taken * 100) + '%']], [newBest && 'NEW BEST', !run.full && 'CONTINUED: B AT MOST']);
   $('earned').textContent = `+${renown} RENOWN FOR UPGRADES`;
 }
 let result:{rank:string;renown:number} = { rank: '', renown: 0 };
-const timeAndFalls = (sec: number, falls: number) => `TIME ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} · FALLS ${falls}`;
+function drawStats(sec: number, falls: number, more: [string, string][] = [], notes: (string|false)[] = []) {
+  const rows = [['TIME', `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`], ['FALLS', String(falls)], ...more];
+  $('stats').innerHTML = rows.map(([name, value]) => `<span>${name}</span><b>${value}</b>`).join('') + notes.filter(Boolean).map((n) => `<em>${n}</em>`).join('');
+}
 // effects that also run on a co-op guest
 function updateFx(dt: number) {
   if (bannerT > 0 && (bannerT -= dt) <= 0) $('msg').hidden = true;
@@ -2602,7 +2672,7 @@ function updateFx(dt: number) {
     q.p.alpha = Math.min(1, (q.life / q.max) * 2);
     if (q.life <= 0) { q.p.destroy(); parts.splice(i, 1); }
   }
-  for (const e of embers.children) { e.y -= e.vy * dt; e.x += e.vx * dt; if (e.y < -2) { e.y = VH + 2; e.x = rand(0, VW); } if (e.x < -2) e.x = VW + 1; }
+  for (const e of embers.children) { e.y -= e.vy * dt; e.x += e.vx * dt; if (e.y < -2 - UP) { e.y = VH + DOWN + 2; e.x = rand(0, VW); } if (e.x < -2) e.x = VW + 1; }
 }
 function overlap(a: Rect|null, b: Rect|null) {
   if (!a || !b) return null;
@@ -2697,7 +2767,7 @@ function render(dt: number) {
   } else world.scale.set(1);
   world.y += BG.OFFSET;
   const { from, to } = section() ?? { from: 0, to: STAGE };
-  skyS.width = Math.max(680,VW);
+  skyS.width = UP && skyS.y ? skyS.texture.width : Math.max(680,VW);
   skyS.x = -Math.round((skyS.width-VW) * (.29 + .71 * (cam - from) / Math.max(1, to - from - VW)));
   if (shaft.visible) { shaft.width = VW; shaft.tilePosition.set(VW / 2, S.time * 70); }
   S.fade = Math.max(0, S.fade - dt * 2.2);
@@ -2757,11 +2827,15 @@ function frame(tk: Ticker) {
 
 // ------------------------------------------------------------------ screen fit (phone first)
 function fit() {
-  const { width: nw, scale: s } = fitScreen();
+  const { width: nw, scale: s, up, down } = fitScreen();
   thumbs = document.body.classList.contains('touch') && !document.body.classList.contains('portrait') ? clamp(VW - 500, 0, 100) : 0;
   const res = Math.min(3, Math.max(1, Math.ceil(s * (window.devicePixelRatio || 1))));
-  if (app.renderer.resolution !== res || nw !== VW) {
-    VW = nw; app.renderer.resize(VW, VH, res);
+  if (app.renderer.resolution !== res || nw !== VW || up !== UP || down !== DOWN) {
+    VW = nw; UP = up; DOWN = down;
+    app.renderer.resize(VW, VH + UP + DOWN, res);
+    root.y = UP; dusk.y = Math.max(-UP, -140); dusk.visible = UP > 0;
+    if (UP) BG.loadTall().then(setSky, () => {}); // without them the usual sky stays
+    setSky();
     S.camX = camClamp(S.camX); if (S.lock !== null) S.lock = S.camX;
   }
 }
@@ -2770,9 +2844,7 @@ addEventListener('resize', fit);
 try { new ResizeObserver(fit).observe(document.documentElement); } catch {}
 fit();
 addEventListener('touchstart', () => setTimeout(fit, 0), { once: true, passive: true });
-document.body.classList.remove('loading');
-startBtn.disabled = false; ($('upgrade') as HTMLButtonElement).disabled = false; drawTitle();
-pickHero(HEROES.includes(save.hero) ? save.hero : 'vael'); pickStage(openingStage());
+pickHero(HEROES.includes(save.hero) ? save.hero : 'vael'); pickStage(unfinished() ?? 0);
 Promise.all([BG.loadBackdrops(), loadCast(['gnasher', 'hollow', 'ironjaw', 'warlord', 'reedshot', 'brack', 'hog']), ...HEROES.map((n) => loadLeft(SHEETS[n]))])
   .then(() => Promise.all(Object.values(SHEETS).map((sheet) => sheet.left ? null : loadLeft(sheet))))
   .then(() => {
@@ -2780,10 +2852,10 @@ Promise.all([BG.loadBackdrops(), loadCast(['gnasher', 'hollow', 'ironjaw', 'warl
     HTAGS = Object.keys(SHEETS.hog.anims);
     // Include boss-only animations after the common fighter tags.
     TAGS = [...new Set(KINDS.flatMap((kind) => Object.keys(SHEETS[kind].anims)))];
-    castReady = true; window.loadError = false;
-    refreshNetUi(); drawTitle();
+    window.loadError = false; document.body.classList.remove('loading', 'failed');
+    for (const url of [mapUpright, mapWide]) new Image().src = url; // ready before anyone gets there
+    refreshNetUi();
     window.__game = debugGame;
-    if (startQueued !== null) startGame(startQueued);
   });
 
 // ------------------------------------------------------------------ online co-op (see net.ts)
@@ -2894,7 +2966,7 @@ function guestReset() {
 // The guest shares the host's rank and is paid the same renown for it.
 function guestResult(rs: Snapshot['rs'], played: boolean) {
   const [rank, sec, falls, renown] = rs ?? ['', 0, 0, 0];
-  $('rank').textContent = rank; $('stats').textContent = rs ? timeAndFalls(sec, falls) : ''; $('earned').textContent = rs && played ? `+${renown} RENOWN FOR UPGRADES` : '';
+  $('rank').textContent = rank; if (rs) drawStats(sec, falls); else $('stats').textContent = ''; $('earned').textContent = rs && played ? `+${renown} RENOWN FOR UPGRADES` : '';
   if (renown && played) { save.renown += Math.min(6, renown); writeSave(); drawTitle(); }
 }
 function guestApply(s: Snapshot) {
@@ -3001,23 +3073,23 @@ function refreshNetUi(msg?: string) {
   if (msg) { netNote = msg; netNoteUntil = performance.now() + 6000; }
   else if (performance.now() < netNoteUntil && !net.role) msg = netNote;
   const row = $('netrow'); if (!row) return;
-  row.hidden=!castReady || (!net.ready && !msg);
+  row.hidden=!net.ready && !msg;
   $('hostbtn').hidden = !net.ready || !!net.role;
   $('leavebtn').hidden = !net.role;
-  $('start').hidden = $('stagepick').hidden = net.role === 'guest'; // the host picks the stage and starts
+  $('choose').hidden = net.role === 'guest'; // the host picks the stage and starts
   const jl = $('joinlist'), hosts = JSON.stringify([net.ready, net.role, net.hosts.slice(0, 3).map((h) => [h.code, h.hero])]);
   // Rebuild only on a change, or a tap that lands during the rebuild is lost.
   if (jl.dataset.hosts !== hosts) jl.innerHTML = '';
   if (jl.dataset.hosts !== hosts && net.ready && !net.role) for (const h of net.hosts.slice(0, 3)) {
-    const b = document.createElement('button'); b.className = 'net'; b.textContent = 'JOIN ' + h.code.toUpperCase() + (DEFS[h.hero] && DEFS[h.hero].name ? ' (' + DEFS[h.hero].name!.toUpperCase() + ')' : '');
+    const b = document.createElement('button'); b.textContent = 'JOIN ' + h.code.toUpperCase() + (DEFS[h.hero] && DEFS[h.hero].name ? ' (' + DEFS[h.hero].name!.toUpperCase() + ')' : '');
     b.addEventListener('click', async () => { unlock(); b.disabled = true; if (!(await joinGame(h.code, S.hero, levels(S.hero)))) refreshNetUi('COULD NOT JOIN'); });
     jl.appendChild(b);
   }
   jl.dataset.hosts = hosts;
   const p2 = net.role === 'host' && netPeers().find((p) => p.presence && p.presence.j);
   $('netmsg').textContent = msg || (!net.ready ? ''
-    : net.role === 'host' ? 'HOSTING GAME ' + net.code!.toUpperCase() + (p2 ? ' - PLAYER 2 IS IN. PRESS START' : ' - WAITING FOR PLAYER 2 (YOU CAN START ALONE)')
-    : net.role === 'guest' ? 'JOINED GAME ' + net.code!.toUpperCase() + ' - PICK A HERO, THE HOST STARTS'
+    : net.role === 'host' ? 'HOSTING GAME ' + net.code!.toUpperCase() + (p2 ? '. PLAYER 2 IS IN' : '. WAITING FOR PLAYER 2')
+    : net.role === 'guest' ? 'JOINED GAME ' + net.code!.toUpperCase() + '. PICK A HERO, THE HOST STARTS'
     : net.hosts.length ? 'A FRIEND IS HOSTING' : 'ONLINE CO-OP: ONE PLAYER HOSTS, THE OTHER JOINS');
 }
 $('hostbtn').addEventListener('click', async () => { unlock(); if (!(await hostGame(S.hero))) refreshNetUi('COULD NOT HOST'); });

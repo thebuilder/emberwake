@@ -1,5 +1,5 @@
 import { Texture, Rectangle } from 'pixi.js';
-import { loadImage } from './image.ts';
+import { expect, loadImage } from './image.ts';
 import sunset from './art/road/vista.png';
 import verge from './art/road/verge.png';
 import cobbles from './art/road/road.png';
@@ -11,6 +11,10 @@ import hall from './art/stages/hall.png';
 import tower from './art/stages/tower.png';
 import stageObjects from './art/stages/props.png';
 import stageRects from './art/stages/props.json';
+import tallVista from './art/tall/vista.png';
+import tallForge from './art/tall/forge.png';
+import tallKeep from './art/tall/keep.png';
+import tallHall from './art/tall/hall.png';
 
 export const VW=576, VH=324, MAXW=780;
 export const HORIZON=146, OFFSET=56;
@@ -19,6 +23,7 @@ async function load(url:string) {
   t.source.scaleMode='nearest';
   return t;
 }
+expect(9);
 const [vista,ground,atlas,bank]=await Promise.all([sunset,cobbles,objects,verge].map(load));
 // Roads, and all of the Fen's scenery, are the first stage's art mapped onto another palette by brightness.
 type Palette=number[][];
@@ -60,6 +65,17 @@ const outdoor:Scenery={sky:vista,road:ground,roadside:bank,atlas};
 const looks:Partial<Record<Look,Scenery>>={sunset:outdoor};
 // The later stages' paintings arrive after the title, with the rest of the cast.
 let art:Record<'forge'|'keep'|'hall'|'tower'|'props',Texture>;
+// An upright phone sees more sky, so it gets taller cuts of the same paintings. They load when first needed.
+let tall:Record<'vista'|'forge'|'keep'|'hall',Texture>|null=null, tallWanted:Promise<void>|null=null;
+const highs:Partial<Record<Look,Texture>>={};
+export const loadTall=()=>tallWanted??=(async()=>{
+  const [a,b,c,d]=await Promise.all([tallVista,tallForge,tallKeep,tallHall].map(load));
+  tall={vista:a,forge:b,keep:c,hall:d};
+})().catch((error)=>{tallWanted=null;throw error});
+const makeTall=(from:NonNullable<typeof tall>):Record<Look,()=>Texture>=>({
+  sunset:()=>from.vista, moonlit:()=>remap(from.vista,NIGHT), forge:()=>from.forge, keep:()=>from.keep, hall:()=>from.hall, dawn:()=>sunrise(from.hall),
+});
+export const tallSky=()=>tall && (highs[look]??=makeTall(tall)[look]());
 export async function loadBackdrops() {
   const [a,b,c,d,e]=await Promise.all([forge,keep,hall,tower,stageObjects].map(load));
   art={forge:a,keep:b,hall:c,tower:d,props:e};

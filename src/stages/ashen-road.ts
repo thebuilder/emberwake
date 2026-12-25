@@ -4,6 +4,7 @@ const length = 2700;
 export const ashenRoad:Stage = {
   id: 'ashen',
   name: 'THE ASHEN ROAD',
+  about: "Mordrake's warband holds the road.",
   length,
   par: 200,
   waves: [

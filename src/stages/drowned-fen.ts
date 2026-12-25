@@ -5,6 +5,7 @@ const length = 3000;
 export const drownedFen:Stage = {
   id: 'fen',
   name: 'THE DROWNED FEN',
+  about: 'Deep pools, archers, and a hunter on a boar.',
   length,
   par: 150,
   waves: [

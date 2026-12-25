@@ -1,7 +1,7 @@
 import { Assets, Rectangle, Spritesheet, Texture } from 'pixi.js';
 
 import type { SpritesheetData } from 'pixi.js';
-import { loadImage } from './image.ts';
+import { expect, loadImage } from './image.ts';
 import { Grid, K, M, add, box, dn, kb, kp, ramp, shade } from './grid.ts';
 import type { Rect, Point } from './grid.ts';
 
@@ -138,6 +138,7 @@ export function generateSheet(name:string) {
 // Boxes are stored relative to each frame's pivot (the feet), so flipping is just x -> -x.
 const art = import.meta.glob<Atlas>('./art/arcade/*.json',{eager:true,import:'default'});
 const urls = import.meta.glob<string>('./art/arcade/*.png',{eager:true,import:'default'});
+expect(Object.keys(urls).length);
 const ART = Object.fromEntries(Object.entries(art).map(([file,json]) => [
   file.split('/').pop()!.split('.')[0], {json,url:urls[file.replace('.json','.png')]}
 ]));

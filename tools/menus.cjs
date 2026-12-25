@@ -59,8 +59,9 @@ const fight=(page,until=99)=>page.evaluate(until=>{
 {
   const page=await open();
   assert.equal(await shown(page,'resumerun'),false);
-  await page.keyboard.press('Enter');assert.deepEqual(await mode(page),['title',false]);await page.keyboard.press('Escape');await waitShown(page,'pick',false);
-  await page.keyboard.press('Enter');await page.keyboard.press('Enter');assert.deepEqual(await mode(page),['play',false]);
+  await page.keyboard.press('KeyG');await waitShown(page,'start');assert.equal(await shown(page,'resumerun'),false);
+  await page.keyboard.press('Enter');await waitShown(page,'pick');await page.keyboard.press('Escape');await waitShown(page,'pick',false);
+  for(let i=0;i<3;i++)await page.keyboard.press('Enter');assert.deepEqual(await mode(page),['play',false]);
   await page.keyboard.down('KeyD');await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
   await waitShown(page,'pause');assert.deepEqual(await mode(page),['play',true]);await page.keyboard.up('KeyD');
   await page.keyboard.press('Enter');await waitShown(page,'pause',false);
@@ -82,7 +83,7 @@ const fight=(page,until=99)=>page.evaluate(until=>{
   const page=await open();
   await page.evaluate(()=>__game.start('sirra'));await fight(page,2);
   const first=(await saved(page)).stages.ashen;assert.ok(first.checkpoint>=2);assert.equal(first.reached,first.checkpoint);
-  await page.reload();await page.waitForFunction(()=>window.__game);await waitShown(page,'resumerun');
+  await page.reload();await page.waitForFunction(()=>window.__game);await page.click('#title');await waitShown(page,'resumerun');
   await shot(page,'title-saved');
   await page.click('#resumerun');
   assert.equal(await page.evaluate(()=>__game.S.wave),first.checkpoint);
@@ -109,7 +110,7 @@ const fight=(page,until=99)=>page.evaluate(until=>{
   await context.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('denied','SecurityError')}}));
   const page=await open({},'',context);
   await page.evaluate(()=>{navigator.getGamepads=()=>{throw new DOMException('denied','SecurityError')}});
-  await page.click('#start');await page.click('#start');await page.waitForTimeout(200);assert.equal((await mode(page))[0],'play');
+  for(const id of ['title','start','choose','fight'])await page.click('#'+id);await page.waitForTimeout(200);assert.equal((await mode(page))[0],'play');
   await context.close();
 }
 // ---- controller
@@ -119,10 +120,12 @@ const fight=(page,until=99)=>page.evaluate(until=>{
   const stick=(x,y)=>page.evaluate(([x,y])=>{pad.axes=[x,y]},[x,y]);
   await page.evaluate(()=>{usePad=true});
   await page.waitForTimeout(700);
+  await press(3);await waitShown(page,'start');await page.waitForTimeout(100);
   await press(0);await waitShown(page,'pick');
   await press(15);assert.equal(await page.evaluate(()=>__game.S.hero),'torvin');
   await shot(page,'title-pad');
-  await press(0);await page.waitForTimeout(100);assert.deepEqual(await mode(page),['play',false]);
+  await press(0);await waitShown(page,'land');await press(15);assert.equal(await page.evaluate(()=>__game.S.stage),1);await press(1);await waitShown(page,'pick');await press(0);await press(14);
+  await press(0);await page.waitForTimeout(100);assert.deepEqual([...await mode(page),await page.evaluate(()=>__game.stage.id)],['play',false,'ashen']);
   const x=await page.evaluate(()=>__game.player.x);
   await stick(1,0);await page.waitForTimeout(500);assert.equal(await page.evaluate(()=>__game.player.state==='run'||__game.player.tag==='run'),true,'full stick runs');
   await stick(0,0);assert.ok(await page.evaluate(()=>__game.player.x)>x+20);
@@ -141,9 +144,9 @@ const fight=(page,until=99)=>page.evaluate(until=>{
   const host=await open({},'?mocknet',context),guest=await open({},'?mocknet',context);
   await guest.evaluate(()=>{localStorage.setItem('emberwake-save-1','{"heroes":{"vael":{"vigor":2}}}')});
   await guest.reload();await guest.waitForFunction(()=>window.__game);
-  await host.bringToFront();await host.click('#start');await host.click('#hostbtn');
-  await guest.bringToFront();await guest.click('#start');await guest.waitForSelector('#joinlist button');await guest.click('#joinlist button');await guest.waitForSelector('#leavebtn:not([hidden])');
-  await host.bringToFront();await host.click('#start');
+  await host.bringToFront();await host.click('#title');await host.click('#start');await host.click('#hostbtn');
+  await guest.bringToFront();await guest.click('#title');await guest.click('#start');await guest.waitForSelector('#joinlist button');await guest.click('#joinlist button');await guest.waitForSelector('#leavebtn:not([hidden])');
+  await host.bringToFront();await host.click('#choose');await host.click('#fight');
   await host.waitForFunction(()=>__game.mate);
   assert.equal(await host.evaluate(()=>__game.mate.def.hp),116);
   await guest.bringToFront();await guest.waitForFunction(()=>__game.S.mode==='play'&&__game.player);
@@ -171,9 +174,13 @@ await Promise.all([['portrait',390,844],['landscape',844,390],['small',667,375],
   };
   await page.evaluate(()=>{localStorage.setItem('emberwake-save-1',JSON.stringify({renown:12,heroes:{vael:{vigor:3,might:1}},stages:{ashen:{best:23450,hero:'maelis',rank:'A',checkpoint:5,reached:5}}}))});
   await page.reload();await page.waitForFunction(()=>window.__game);await fits('title');
-  await page.tap('#start');await fits('pick');await page.tap('#back');
+  await page.tap('#title');await fits('home');
+  await page.tap('#start');await fits('pick');await page.tap('#choose');await fits('land');await fits('place');await page.tap('#place .back');await page.tap('#pick .back');
   await page.tap('#upgrade');await fits('forge');await page.tap('#forgeback');
-  await page.tap('#start');await page.tap('#start');await page.tap('#pausebtn');await waitShown(page,'pause');await fits('pause');
+  for(const id of ['start','choose','fight','pausebtn'])await page.tap('#'+id);
+  const [top,panel]=await page.evaluate(()=>[document.querySelector('#cv').getBoundingClientRect(),document.querySelector('#panel').getBoundingClientRect()].map(r=>[r.width,r.height,r.bottom,r.top]));
+  if(height>width&&(top[1]<top[0]||Math.abs(top[2]-panel[3])>2))errors.push(`${name}: the picture is ${top.map(Math.round)}, the panel starts at ${panel[3]}`);
+  await waitShown(page,'pause');await fits('pause');
   await page.tap('#resume');await fight(page);await page.evaluate(()=>__game.sim(3));await waitShown(page,'clear');await fits('clear');
   await page.evaluate(()=>{__game.start();__game.S.lives=0;__game.player.hp=1;__game.player.takeHit({x:0,y:0,z:0,face:1,kind:'gnasher'},{dmg:500,kb:0,down:1});__game.sim(6)});
   await waitShown(page,'over');await fits('over');

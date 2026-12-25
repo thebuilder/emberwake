@@ -22,6 +22,7 @@ export interface Section {
 export interface Stage {
   id:string;          // stable: saves are keyed by it
   name:string;
+  about:string;       // one line on the stage map
   length:number;
   par:number;         // seconds before the stage rank drops
   waves:Wave[];
