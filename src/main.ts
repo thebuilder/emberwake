@@ -3,6 +3,7 @@ import type { Wave } from './stages/index.ts';
 import { poolAt, poolStep, climbOut } from './pools.ts';
 import { looseArrow, flyArrow, ARROW } from './arrow.ts';
 import type { Arrow } from './arrow.ts';
+import { deckOf, offDeck } from './lift.ts';
 import { vents, ventPhase, onVent, tickVent, setOff, VENT } from './vents.ts';
 import {containers, blockStep, barrelInReach, startLift, lift, fly, packCargo, readCargo} from './road-cargo.ts';
 import { hexBolt, advanceBolt } from './hex-bolt.ts';
@@ -32,6 +33,7 @@ type Damage = {dmg:number; down?:boolean|number; big?:boolean|number; push?:numb
 interface Definition {
   sheet?:string; tint?:number; size?:number; // stand-in art: borrow another fighter's sheet, recolour and scale it
   shield?:boolean; // stops light blows from the front
+  priest?:boolean; // wards allies and raises fallen Hollows
   plate?:boolean;  // takes a quarter of the damage until it is cracked
   name?:string; title?:string; hp:number; speed:[number,number]; run:number; jump:number;
   power?:number; // damage multiplier from upgrades
@@ -43,17 +45,18 @@ interface Definition {
     wave?:number; quake?:number; quick?:number; bolt?:number;
   };
   // tell: seconds an enemy holds its raised weapon before a swing. Heavy swings use the second value and glow red.
-  ai?:{range:number;combo:number;cd:[number,number];tell:[number,number];jumpy?:number;heavy?:number;spin?:number;dash?:number;bow?:{near:number;far:number;draw:number;dmg:number}};
+  ai?:{range:number;combo:number;cd:[number,number];tell:[number,number];jumpy?:number;heavy?:number;spin?:number;dash?:number;bow?:{near:number;far:number;draw:number;dmg:number};
+    keep?:[near:number,far:number]} // stays this far from the hero;
   boss?:BossPlan;
 }
 // What a boss picks from, and what happens as its health falls.
 interface BossPlan {
-  moves:('combo'|'spin'|'dash'|'leap'|'slam')[]; hold:number; stagger?:number;
-  roars:{below:number; text:string; enrage?:boolean; unseat?:boolean; calls:[kind:string,side:number][]}[];
+  moves:('combo'|'spin'|'dash'|'leap'|'slam'|'fire'|'rain')[]; hold:number; stagger?:number;
+  roars:{below:number; text:string; enrage?:boolean; unseat?:boolean; dawn?:boolean; calls:[kind:string,side:number][]}[];
 }
 interface Brain {
   cd:number; side:number; reside:number; hang:number; yoff:number; back:number;
-  jatk?:boolean; turn?:number; phase?:number; foot?:number; last?:string|null;
+  jatk?:boolean; turn?:number; phase?:number; foot?:number; pray?:number; last?:string|null;
 }
 interface GameState {
   mode:string; stage:number; hero:string; camX:number; camT:number; lock:number|null; wave:number;
@@ -61,8 +64,11 @@ interface GameState {
   score:number; lives:number; shards:number; shake:number; time:number; boss:Fighter|null;
   goT:number; clearT:number; magicT:number; paused:boolean; flashA:number; kick:number;
   zoom:number; zoomAt:[number,number]; slow:number;
+  section:number; dawn:boolean; fade:number; leave:number; // where in a stage of several parts
+  rings:Ring[];
   mark:(Point & {kind:'lane'|'ring';t:number;rx?:number;dir?:number;follow?:Fighter})|null;
 }
+type Ring = Point & {t:number}; // falling embers: they land when t reaches EMBER.fall
 type Particle = {p:Sprite;vx:number;vy:number;life:number;max:number;g:number;floor:number|null};
 type PickupArt = {spr:AnimatedSprite; shadow:Sprite};
 type Pickup = Point & PickupArt & {id:number;kind:string;z:number;vz:number;t:number};
@@ -146,9 +152,34 @@ const DEFS:Record<string,Definition> = {
     ] },
     atk: { atk1: { dmg: 12 }, atk3: { dmg: 18, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 66, combo: 2, cd: [0.9, 1.7], tell: [0.38, 0.38] } },
+  // ---- Cinder Keep
+  priest: { sheet: 'maelis', tint: 0xff7a5a, priest: true, hp: 30, speed: [74, 48], run: 170, jump: 280, combo: ['atk1'], score: 400, mat: 'flesh', drop: { shard: 0.7 },
+    atk: { atk1: { dmg: 5, push: 120 }, dash: { dmg: 5 } },
+    ai: { range: 44, combo: 1, cd: [1.4, 2.4], tell: [0.25, 0.25], keep: [115, 200] } },
+  oathbound: { name: 'Mordrake, the Oathbound', sheet: 'warlord', tint: 0xb8a8d0, hp: 230, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 4000, poise: 2, mat: 'metal',
+    boss: { moves: ['combo', 'spin', 'dash', 'leap'], hold: 110, roars: [{ below: 0.35, text: 'HIS OATH HOLDS HIM UP', enrage: true, calls: [] }] },
+    atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 16, down: 1 }, dash: { dmg: 16, down: 1 } },
+    ai: { range: 76, combo: 2, cd: [0.8, 1.6], tell: [0.3, 0.3] } },
+  cindral: { name: 'Queen Cindral', sheet: 'maelis', tint: 0xffd890, size: 1.12, hp: 250, speed: [112, 70], run: 250, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 10000, poise: 1, mat: 'flesh',
+    boss: { moves: ['combo', 'fire', 'rain'], hold: 130, stagger: 45, roars: [
+      { below: 0.65, text: 'RISE, MY FALLEN', calls: [['hollow', -1], ['hollow', 1]] },
+      { below: 0.3, text: 'DAWN BREAKS. HER FIRE FAILS', enrage: true, dawn: true, calls: [] },
+    ] },
+    atk: { atk1: { dmg: 7 }, atk2: { dmg: 7 }, atk3: { dmg: 12, down: 1 }, dash: { dmg: 12, down: 1 } },
+    ai: { range: 44, combo: 3, cd: [0.6, 1.1], tell: [0.3, 0.3] } },
 };
 // The loaded stage. loadStage() swaps these together with the scenery.
 let stage = STAGES[0], STAGE = stage.length, WAVES:Wave[] = stage.waves;
+// Where the view and the fighters may go: the whole stage, or the section the heroes are in.
+const section = () => stage.sections?.[S.section] ?? null;
+const deck = () => deckOf(section());
+function camClamp(x: number) {
+  const s = section();
+  if (s?.lift) return (s.from + s.to - VW) / 2;
+  return clamp(x, s?.from ?? 0, (s?.to ?? STAGE) - VW);
+}
+const leftEdge = (margin: number) => Math.max(S.camX, deck()?.left ?? -Infinity) + margin;
+const rightEdge = (margin: number) => Math.min(S.camX + VW, deck()?.right ?? Infinity) - margin;
 
 // ------------------------------------------------------------------ pixi
 // The simulation advances sprites in fixed steps, independently of display refresh.
@@ -184,7 +215,12 @@ actors.sortableChildren = true;
 world.addChild(road, bank, props, pools, grates, shadows, actors, fxl);
 const flash = new Graphics().rect(0, 0, BG.MAXW, VH).fill(0xffffff);
 flash.alpha = 0;
-root.addChild(skyS, embers, world, flash);
+// The lift's shaft wall slides past behind a floating floor.
+const shaft = new TilingSprite({ texture: Texture.WHITE, width: BG.MAXW, height: VH }); shaft.visible = false;
+const platform = new Container(); platform.visible = false;
+world.addChildAt(platform, world.getChildIndex(bank) + 1);
+const curtain = new Graphics().rect(0, 0, BG.MAXW, VH).fill(0x08040c); curtain.alpha = 0;
+root.addChild(skyS, shaft, embers, world, flash, curtain);
 
 // Landmarks scroll with the fighting plane. Keep their shadows behind the actors.
 function place(layer:Container,kind:Parameters<typeof BG.prop>[0],x:number,y:number,scale=1) {
@@ -197,9 +233,27 @@ function place(layer:Container,kind:Parameters<typeof BG.prop>[0],x:number,y:num
 }
 const SH = BG.shadowTex();
 const verge=world.addChild(new Container());
+function setScenery() {
+  BG.setLook(S.dawn ? 'dawn' : section()?.look ?? stage.look);
+  skyS.texture=BG.sky(); skyS.tint=BG.indoors() && !S.dawn ? 0xc4b8c8 : 0xffffff; road.texture=BG.road(); bank.texture=BG.roadside();
+  const d=deck();
+  shaft.visible=platform.visible=!!d;
+  skyS.visible=road.visible=props.visible=!d;
+  for(const s of platform.removeChildren())s.destroy();
+  if(!d)return;
+  shaft.texture=BG.wallTex(); shaft.tint=0x8a84a0;
+  const width=d.right-d.left, top=BG.HORIZON, front=BOT+16;
+  const steel=new Graphics();
+  for(const x of [d.left+7,d.right-7]){
+    for(let y=-BG.OFFSET;y<top;y+=10)steel.rect(x-(y%20 ? 1 : 3),y,y%20 ? 2 : 6,8).fill(y%20 ? 0x6a5f78 : 0x91849a);
+    steel.rect(x-8,top-7,16,10).fill(0x4a4258).rect(x-8,top-7,16,2).fill(0xb8a8b8);
+  }
+  steel.rect(d.left-4,front,width+8,15).fill(0x2a2434).rect(d.left-4,front,width+8,3).fill(0x8d7f96).rect(d.left-4,front+12,width+8,3).fill(0x15101c);
+  for(let x=d.left+12;x<d.right;x+=30)steel.rect(x,front+6,3,3).fill(0xb98a4a);
+  platform.addChild(new TilingSprite({texture:BG.road(),x:d.left,y:top,width,height:front-top}),steel);
+}
 function dressStage() {
-  BG.setLook(stage.look);
-  skyS.texture=BG.sky(); skyS.tint=BG.indoors() ? 0xc4b8c8 : 0xffffff; road.texture=BG.road(); bank.texture=BG.roadside();
+  setScenery();
   road.width=bank.width=STAGE+200;
   bank.visible=!BG.indoors();
   for(const layer of [props,pools,grates,verge])for(const s of layer.removeChildren())s.destroy();
@@ -247,7 +301,7 @@ function dressStage() {
 for (let i = 0; i < 26; i++) { const e = new Sprite(Texture.WHITE) as Ember; e.width = e.height = i % 4 ? 1 : 2; e.x = rand(0, VW); e.y = rand(0, VH); e.vy = rand(8, 22); e.vx = rand(-10, 2); embers.addChild(e); }
 
 // ------------------------------------------------------------------ game state
-const S:GameState = { camT:0, flashA:0, kick:0, zoom:0, zoomAt:[0,0], slow:0, mark:null, mode: 'title', stage: 0, hero: 'vael', camX: 0, lock: null, wave: 0, queue: [], score: 0, lives: 2, shards: 1, shake: 0, time: 0, boss: null, goT: 0, clearT: 0, magicT: 0, paused: false };
+const S:GameState = { camT:0, flashA:0, kick:0, zoom:0, zoomAt:[0,0], slow:0, mark:null, mode: 'title', stage: 0, hero: 'vael', camX: 0, lock: null, wave: 0, queue: [], score: 0, lives: 2, shards: 1, shake: 0, time: 0, boss: null, goT: 0, clearT: 0, magicT: 0, paused: false, section: 0, dawn: false, fade: 0, leave: 0, rings: [] };
 const fighters:Fighter[] = [], hogs:Hog[] = [], items:Pickup[] = [], fxs:FxSprite[] = [];
 let player:Fighter|null = null; // the hero this screen controls
 let mate:Fighter|null = null; // the other hero in online co-op
@@ -284,7 +338,7 @@ function shake(a: number) { S.shake = Math.max(S.shake, a); ev('k', a); }
 function syncShadow(actor: Fighter|Hog) {
   const {shadow,frame,face,z}=actor;
   const mask=frame.shadows?.[face<0 && frame.shadows.length>1 ? 1 : 0];
-  shadow.visible=!!mask && actor.spr.visible;
+  shadow.visible=!!mask && actor.spr.visible && z>=0;
   if(!shadow.visible||!mask)return;
   shadow.texture=mask;
   shadow.anchor.copyFrom(mask.defaultAnchor!);
@@ -296,6 +350,8 @@ function syncShadow(actor: Fighter|Hog) {
 
 // ------------------------------------------------------------------ fighters
 let atkSerial = 0;
+const PRAYER = { every: 5, ward: 0.9, rise: 1.4, absorbs: 24 }; // the Cinderpriest's chants
+const EMBER = { fall: 1.15, rx: 34, dmg: 13 }; // Cindral's rain
 const PLATE_OPEN = 6; // seconds Grell's plate stays cracked
 const SHIELD_OPEN = 1.6; // seconds a shield stays down once beaten aside
 const CHARGE_FULL = 0.55; // seconds of holding for a full-power heavy
@@ -311,6 +367,8 @@ export class Fighter {
   hexT:number; hexTick:number; hexDps:number; hexBy:Fighter|null; armorT:number;
   hitMemory=0;
   juggle:number; pullT:number; pullX:number; pullY:number;
+  ward=0; // damage a priest's ward still absorbs
+  prayer:Fighter|null=null; raised=false; // whom a priest is chanting for; a Hollow gets up only once
   crack=0; // seconds until the plate closes again
   dents=0; // blows the plate has shrugged off since it last cracked
   open:number; warn:number; tell:number; stagger:number; next!:string; teleT!:number; skidT!:number;
@@ -395,7 +453,7 @@ export class Fighter {
     this.vx = this.intent.mx * (this.intent.run ? this.def.run : this.def.speed[0]); this.vy = this.intent.my * this.def.speed[1] * 0.6;
     this.play('jump'); sfx('jump');
   }
-  swing() { sfx('swing_' + ({ vael: 'sword', torvin: 'big', sirra: 'spear', maelis: 'staff', gnasher: 'club', hollow: 'spear', ironjaw: 'big', warlord: 'big', reedshot: 'spear', brack: 'big', bulwark: 'club', grell: 'hammer' }[this.kind] || 'sword')); }
+  swing() { sfx('swing_' + ({ vael: 'sword', torvin: 'big', sirra: 'spear', maelis: 'staff', gnasher: 'club', hollow: 'spear', ironjaw: 'big', warlord: 'big', reedshot: 'spear', brack: 'big', bulwark: 'club', grell: 'hammer', priest: 'staff', oathbound: 'big', cindral: 'staff' }[this.kind] || 'sword')); }
   startDash() {
     const k = this.team === 0 ? this.def.kit?.dash : null;
     this.state = 'dash'; this.t = 0; this.newAttack('dash'); this.stride = 0; this.show('dash', 0); sfx('dash');
@@ -405,7 +463,7 @@ export class Fighter {
     if (k.kind === 'blink') {
       // Maelis steps through the air: no damage, briefly untouchable, and whatever she passes through is slowed
       const x0 = this.blinkX = this.x; this.atkTag = null;
-      this.x = clamp(this.x + this.face * 86, S.camX + 18, S.camX + VW - 18); this.inv = Math.max(this.inv, 0.4);
+      this.x = clamp(this.x + this.face * 86, leftEdge(18), rightEdge(18)); this.inv = Math.max(this.inv, 0.4);
       debris(x0, this.y - 14, 8, 0xb070ff); debris(this.x, this.y - 14, 8, 0xd8b0ff); zap(x0, this.y - 20, this.x, this.y - 20, 0xb070ff);
       for (const f of fighters) if (f.team !== this.team && f.alive && Math.abs(f.y - this.y) < DEPTH + 6 && (f.x - x0) * (f.x - this.x) <= 0) { f.slowT = Math.max(f.slowT, 2.5); f.flashT = 0.08; }
     }
@@ -440,6 +498,15 @@ export class Fighter {
     if (this.guarding && !through && (att.x - this.x) * this.face > 0) {
       fx('spark', this.x + this.face * 20, cy, { scale: 0.7 }); sfx('block');
       if (att instanceof Fighter) { att.hs = 0.07; if (att.state === 'atk') att.vx = -att.face * 90; }
+      return;
+    }
+    if (this.ward > 0 && data.dmg > 0) {
+      this.ward -= data.dmg * (att instanceof Fighter ? att.power : 1);
+      fx('spark', cx, cy, { scale: 0.8 }); this.flashT = 0.06;
+      if (att instanceof Fighter) att.hs = 0.06;
+      if (this.ward > 0) { sfx('block'); return; }
+      this.ward = 0; sfx('clang'); debris(this.x, this.y - 24, 12, 0xffc860);
+      if (this.free && !this.mount) { this.state = 'hurt'; this.t = 0; this.play('hurt'); }
       return;
     }
     if (this.def.shield && (through || this.open <= 0)) this.open = SHIELD_OPEN;
@@ -506,7 +573,8 @@ export class Fighter {
   move(dt: number) {
     const oldX=this.x, oldY=this.y;
     this.x += this.vx * dt; this.y = clamp(this.y + this.vy * dt, TOP, BOT);
-    if (this.entered) this.x = clamp(this.x, S.camX + 18, S.camX + VW - 18);
+    if (this.entered && this.state === 'down') this.x = clamp(this.x, S.camX + 18, S.camX + VW - 18);
+    else if (this.entered) this.x = clamp(this.x, Math.max(S.camX + 18, leftEdge(8)), Math.min(S.camX + VW - 18, rightEdge(8)));
     else if (this.x > S.camX + 18 && this.x < S.camX + VW - 18) { this.entered = true; const cry = { gnasher: 'goblin_taunt', hollow: 'bone_rattle', ironjaw: 'brute_growl', reedshot: 'bone_rattle', bulwark: 'brute_growl' }[this.kind]; if (cry && this.team === 1 && Math.random() < 0.5) sfx(cry); }
     if (!this.entered || this.z > 0) return;
     // A fall is allowed to end in the water: splash() handles that landing.
@@ -847,11 +915,14 @@ export class Fighter {
         }
         break;
       }
-      // Under the black water. Heavy foes and heroes climb out; the rest do not.
+      // Under the black water, or off the lift. Heavy foes and heroes climb out; the rest do not.
       case 'sunk': {
+        const d = deck();
+        if (d && this.t < 0.6) { this.vz -= G * dt; this.z += this.vz * dt; }
         if (this.t < 0.6) break;
         const p = poolAt(stage.pools, this.x, this.y);
         if (p) climbOut(p, this, TOP, BOT);
+        if (d) { this.z = this.vz = 0; this.x = clamp(this.x, d.left + 14, d.right - 14); }
         this.spr.visible = true;
         if (this.hp > 0) { this.state = 'getup'; this.t = 0; this.tag = ''; this.play('getup'); fx('dust', this.x, this.y, { front: false }); }
         else { this.die(); this.t = 1.4; this.spr.visible = false; }
@@ -867,6 +938,20 @@ export class Fighter {
         if (this.ai) this.ai.cd = rand(...this.def.ai!.cd);
         break;
       }
+      // Cinderpriest: any hit on him ends the chant.
+      case 'chant': {
+        this.vx = this.vy = 0;
+        const f = this.prayer, rise = f?.state === 'bones';
+        if (!f || !(rise || f.alive)) { this.state = 'idle'; break; }
+        this.face = Math.sign(f.x - this.x) || this.face;
+        if (this.t < (rise ? PRAYER.rise : PRAYER.ward)) break;
+        this.state = 'idle'; this.play('magic');
+        if (rise) { f.raised = true; f.hp = Math.ceil(f.def.hp / 2); f.state = 'getup'; f.t = 0; f.inv = 0; f.play('getup'); debris(f.x, f.y, 14, 0xffc860); sfx('bone_rattle'); sfx('magic_summon'); }
+        else { f.ward = PRAYER.absorbs; sfx('magic_heal'); }
+        break;
+      }
+      // A fallen Hollow waits for a living priest to raise it.
+      case 'bones': if (!fighters.some((f) => f.def.priest && f.alive)) { this.raised = true; this.die(); } break;
       case 'loose': if (this.animDone) this.state = 'idle'; break;
       case 'getup': if (this.animDone) { this.state = 'idle'; this.inv = this.team === 0 ? 0.9 : 0.25; } break;
       case 'magic': {
@@ -882,14 +967,16 @@ export class Fighter {
       }
     }
   }
-  // Came down in a pool. Returns false on dry ground.
+  // Came down in a pool, or past the end of the lift. Returns false on firm ground.
   splash() {
-    if (!poolAt(stage.pools, this.x, this.y)) return false;
+    const fell = offDeck(deck(), this.x);
+    if (!fell && !poolAt(stage.pools, this.x, this.y)) return false;
     const heavy = this.team === 0 || !!this.def.boss || !!this.def.heavyGrab;
     const lost = heavy ? Math.min(this.hp, this.team === 0 ? 15 : 25) : this.hp;
     this.hp -= lost;
     if (this.hero) run.taken += lost / this.def.hp;
     this.state = 'sunk'; this.t = 0; this.z = 0; this.vx = this.vy = this.vz = 0; this.atkTag = null; this.thrown = null; this.juggle = 0; this.bounce = 0;
+    if (fell) { this.vz = -60; sfx('throw'); return true; }
     this.spr.visible = false;
     debris(this.x, this.y, 16, 0x6fb3b4); debris(this.x, this.y - 6, 8, 0xd8ffe0);
     shake(4); sfx('splash');
@@ -902,6 +989,7 @@ export class Fighter {
     this.face = Math.sign(target.x - this.x) || this.face; this.tx = target.x; this.ty = target.y;
     this.tag = ''; this.play('charge', true); sfx('warn');
     if (next === 'slam') S.mark = { kind: 'ring', x: clamp(this.x + this.face * 48, S.camX + 30, S.camX + VW - 30), y: this.y, rx: 72, t: 0 };
+    if (next === 'fire') S.mark = { kind: 'lane', x: this.x, y: this.y, dir: this.face, rx: 330, t: 0 };
     if (next === 'dash') S.mark = { kind: 'lane', x: this.x, y: this.y, dir: this.face, t: 0 };
     if (next === 'spin') S.mark = { kind: 'ring', x: this.x, y: this.y, rx: 104, t: 0, follow: this };
   }
@@ -915,19 +1003,30 @@ export class Fighter {
       S.mark = { kind: 'ring', x: tx + this.face * 12, y: ty, rx: 54, t: 0 }; sfx('jump');
     } else if (this.next === 'slam') {
       this.state = 'bslam'; this.t = 0; this.tag = ''; this.play('atk3'); this.swing();
+    } else if (this.next === 'fire') {
+      S.mark = null; sfx('magic_fire'); flameLine(this, 8, 14, CHARGE_DEPTH); this.recover(1.4);
+    } else if (this.next === 'rain') {
+      // One ring under each hero, the rest around them, a beat apart.
+      sfx('magic_fire'); shake(4);
+      for (let i = 0; i < 6; i++) {
+        const h = heroes[i % 2 ? 0 : i % heroes.length], near = i < heroes.length;
+        S.rings.push({ x: clamp(h.x + (near ? 0 : rand(-150, 150)), leftEdge(30), rightEdge(30)), y: near ? h.y : rand(TOP + 6, BOT - 6), t: -0.28 * i });
+      }
+      this.recover(1.5);
     } else if (this.next === 'dash') {
       this.state = 'bdash'; this.t = 0; this.newAttack('dash'); this.stride = 0; this.show('dash', 0); this.kickDust(20); sfx('dash'); shake(3);
     } else {
       S.mark = null; this.warn = 0; this.state = 'atk'; this.step = 3; this.newAttack('heavy'); this.tag = ''; this.play('heavy'); this.swing();
     }
   }
-  startRoar({ text, enrage, unseat, calls }: BossPlan['roars'][number]) {
+  startRoar({ text, enrage, unseat, dawn, calls }: BossPlan['roars'][number]) {
     if (this.mount && unseat) { banner(text, 1.6); sfx('roar'); this.knockdown(-this.face, 1); return; }
     if (this.mount) this.dismount();
     this.state = 'roar'; this.t = 0; this.atkTag = null; this.stagger = 0; this.open = 0; this.tag = ''; this.play('magic');
     shake(9); sfx('boom'); sfx('roar'); screenFlash(0xff3a2a, 0.35); banner(text, 1.6);
     for (const f of fighters) if (f.team === 0 && f.alive && Math.abs(f.x - this.x) < 80 && Math.abs(f.y - this.y) < 20 && f.hittable) f.knockdown(Math.sign(f.x - this.x) || 1, 0.8);
     if (enrage) this.enraged = true;
+    if (dawn) breakDawn(this);
     for (const [kind, side] of calls) spawn(kind, side);
   }
   startThrow(dir: number) {
@@ -941,8 +1040,9 @@ export class Fighter {
     S.magicT = 1.4;
   }
   die() {
+    if (this.kind === 'hollow' && !this.raised && this.state === 'down' && fighters.some((f) => f.def.priest && f.alive)) { this.state = 'bones'; this.t = 0; sfx('die_bone'); return; }
     this.state = 'dead'; this.t = 0;
-    sfx(this.team === 1 ? 'die_' + ({ gnasher: 'goblin', hollow: 'bone', ironjaw: 'brute', warlord: 'boss', reedshot: 'bone', brack: 'boss', bulwark: 'brute', grell: 'boss' }[this.kind] || 'goblin') : 'ko');
+    sfx(this.team === 1 ? 'die_' + ({ gnasher: 'goblin', hollow: 'bone', ironjaw: 'brute', warlord: 'boss', reedshot: 'bone', brack: 'boss', bulwark: 'brute', grell: 'boss', priest: 'goblin', oathbound: 'boss', cindral: 'boss' }[this.kind] || 'goblin') : 'ko');
     if (this.team === 1) {
       S.score += this.def.score || 0;
       const d = this.def.drop || {};
@@ -975,7 +1075,7 @@ export class Fighter {
       : this.stunT > 0 ? (Math.floor(S.time * 18) % 2 ? 0xbfe6ff : 0x7aa8ff) : this.hexT > 0 ? 0xc79aff : this.slowT > 0 ? 0xb8a0e8 : this.armorT > 0 ? (this.armorT < 1.2 && Math.floor(S.time * 10) % 2 ? 0xffffff : 0xd0b890) : this.crack > 0 ? (this.crack < 1.5 && Math.floor(S.time * 10) % 2 ? this.def.tint! : 0xb9b2c4) : this.def.plate && this.enraged ? 0xb9b2c4 : this.def.tint ?? 0xffffff;
     if (this.stunT > 0 && this.z === 0) s.x += Math.floor(S.time * 30) % 2 ? 1 : -1;
     const gl = this.glow;
-    const warn = this.warn > 0 && this.flashT <= 0.04, rage = (this.def.plate ? this.plated : this.enraged) && this.alive && !warn && this.flashT <= 0.04;
+    const warn = this.warn > 0 && this.flashT <= 0.04, rage = (this.def.plate ? this.plated : this.enraged && !S.dawn) && this.alive && !warn && this.flashT <= 0.04;
     gl.visible = s.visible && (this.flashT > 0.04 || ch || warn || rage);
     if (gl.visible) {
       gl.texture = s.texture; gl.anchor.copyFrom(s.anchor); gl.x = s.x; gl.y = s.y; gl.scale.copyFrom(s.scale); gl.zIndex = s.zIndex + 0.01;
@@ -1056,12 +1156,12 @@ function areaHit(att: Attacker, x: number, y: number, rx: number, ry: number, da
     if (dx * dx + dy * dy < 1) t.takeHit(att, { ...data, pierce: true }, t.x, t.y - 16);
   }
 }
-function flameLine(f: Fighter, n = 4, dmg = 12) {
+function flameLine(f: Fighter, n = 4, dmg = 12, depth = 10) {
   const dir = f.face, x0 = f.x, y0 = f.y;
   for (let k = 1; k <= n; k++) setTimeoutGame(0.1 + k * 0.15, () => {
     const x = x0 + dir * (34 + k * 36);
     fx('fire', x, y0 + 1, { sheet: 'pillar', front: false }); sfx('heavy');
-    if (f.alive) areaHit(f, x, y0, 20, 10, { dmg, down: 1 });
+    if (f.alive) areaHit(f, x, y0, 20, depth, { dmg, down: 1 });
   });
 }
 function groundBurst(x: number, y: number) {
@@ -1234,8 +1334,8 @@ stageText();
 function drawCargo() {
   for (const p of cargo) {
     const {sprite, shadow} = cargoArt[p.id];
-    const visible = S.mode !== 'title' && Math.abs(p.x - S.camX - VW/2) < VW/2 + 60;
     const broken = p.state === 'broken';
+    const visible = S.mode !== 'title' && Math.abs(p.x - S.camX - VW/2) < VW/2 + 60 && !(broken && offDeck(deck(), p.x)) && (!section() || (p.homeX > section()!.from && p.homeX < section()!.to));
     sprite.visible = visible;
     shadow.visible = visible && !broken;
     if (!visible) continue;
@@ -1314,7 +1414,7 @@ function removePickup(it:PickupArt) {
   it.shadow.destroy();
 }
 function dropItem(kind: string, x: number, y: number) {
-  items.push({ id: uid++, kind, ...pickupArt(kind==='meat'), x, y, z: 6, vz: 110, t: 0 });
+  items.push({ id: uid++, kind, ...pickupArt(kind==='meat'), x: clamp(x, leftEdge(12), rightEdge(12)), y, z: 6, vz: 110, t: 0 });
 }
 // a jagged line of sparks between two points (lightning, blink trail)
 function zap(x0: number, y0: number, x1: number, y1: number, color: number) {
@@ -1426,7 +1526,7 @@ function castMagic(caster: Fighter, lvl: number) {
       if (t.def.boss) continue;
       const sd = t.x < caster.x ? 0 : 1, n = side[sd]++;
       if (t.mount) t.knockdown(sd ? 1 : -1, 0.5);
-      t.pullT = T; t.pullX = caster.x + (sd ? 1 : -1) * (30 + n * 11); t.pullY = clamp(caster.y + ((n % 3) - 1) * 5, TOP, BOT);
+      t.pullT = T; t.pullX = clamp(caster.x + (sd ? 1 : -1) * (30 + n * 11), leftEdge(10), rightEdge(10)); t.pullY = clamp(caster.y + ((n % 3) - 1) * 5, TOP, BOT);
       if (!['down', 'getup'].includes(t.state)) { t.state = 'hurt'; t.t = 0; t.atkTag = null; t.vx = 0; t.vy = 0; t.play('hurt'); }
       fx('dust', t.x, t.y, { front: false });
     }
@@ -1520,10 +1620,21 @@ function think(f: Fighter, dt: number) {
     (o.free && (o.intent.atk || o.intent.jump))
   )).length;
   const mayAttack = attackers < (flank ? 2 : 1) && !['down', 'getup', 'dead'].includes(p.state);
-  const range = f.def.ai.range, bow = f.def.ai.bow;
+  const range = f.def.ai.range, bow = f.def.ai.bow, keep = f.def.ai.keep;
+  if (f.def.priest && pray(f, dt)) return;
+  if (keep) {
+    // Hang back in another lane. Cornered or caught, he swings his staff.
+    const d = Math.abs(dxp), away = -Math.sign(dxp) || ai.side, room = away > 0 ? rightEdge(24) - f.x : f.x - leftEdge(24);
+    if (d > range + 9 || room > 12) {
+      I.mx = d < keep[0] && room > 12 ? away * 0.85 : d > keep[1] ? -away * 0.8 : 0;
+      I.my = Math.abs(dyp) < 26 ? (f.y - TOP < 14 ? 1 : BOT - f.y < 14 ? -1 : -Math.sign(dyp) || 1) * 0.6 : 0;
+      I.face = I.mx ? 0 : Math.sign(dxp) || f.face;
+      if (d > range + 9) return;
+    }
+  }
   if (bow) {
     // Keep a bowshot away, line up, then draw. Cornered or caught, he jabs like anyone else.
-    const d = Math.abs(dxp), away = -Math.sign(dxp) || ai.side, room = away > 0 ? S.camX + VW - 24 - f.x : f.x - S.camX - 24;
+    const d = Math.abs(dxp), away = -Math.sign(dxp) || ai.side, room = away > 0 ? rightEdge(24) - f.x : f.x - leftEdge(24);
     I.face = Math.sign(dxp) || f.face;
     if (mayAttack && ai.cd <= 0 && d > bow.near - 15 && d < ARROW.range - 40 && Math.abs(dyp) < 5) {
       f.face = I.face; f.state = 'draw'; f.t = 0; f.vx = f.vy = 0; f.play('charge', true); sfx('charge'); return;
@@ -1569,6 +1680,47 @@ function think(f: Fighter, dt: number) {
   }
 }
 
+// A priest raises the fallen first, then wards whoever is nearest to the heroes.
+function pray(f: Fighter, dt: number) {
+  const ai = f.ai!, p = nearestHero(f);
+  ai.pray = (ai.pray ?? 1) - dt;
+  if (ai.pray > 0 || !p) return false;
+  const seen = (o: Fighter) => o.team === 1 && o !== f && o.x > S.camX && o.x < S.camX + VW;
+  const near = (a: Fighter, b: Fighter) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x);
+  const who = fighters.find((o) => seen(o) && o.state === 'bones') ?? fighters.filter((o) => seen(o) && o.alive && o.entered && o.ward <= 0 && !o.def.priest).sort(near)[0];
+  if (!who) return false;
+  ai.pray = PRAYER.every;
+  f.prayer = who; f.state = 'chant'; f.t = 0; f.play('charge', true); sfx('charge');
+  return true;
+}
+// Cindral keeps out of reach: she steps through her own fire into the hero's lane, then burns it.
+function queenMove(f: Fighter, p: Fighter) {
+  const d = Math.abs(p.x - f.x), ai = f.ai!;
+  if (d < f.def.ai!.range + 6 && Math.abs(p.y - f.y) < 8 && ai.last !== 'combo') return 'combo';
+  if (ai.last === 'step') return ai.phase && Math.random() < 0.5 ? 'rain' : 'fire';
+  return 'step';
+}
+function fireStep(f: Fighter, p: Fighter) {
+  const reach = rand(110, 170), side = p.x + reach > rightEdge(30) ? -1 : p.x - reach < leftEdge(30) ? 1 : Math.random() < 0.5 ? -1 : 1;
+  const x = clamp(p.x + side * reach, leftEdge(30), rightEdge(30));
+  for (const at of [f.x, x]) debris(at, f.y - 16, 12, 0xff9a30);
+  zap(f.x, f.y - 24, x, p.y - 24, 0xffb040); sfx('dash');
+  f.x = x; f.y = p.y; f.face = -side; f.flashT = 0.08;
+}
+function breakDawn(queen: Fighter) {
+  S.dawn = true; S.rings.length = 0; setScenery(); screenFlash(0xffe2a0, 0.9);
+  for (const f of fighters) if (f.team === 1 && f !== queen && f.alive) { f.hp = 0; f.raised = true; f.knockdown(Math.sign(f.x - queen.x) || 1); }
+}
+function updateRings(dt: number) {
+  for (let i = S.rings.length - 1; i >= 0; i--) {
+    const r = S.rings[i];
+    if ((r.t += dt) < EMBER.fall) continue;
+    S.rings.splice(i, 1);
+    fx('fire', r.x, r.y, { sheet: 'pillar', front: false }); sfx('heavy'); shake(3);
+    areaHit({ x: r.x, y: r.y, face: 1, team: 1 }, r.x, r.y, EMBER.rx, ringDepth(EMBER.rx), { dmg: EMBER.dmg, down: 1 });
+  }
+}
+
 // The warlord picks a move, warns, commits, then stands open. Between moves he circles at mid range.
 function thinkBoss(f: Fighter, dt: number) {
   const I = f.intent, ai = f.ai;
@@ -1603,11 +1755,15 @@ function thinkBoss(f: Fighter, dt: number) {
     return;
   }
   let pick;
-  if (!plan.moves.includes('leap')) {
+  if (plan.moves.includes('fire') && !S.dawn) {
+    pick = queenMove(f, p);
+    if (pick === 'step') { fireStep(f, p); ai.last = pick; ai.cd = 0.3; return; }
+  }
+  else if (!plan.moves.includes('leap')) {
     if (plan.moves.includes('dash') && d > 100 && Math.abs(dyp) < 9) pick = 'dash';
     else if (plan.moves.includes('slam') && d < 112 && Math.abs(dyp) < 12 && (d > f.def.ai.range || ai.last !== 'slam' || Math.random() < 0.4)) pick = 'slam';
     else if (d < f.def.ai.range + 9 && Math.abs(dyp) < 8) pick = 'combo';
-    else { ai.cd = 0; I.mx = d > f.def.ai.range ? Math.sign(dxp) * (f.def.plate && f.enraged ? 1.7 : 0.9) : 0; I.my = Math.abs(dyp) > 4 ? Math.sign(dyp) * 0.8 : 0; return; }
+    else { ai.cd = 0; I.mx = d > f.def.ai.range ? Math.sign(dxp) * (f.enraged && !plan.moves.includes('dash') ? 1.7 : 0.9) : 0; I.my = Math.abs(dyp) > 4 ? Math.sign(dyp) * 0.8 : 0; return; }
   }
   else if (d < 74 && Math.abs(dyp) < 10) pick = Math.random() < 0.5 ? 'combo' : 'spin';
   else if (Math.abs(dyp) < 9 && d > 100 && Math.random() < 0.5) pick = 'dash';
@@ -1617,8 +1773,8 @@ function thinkBoss(f: Fighter, dt: number) {
   ai.cd = f.enraged ? rand(0.5, 0.9) : rand(0.9, 1.5);
   if (pick === 'combo') {
     if (d > f.def.ai.range + 9) { I.mx = Math.sign(dxp); ai.cd = 0; ai.last = null; return; }
-    f.face = Math.sign(dxp) || f.face; I.atk = true; f.comboLimit = f.enraged ? 3 : 2 + Math.floor(Math.random() * 2);
-  } else f.telegraph(pick, pick === 'spin' ? 0.7 : pick === 'dash' ? 0.75 : pick === 'slam' ? 0.95 : 0.5, p);
+    f.face = Math.sign(dxp) || f.face; I.atk = true; f.comboLimit = f.enraged ? 3 : plan.moves.includes('fire') ? 2 : 2 + Math.floor(Math.random() * 2);
+  } else f.telegraph(pick, pick === 'spin' ? 0.7 : pick === 'dash' ? 0.75 : pick === 'slam' ? 0.95 : pick === 'fire' ? 0.85 : 0.5, p);
 }
 
 // Brack in the saddle: trot into the hero's lane at a distance, paint it, then ride through.
@@ -1647,6 +1803,12 @@ function spawn(kind: string, side: number): Fighter {
   f.ai = { cd: rand(0.4, 1.4), side: 0, reside: 0, hang: rand(0, 30), yoff: rand(-14, 14), back: 0 };
   f.face = -side;
   fighters.push(f);
+  const d = deck();
+  if (d) {
+    // Down the shaft, on the side with more room.
+    const p = nearestHero(f), mid = (d.left + d.right) / 2, to = p && Math.abs(p.x - mid) > 50 ? -Math.sign(p.x - mid) : side;
+    f.x = mid + to * rand(70, 150); f.z = 250; f.vz = 0; f.state = 'jump'; f.jatk = f.entered = true; f.play('fall');
+  }
   if (kind === 'brack') { const h = new Hog(x, y); hogs.push(h); f.mountOn(h); h.face = f.face = -side; }
   if (f.def.boss) { sfx('boss_laugh'); S.boss = f; $('bossbar').hidden = false; $('bossname').textContent = f.def.name ?? ''; }
   return f;
@@ -1855,7 +2017,7 @@ function clearWorld() {
   for (const h of hogs) { h.destroy(); } hogs.length = 0;
   for (const it of items) removePickup(it); items.length = 0;
   for (const s of fxs) s.destroy(); fxs.length = 0; timers.length = 0;
-  bolts.length = 0; arrows.length = 0; forgeVents = vents(stage.vents);
+  bolts.length = 0; arrows.length = 0; S.rings.length = 0; forgeVents = vents(stage.vents);
 }
 // from: the fight to continue at, 0 for a fresh run
 function startGame(from = 0) {
@@ -1864,9 +2026,11 @@ function startGame(from = 0) {
   clearWorld(); loadStage(S.stage); disarm(); clearInput();
   run = newRun(!from); carried = 0;
   // continue a short walk before the fight
-  let x = from ? WAVES[from].at - 200 : 80;
+  S.section = Math.max(0, stage.sections?.findIndex((s) => WAVES[from].at < s.to) ?? 0); S.dawn = false;
+  let x = Math.max(from ? WAVES[from].at - 200 : 80, sectionStart());
   while ([...stage.pools, ...stage.vents].some((p) => Math.hypot((x - p.x) / (p.rx + 24), (186 - p.y) / (p.ry + 8)) < 1)) x -= 10;
-  Object.assign(S, { mode: 'play', camX: clamp(x - VW * 0.42, 0, STAGE - VW), lock: null, wave: from, queue: [], score: 0, lives: 2, shards: 1, boss: null, goT: 0, clearT: 0, time: 0, paused: false, magicT: 0, mark: null });
+  Object.assign(S, { mode: 'play', camX: camClamp(x - VW * 0.42), lock: null, fade: 0, leave: 0, wave: from, queue: [], score: 0, lives: 2, shards: 1, boss: null, goT: 0, clearT: 0, time: 0, paused: false, magicT: 0, mark: null });
+  setScenery();
   heroes.length = 0; mate = null; evq.length = 0; // ids keep counting, so a co-op guest never mistakes a new fighter for an old one
   player = addHero(S.hero, x, 186, levels(S.hero));
   S.shards = player.def.startShards || 1;
@@ -1882,13 +2046,30 @@ function addHero(kind: string, x: number, y: number, own = readLevels(null)) {
   fighters.push(h); heroes.push(h);
   return h;
 }
+const sectionStart = () => { const s = section(), d = deck(); return d ? (d.left + d.right) / 2 - 70 : (s?.from ?? 0) + 80; };
+// Through the door: same heroes, next part of the stage.
+function enterSection(n: number) {
+  S.section = n; S.leave = 0; S.fade = 1; S.goT = 0;
+  for (let i = fighters.length - 1; i >= 0; i--) if (!fighters[i].hero) { fighters[i].destroy(); fighters.splice(i, 1); }
+  for (const it of items) removePickup(it);
+  items.length = arrows.length = bolts.length = 0;
+  for (const c of cargo) if (c.state === 'lift' || c.state === 'flight') c.state = 'broken';
+  setScenery(); sfx('door');
+  heroes.forEach((h, i) => {
+    h.releaseGrab(); if (h.mount) h.dismount();
+    h.x = sectionStart() - i * 30; h.y = 186 + i * 14; h.face = 1;
+    if (h.state !== 'dead') Object.assign(h, { state: 'idle', z: 0, vx: 0, vy: 0, vz: 0, atkTag: null, thrown: null, juggle: 0, inv: Math.max(h.inv, 0.8) });
+    h.spr.visible = !h.out;
+  });
+  S.camX = camClamp(sectionStart() - VW * 0.42);
+}
 // Heroes keep score, shards and lives, heal up and gain a spare life.
 function nextStage() {
   const old = mate;
   clearWorld(); heroes.length = 0; mate = null;
-  pickStage(S.stage + 1); loadStage(S.stage);
+  pickStage(S.stage + 1); S.section = 0; S.dawn = false; loadStage(S.stage);
   run = newRun(); carried = S.score;
-  Object.assign(S, { mode: 'play', camX: 0, lock: null, wave: 0, queue: [], boss: null, goT: 0, clearT: 0, mark: null, lives: Math.min(9, S.lives + 1), shards: Math.max(1, S.shards) });
+  Object.assign(S, { mode: 'play', camX: 0, lock: null, fade: 0, leave: 0, wave: 0, queue: [], boss: null, goT: 0, clearT: 0, mark: null, lives: Math.min(9, S.lives + 1), shards: Math.max(1, S.shards) });
   player = addHero(S.hero, 80, 186, levels(S.hero));
   if (old) mate = addHero(old.kind, 50, 200, old.levels);
   $('clear').hidden = true; $('bossbar').hidden = true;
@@ -1900,10 +2081,10 @@ function pickStage(n: number) {
   drawTitle();
 }
 function continueGame() { run.full = false; S.lives = 2; S.score = carried = 0; $('over').hidden = true; S.mode = 'play'; for (const h of heroes) { h.out = false; respawn(h); } }
-function toTitle() { clearWorld(); disarm(); showHeroes(!!net.role); Object.assign(S, { paused: false, boss: null, mark: null, lock: null, camX: 0 }); $('msg').hidden = true; heroes.length = 0; player = null; mate = null; S.mode = 'title'; $('title').hidden = false; $('clear').hidden = true; $('over').hidden = true; $('bossbar').hidden = true; }
+function toTitle() { clearWorld(); disarm(); showHeroes(!!net.role); Object.assign(S, { paused: false, boss: null, mark: null, lock: null, camX: 0, section: 0, dawn: false, fade: 0, leave: 0 }); setScenery(); $('msg').hidden = true; heroes.length = 0; player = null; mate = null; S.mode = 'title'; $('title').hidden = false; $('clear').hidden = true; $('over').hidden = true; $('bossbar').hidden = true; }
 function respawn(h: Fighter) {
   h.hp = h.def.hp; h.state = 'jump'; h.z = 90; h.vz = 0; h.vx = 0; h.jatk = true; h.atkTag = null; h.tag = ''; h.play('fall');
-  h.spr.visible = true; h.inv = 2.5; h.gone = false; h.x = clamp(h.x, S.camX + 30, S.camX + VW - 30);
+  h.spr.visible = true; h.inv = 2.5; h.gone = false; h.x = clamp(h.x, leftEdge(30), rightEdge(30));
   const wet = poolAt(stage.pools, h.x, h.y); if (wet) climbOut(wet, h, TOP, BOT);
   for (const f of fighters) if (f.team === 1 && f.alive && Math.abs(f.x - h.x) < 120) f.knockdown(Math.sign(f.x - h.x) || 1, 0.7);
 }
@@ -1944,6 +2125,7 @@ function update(dt: number) {
   updateBolts(dt);
   updateArrows(dt);
   updateVents(dt);
+  updateRings(dt);
   updateCargo(dt);
   // an action started: the buffered press is used up
   for (const h of heroes) {
@@ -2046,11 +2228,12 @@ function update(dt: number) {
     const w = WAVES[S.wave];
     // Zero is a valid camera lock on the opening stretch.
     const lead = up.length ? up.reduce((a, h) => a + h.x, 0) / up.length : player.x;
-    const target = clamp(lead - VW * (up.length > 1 ? 0.5 : 0.42), 0, STAGE - VW);
+    const target = camClamp(lead - VW * (up.length > 1 ? 0.5 : 0.42));
     // A boss waits for the camera, so that the whole arena is in view.
-    if (S.lock === null && w && up.some((h) => h.x >= w.at) && (!w.boss || S.camX > target - 2)) {
-      S.lock = Math.min(S.camX, STAGE - VW); S.queue = w.spawn.map(([k, side, t, solo]) => ({ k, side, t, solo }));
-      if (w.boss) banner(stage.bossIntro, 2);
+    if (S.lock === null && w && up.some((h) => h.x >= w.at) && (!(w.boss || w.intro) || S.camX > target - 2)) {
+      S.lock = S.camX; S.queue = w.spawn.map(([k, side, t, solo]) => ({ k, side, t, solo }));
+      const intro = w.boss ? stage.bossIntro : w.intro;
+      if (intro) banner(intro, 2);
     }
     if (S.lock !== null) {
       let active = fighters.filter((f) => f.team === 1 && f.alive).length;
@@ -2072,16 +2255,22 @@ function update(dt: number) {
       if (!left) {
         S.lock = null;
         if (w.boss) { S.mode = 'clear'; S.clearT = 0; banner('STAGE CLEAR', 99); showResult(); }
-        else { S.goT = 3; sfx('go'); }
+        else if (!section()?.lift) { S.goT = 3; sfx('go'); }
         S.wave++;
         if (S.mode === 'play') { reachFight(save, record(stage.id), S.wave); writeSave(); }
       }
     } else {
       if (target > S.camX) S.camX += Math.min(target - S.camX, 140 * dt);
+      // The way on opens once this part's fights are won. The lift arrives by itself.
+      const s = section(), next = stage.sections?.[S.section + 1];
+      if (s && next && (!w || w.at >= s.to) && (S.leave > 0 || s.lift || up.some((h) => h.x > s.to - 40))) {
+        S.leave += dt;
+        if (S.leave > (s.lift ? 1.8 : 0.35)) enterSection(S.section + 1);
+      }
     }
     if (S.boss && !S.boss.alive && S.mode === 'play') {
       // the warlord falls: his warband breaks
-      for (const f of fighters) if (f.team === 1 && f.alive && f !== S.boss) { f.hp = 0; f.knockdown(Math.sign(f.x - player.x) || 1); }
+      for (const f of fighters) if (f.team === 1 && f.alive && f !== S.boss) { f.hp = 0; f.raised = true; f.knockdown(Math.sign(f.x - player.x) || 1); }
       S.queue.forEach((q) => (q.done = true));
     }
   }
@@ -2127,6 +2316,11 @@ function drawMark(dt: number) {
     const x = f.face > 0 ? f.x + 24 : f.x - 24 - ARROW.range;
     mark.rect(x, f.y - ARROW.depth, ARROW.range, ARROW.depth * 2).fill({ color: 0xffd25a, alpha: 0.22 }).stroke({ width: 1, color: 0xffd25a, alpha: 0.6 });
   }
+  for (const r of S.rings) if (r.t > 0) {
+    const k = Math.min(1, r.t / EMBER.fall), ry = ringDepth(EMBER.rx);
+    mark.ellipse(r.x, r.y, EMBER.rx, ry).fill({ color: 0xff2a1a, alpha: 0.12 }).stroke({ width: 2, color: 0xff6a2a, alpha: 0.8 });
+    mark.ellipse(r.x, r.y, EMBER.rx * k, ry * k).fill({ color: 0xff7a2a, alpha: 0.4 });
+  }
   const m = S.mark; if (!m) return;
   m.t += dt;
   const a = 0.35 + 0.35 * (Math.floor(m.t * 12) % 2);
@@ -2134,16 +2328,32 @@ function drawMark(dt: number) {
     const x = m.follow ? m.follow.x : m.x, y = m.follow ? m.follow.y : m.y;
     mark.ellipse(x, y, m.rx!, ringDepth(m.rx!)).fill({ color: 0xff2a1a, alpha: a * 0.35 }).stroke({ width: 2, color: 0xff4a2a, alpha: a + 0.2 });
   } else {
-    const x0 = m.dir! > 0 ? m.x : S.camX, x1 = m.dir! > 0 ? S.camX + VW : m.x;
+    let x0 = m.dir! > 0 ? m.x : S.camX, x1 = m.dir! > 0 ? S.camX + VW : m.x;
+    if (m.rx) { const end = m.x + m.dir! * m.rx; if (m.dir! > 0) x1 = Math.min(x1, end); else x0 = Math.max(x0, end); }
     mark.rect(x0, m.y - CHARGE_DEPTH, x1 - x0, CHARGE_DEPTH * 2).fill({ color: 0xff2a1a, alpha: a * 0.45 }).stroke({ width: 1, color: 0xff4a2a, alpha: a });
   }
 }
 const ringDepth = (rx: number) => Math.min(DEPTH + 4, rx * 0.26);
+const wardArt = new Graphics(); actors.addChild(wardArt);
+function drawWards() {
+  wardArt.clear(); wardArt.zIndex = 9998;
+  const blink = Math.floor(S.time * 10) % 2;
+  for (const f of fighters) {
+    const x = Math.round(f.x), y = Math.round(f.y - f.z), k = f.def.size ?? 1;
+    if (f.ward > 0) wardArt.ellipse(x, y - 27 * k, 21 * k, 33 * k).fill({ color: 0xffa030, alpha: 0.13 }).stroke({ width: 2, color: blink ? 0xffe2a0 : 0xffb040, alpha: 0.85 });
+    const to = f.state === 'chant' ? f.prayer : null; if (!to) continue;
+    // Embers run from the priest to the one he is chanting for.
+    const x0 = x + f.face * 14, y0 = y - 40, dx = to.x - x0, dy = to.y - (to.state === 'bones' ? 4 : 27) - y0;
+    for (let i = 0; i < 12; i++) { const s = (i / 12 + S.time * 1.4) % 1; wardArt.rect(Math.round(x0 + dx * s), Math.round(y0 + dy * s - Math.sin(s * Math.PI) * 14), 3, 3).fill({ color: i % 3 ? 0xffb040 : 0xfff2c0, alpha: 0.9 }); }
+    wardArt.ellipse(Math.round(to.x), Math.round(to.y), 24, 7).stroke({ width: 2, color: 0xffb040, alpha: blink ? 0.9 : 0.5 });
+  }
+}
 let showBoxes = false;
 function render(dt: number) {
   drawCargo();
   drawArrows();
   drawVents();
+  drawWards();
   for (const f of fighters) f.sync();
   for (const h of hogs) h.sync();
   const cam = Math.round(S.camX);
@@ -2160,8 +2370,12 @@ function render(dt: number) {
     S.zoom = Math.max(0, S.zoom - dt * 0.5);
   } else world.scale.set(1);
   world.y += BG.OFFSET;
+  const { from, to } = section() ?? { from: 0, to: STAGE };
   skyS.width = Math.max(680,VW);
-  skyS.x = -Math.round((skyS.width-VW) * (.29 + .71 * cam / (STAGE-VW)));
+  skyS.x = -Math.round((skyS.width-VW) * (.29 + .71 * (cam - from) / Math.max(1, to - from - VW)));
+  if (shaft.visible) { shaft.width = VW; shaft.tilePosition.set(VW / 2, S.time * 70); }
+  S.fade = Math.max(0, S.fade - dt * 2.2);
+  curtain.alpha = Math.max(S.fade, section()?.lift ? (S.leave - 1.4) / 0.4 : S.leave / 0.35);
   if (S.flashA > 0) { flash.alpha = S.flashA; S.flashA = Math.max(0, S.flashA - dt * 1.2); } else flash.alpha = 0;
   if (S.magicT > 0) { flash.alpha = Math.max(flash.alpha, 0.18); }
   drawMark(dt);
@@ -2187,7 +2401,7 @@ function render(dt: number) {
 
 let acc = 0;
 app.ticker.add((tk) => {
-  ambience(S.mode === 'play' ? stage.ambience : null);
+  ambience(S.mode === 'play' ? section()?.ambience ?? stage.ambience : null);
   music(S.mode === 'play' ? (S.boss ? 'boss' : 'stage') : S.mode === 'clear' ? 'clear' : S.mode === 'over' ? null : 'title');
   const dt = Math.min(tk.deltaMS / 1000, 1 / 20);
   readPad(dt);
@@ -2207,7 +2421,7 @@ function fit() {
   const res = Math.min(4, Math.max(1, Math.ceil(s * (window.devicePixelRatio || 1))));
   if (app.renderer.resolution !== res || nw !== VW) {
     VW = nw; app.renderer.resize(VW, VH, res);
-    S.camX = clamp(S.camX, 0, STAGE - VW); if (S.lock !== null) S.lock = Math.min(S.lock, STAGE - VW);
+    S.camX = camClamp(S.camX); if (S.lock !== null) S.lock = S.camX;
   }
 }
 removeEventListener('resize', fitScreen); // fit() takes over from the loading screen
@@ -2257,7 +2471,7 @@ function hostNet() {
 }
 const fl = (f:Fighter) => (f.spr.visible ? 1 : 0) | (f.flashT > 0.05 ? 2 : f.flashT > 0 ? 4 : 0) | (f.inv > 0 && f.team === 0 && f.state !== 'magic' ? 8 : 0) | (f.state === 'charge' ? 16 : 0) | (f.charged ? 32 : 0) |
   (f.warn > 0 ? 64 : 0) | (f.enraged ? 128 : 0) | (f.mount ? 256 : 0) | (['grab', 'knee'].includes(f.state) ? 512 : 0) | (f.team ? 1024 : 0) | (f.state === 'dead' ? 2048 : 0) | (f.state === 'held' ? 4096 : 0) |
-  (f.stunT > 0 ? 8192 : 0) | (f.hexT > 0 || f.slowT > 0 ? 16384 : 0) | (f.armorT > 0 ? 32768 : 0) | (f.state === 'draw' ? 65536 : 0) | (f.def.shield && !f.guarding ? 131072 : 0) | (f.crack > 0 ? 262144 : 0);
+  (f.stunT > 0 ? 8192 : 0) | (f.hexT > 0 || f.slowT > 0 ? 16384 : 0) | (f.armorT > 0 ? 32768 : 0) | (f.state === 'draw' ? 65536 : 0) | (f.def.shield && !f.guarding ? 131072 : 0) | (f.crack > 0 ? 262144 : 0) | (f.ward > 0 ? 524288 : 0);
 let sendT = 0, snapN = 0;
 function hostSend(dt: number) {
   sendT -= dt; if (sendT > 0) return;
@@ -2266,6 +2480,7 @@ function hostSend(dt: number) {
   netSend({ s: {
     cargo: packCargo(cargo),
     st: STAGES.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir, r1(a.left)]), vt: forgeVents.map((v) => r1(v.t * 10)),
+    se: S.section, dw: S.dawn ? 1 : 0, rg: S.rings.map((r) => [r1(r.x), r1(r.y), r1(r.t * 100)]), pr: fighters.filter((f) => f.state === 'chant' && f.prayer).map((f) => [f.id, f.prayer!.id]),
     n: ++snapN, c: r1(S.camX), m: MODES.indexOf(S.mode), sc: S.score, l: S.lives, sh: S.shards, go: S.goT > 0 ? 1 : 0, pz: S.paused ? 1 : 0, w: VW,
     b: S.boss ? S.boss.id : 0,
     mk: m ? [m.kind === 'ring' ? 0 : 1, r1(m.follow ? m.follow.x : m.x), r1(m.follow ? m.follow.y : m.y), m.rx || 0, m.dir || 0] : 0,
@@ -2300,7 +2515,8 @@ function guestReset() {
 }
 function guestApply(s: Snapshot) {
   if (s.n === gN) return; gN = s.n;
-  if (s.st !== STAGES.indexOf(stage) && STAGES[s.st]) { guestReset(); loadStage(s.st); }
+  if (s.st !== STAGES.indexOf(stage) && STAGES[s.st]) { guestReset(); S.section = s.se; S.dawn = !!s.dw; loadStage(s.st); setScenery(); }
+  if (s.se !== S.section || !!s.dw !== S.dawn) { if (s.se !== S.section) S.fade = 1; S.section = s.se; S.dawn = !!s.dw; setScenery(); S.camX = camClamp(s.c + (s.w - VW) / 2); }
   if (s.n < 3 || gMode !== s.m) {
     // the host changed screens
     if (s.m === 0 || gMode === 0 || gMode === -1) guestReset();
@@ -2327,9 +2543,10 @@ function guestApply(s: Snapshot) {
     f.face = face; f.show(TAGS[tg] || 'idle', fr); f.hp = (hp / 100) * f.def.hp;
     f.spr.visible = !!(flg & 1); f.flashT = flg & 2 ? 0.1 : flg & 4 ? 0.03 : 0; f.inv = flg & 8 ? (S.time % 1) + 0.1 : 0;
     f.state = flg & 16 ? 'charge' : flg & 2048 ? 'dead' : flg & 512 ? 'grab' : flg & 4096 ? 'held' : flg & 65536 ? 'draw' : 'idle';
-    f.t = flg & 16 ? ct / 20 : 0; f.charged = !!(flg & 32); f.chargedAt = 0; f.warn = flg & 64 ? 1 : 0; f.enraged = !!(flg & 128); f.mount = null; f.stunT = flg & 8192 ? 1 : 0; f.hexT = flg & 16384 ? 1 : 0; f.armorT = flg & 32768 ? 5 : 0; f.open = flg & 131072 ? 1 : 0; f.crack = flg & 262144 ? 2 : 0;
+    f.t = flg & 16 ? ct / 20 : 0; f.charged = !!(flg & 32); f.chargedAt = 0; f.warn = flg & 64 ? 1 : 0; f.enraged = !!(flg & 128); f.mount = null; f.stunT = flg & 8192 ? 1 : 0; f.hexT = flg & 16384 ? 1 : 0; f.armorT = flg & 32768 ? 5 : 0; f.open = flg & 131072 ? 1 : 0; f.crack = flg & 262144 ? 2 : 0; f.ward = flg & 524288 ? 1 : 0;
   }
   for (const [id, f] of mir) if (!seen.has(id)) { f.destroy(); mir.delete(id); fighters.splice(fighters.indexOf(f), 1); }
+  for (const [id, to] of s.pr || []) { const f = mir.get(id); if (f) { f.state = 'chant'; f.prayer = mir.get(to) ?? null; } }
   const seenH = new Set();
   for (const [id, x, y, face, tg, fr, riderId] of s.h || []) {
     let h = mirH.get(id);
@@ -2342,6 +2559,7 @@ function guestApply(s: Snapshot) {
   for (const [id, h] of mirH) if (!seenH.has(id)) { h.destroy(); mirH.delete(id); hogs.splice(hogs.indexOf(h), 1); }
   arrows.length = 0;
   for (const [x, y, dir, left] of s.ar || []) arrows.push({ x, y, dir, left, dmg: 0, team: 1 });
+  S.rings = (s.rg || []).map(([x, y, t]) => ({ x, y, t: t / 100 }));
   s.vt?.forEach((t, i) => { if (forgeVents[i]) forgeVents[i].t = t / 10; });
   const seenI = new Set();
   for (const [id, k, x, y, z, blink] of s.it || []) {
@@ -2378,7 +2596,7 @@ function guestFrame(dt: number) {
   }
   for (const it of mirI.values()) tickSprite(it.spr, dt);
   for (const a of arrows) { a.x += a.dir * ARROW.speed * dt; a.left -= ARROW.speed * dt; }
-  if (S.camT !== undefined) S.camX += (clamp(S.camT, 0, STAGE - VW) - S.camX) * Math.min(1, dt * 14);
+  if (S.camT !== undefined) S.camX += (camClamp(S.camT) - S.camX) * Math.min(1, dt * 14);
   updateFx(dt);
 }
 function quitNet(msg?: string) {
@@ -2428,7 +2646,7 @@ const debugGame = {
   get stage() { return stage; }, arrows, get vents() { return forgeVents; },
   sim(sec:number, inputFn?:(buttons:typeof input,keys:Record<string,boolean>,time:number)=>void) { for (let t = 0; t < sec; t += 1 / 120) { if (inputFn) inputFn(input, keys, t); update(1 / 120); } render(0); },
   spawn, boxes: (v = true) => (showBoxes = v), exportSheet: downloadSheet,
-  warp(x:number) { if(!player)return; player.x = x; S.camX = clamp(x - VW * 0.42, 0, STAGE - VW); while (WAVES[S.wave] && WAVES[S.wave].at < x - 1) S.wave++; },
+  warp(x:number) { if(!player)return; player.x = x; S.section = Math.max(0, stage.sections?.findIndex((s) => x < s.to) ?? 0); setScenery(); S.camX = camClamp(x - VW * 0.42); while (WAVES[S.wave] && WAVES[S.wave].at < x - 1) S.wave++; },
   god() { if(!player)return; player.def = { ...player.def, hp: 99999 }; player.hp = 99999; },
 };
 

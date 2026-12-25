@@ -10,7 +10,15 @@ test('stages are well formed', () => {
   assert.equal(new Set(STAGES.map(s => s.id)).size, STAGES.length);
   for (const s of STAGES) {
     assert.ok(s.cargo.length <= 32, 'one bit per object in the co-op mask');
-    assert.ok(s.waves.at(-1).boss && s.waves.every((w, i) => !i || w.at > s.waves[i-1].at));
+    assert.ok(s.waves.at(-1).boss && s.waves.every((w, i) => !i || w.at >= s.waves[i-1].at));
+    for (const [i, part] of (s.sections ?? []).entries()) {
+      assert.equal(part.from, i ? s.sections[i-1].to : 0);
+      assert.equal(part.to - part.from >= 780, true, 'the widest view fits');
+      if (part.lift) assert.equal(part.to - part.from, 780);
+      const fights = s.waves.filter(w => w.at >= part.from && w.at < part.to);
+      assert.ok(fights.length && fights.every((w, j) => part.lift || !j || w.at > fights[j-1].at));
+    }
+    assert.equal(s.sections?.at(-1).to ?? s.length, s.length);
     for (const [kind, x, y] of s.cargo) {
       assert.ok(y >= TOP && y <= BOT && x < s.length, s.id + ' ' + kind);
       for (const dx of [-16, 0, 16]) assert.equal(poolAt(s.pools, x + dx, y), null, `${s.id} ${kind} at ${x} is in the water`);

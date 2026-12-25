@@ -18,6 +18,8 @@ export type ReplayEvent = [sequence:number,...effect:Effect];
 export interface Snapshot {
   cargo:PackedCargo;
   st:number; ar:[x:number,y:number,dir:number,left:number][]; // stage, arrows in flight
+  se:number; dw:number; rg:[x:number,y:number,t:number][]; // section, dawn, falling embers
+  pr:[priest:number,target:number][];
   vt:number[]; // where each vent is in its cycle, in tenths of a second
   n:number; c:number; m:number; sc:number; l:number; sh:number; go:number; pz:number; w:number; b:number;
   mk:0|[number,number,number,number,number];
