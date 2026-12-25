@@ -33,8 +33,6 @@ export interface Stage {
   look:Look;
   ambience:string;
   landmarks:[kind:Landmark,x:number,y:number,size:number][];
-  wheels:number[];    // foreground dressing
-  flags:number[];
   cargo:CargoSpot[];  // at most 32: co-op sends one bit per object
   pools:Pool[];
   vents:VentSpot[];

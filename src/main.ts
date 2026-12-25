@@ -242,11 +242,12 @@ function place(layer:Container,kind:Parameters<typeof BG.prop>[0],x:number,y:num
   s.anchor.set(.5,1);
   s.position.set(x,y);
   s.scale.set(scale);
-  s.tint=layer === props ? 0xb69aa8 : 0x9a828f;
+  s.tint=0xb69aa8;
   return s;
 }
 const SH = BG.shadowTex();
-const verge=world.addChild(new Container());
+// The road's near edge, over the fighters' feet line and everything below it.
+const ledge=world.addChild(new TilingSprite({texture:Texture.EMPTY,width:BG.MAXW+200,height:100}));
 // How far the view reaches above and below the 324 pixels every screen shows (see fitScreen in index.html).
 let UP = 0, DOWN = 0;
 function setSky() {
@@ -258,9 +259,10 @@ function setSky() {
 function setScenery() {
   BG.setLook(S.dawn ? 'dawn' : section()?.look ?? stage.look);
   setSky(); skyS.tint=BG.indoors() && !S.dawn ? 0xc4b8c8 : 0xffffff; road.texture=BG.road(); bank.texture=BG.roadside();
+  ledge.texture=BG.front(); ledge.height=ledge.texture.height; ledge.y=BG.FRONT-BG.frontRim(); ledge.tint=stage.look==='moonlit' ? 0xa8c4d0 : BG.indoors() ? 0xc8bcd0 : 0xffffff;
   const d=deck();
   shaft.visible=platform.visible=!!d;
-  skyS.visible=road.visible=props.visible=!d;
+  skyS.visible=road.visible=props.visible=ledge.visible=!d;
   for(const s of platform.removeChildren())s.destroy();
   if(!d)return;
   shaft.texture=BG.wallTex(); shaft.tint=0x8a84a0;
@@ -278,7 +280,7 @@ function dressStage() {
   setScenery();
   road.width=bank.width=STAGE+200;
   bank.visible=!BG.indoors();
-  for(const layer of [props,pools,grates,verge])for(const s of layer.removeChildren())s.destroy();
+  for(const layer of [props,pools,grates])for(const s of layer.removeChildren())s.destroy();
   for(const [kind,x,y,size] of stage.landmarks) {
     const width=BG.prop(kind).width*size;
     const cart=kind==='cart';
@@ -314,9 +316,6 @@ function dressStage() {
     s.anchor.set(.5);
     s.position.set(v.x,v.y);
   }
-  if(!BG.indoors())for(let x=30;x<STAGE;x+=117) place(verge,'grass',x,270+(x%11),.8+(x%3)*.1);
-  for(const x of stage.wheels) place(verge,'wheel',x,282);
-  for(const x of stage.flags) place(verge,'flag',x,283);
   const night=stage.look==='moonlit';
   embers.children.forEach((e,i)=>{e.tint=night ? i%3 ? 0x6fd6c0 : 0xd8ffe0 : i%3 ? 0xff8a3a : 0xffd25a});
 }
@@ -2071,14 +2070,21 @@ const STICK_R = 46;
 // On the control panel the base is bolted down and only the ball follows the thumb.
 const onPanel = () => document.body.classList.contains('portrait');
 function placeStick() { if (onPanel()) return; const zone = stickZone.getBoundingClientRect(); base.style.left = stickO[0] - zone.left + 'px'; base.style.top = stickO[1] - zone.top + 'px'; }
-function restStick() { base.classList.remove('on'); base.style.left = base.style.top = ''; knob.style.transform = ''; }
+function restStick() { base.classList.remove('on'); base.style.left = base.style.top = ''; drawStick(0, 0); }
+// At rest the ball stands above its socket with the shaft in view. A push leans both, a little less than the thumb moves.
+function drawStick(dx:number, dy:number) {
+  const x = dx * 0.8, y = dy * 0.5 - 44;
+  knob.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px)`;
+  $('shaft').style.height = Math.hypot(x, y) + 'px';
+  $('shaft').style.transform = `rotate(${Math.atan2(x, -y)}rad)`;
+}
 stickZone.addEventListener('pointerdown', (e) => {
   e.preventDefault(); unlock();
   if (stickId !== null) return; // a second finger or a palm must not take the stick
   stickId = e.pointerId; try { stickZone.setPointerCapture(e.pointerId); } catch {}
   // Leave room to push left of a thumb that lands near the screen edge.
   stickO = [Math.max(50, e.clientX), e.clientY]; placeStick(); if (!onPanel()) base.classList.add('on');
-  knob.style.transform = 'translate(-50%,-50%)';
+  drawStick(0, 0);
 });
 stickZone.addEventListener('pointermove', (e) => {
   if (e.pointerId !== stickId) return;
@@ -2090,7 +2096,7 @@ stickZone.addEventListener('pointermove', (e) => {
     stickO = [e.clientX - dx, e.clientY - dy]; placeStick();
   }
   input.stick = [dx / STICK_R, dy / STICK_R];
-  knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  drawStick(dx, dy);
 });
 const endStick = (e:PointerEvent) => { if (e.pointerId !== stickId) return; stickId = null; input.stick = [0, 0]; restStick(); };
 for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) stickZone.addEventListener(end, endStick);
@@ -2766,6 +2772,8 @@ function render(dt: number) {
     S.zoom = Math.max(0, S.zoom - dt * 0.5);
   } else world.scale.set(1);
   world.y += BG.OFFSET;
+  // Earth moves with the road. A wall stands nearer to us, so it slides past a little faster.
+  ledge.x = cam - 100; ledge.tilePosition.x = -(cam - 100) * (BG.indoors() ? 1.15 : 1);
   const { from, to } = section() ?? { from: 0, to: STAGE };
   skyS.width = UP && skyS.y ? skyS.texture.width : Math.max(680,VW);
   skyS.x = -Math.round((skyS.width-VW) * (.29 + .71 * (cam - from) / Math.max(1, to - from - VW)));

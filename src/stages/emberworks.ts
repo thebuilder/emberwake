@@ -29,8 +29,6 @@ export const emberworks:Stage = {
     ['arms',1190,156,1],['furnace',1430,152,1],['anvil',1640,157,1],['crane',1850,155,1],['furnace',2090,152,1],
     ['arms',2330,156,1],['crane',2520,155,1],['furnace',2770,152,1],['anvil',2960,157,1],
   ],
-  wheels: [],
-  flags: [450,1240,2010,2650],
   cargo: [
     ['jar',160,166,'shard'], ['barrel',560,176], ['crate',610,214,'meat'],
     ['barrel',720,222], ['barrel',1010,172], ['jar',1120,224,'shard'],

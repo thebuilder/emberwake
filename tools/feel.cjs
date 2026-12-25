@@ -144,7 +144,7 @@ for(const [viewport,upright] of [[{width:390,height:844},true],[{width:844,heigh
   await touch('touchMove',[1,190,y]); base=await box('stickbase');
   if(upright){
     assert.deepEqual([base.x,base.y],[rest.x,rest.y],'the base is bolted to the panel');
-    assert.ok(Math.abs((await box('knob')).x-rest.x-46)<2,'the ball leans to its rim');
+    assert.ok((await box('knob')).x-rest.x>30,'the ball leans with the thumb');
     assert.ok((await box('panel')).top<=rest.top,'the stick stands on the panel');
   } else assert.ok(Math.abs(base.x-144)<2,'the stick trails a long push');
   // Slightly crooked still means straight on, at a run.

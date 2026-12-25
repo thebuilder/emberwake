@@ -50,7 +50,9 @@ body.touch.playing:not(.paused) #pad{display:block}
 body.portrait #pad{top:auto;height:var(--panel);padding-top:24px}
 #stickzone{position:absolute;left:0;top:0;bottom:0;width:50%;pointer-events:auto;touch-action:none;z-index:1}
 #stickbase{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;background:url(./src/art/interface/base.webp) center/contain no-repeat;image-rendering:pixelated}
-#knob{position:absolute;left:50%;top:50%;width:64px;height:64px;background:url(./src/art/interface/ball.webp) center/contain no-repeat;image-rendering:pixelated;transform:translate(-50%,-50%)}
+/* The shaft runs from the socket up to the ball. drawStick() in main.ts leans it. */
+#shaft{position:absolute;left:50%;bottom:50%;width:14px;height:44px;margin-left:-7px;transform-origin:50% 100%;background:linear-gradient(90deg,#1c161d 0 2px,#6d6672 0 4px,#d9d2d6 0 6px,#8d8590 0 10px,#4a4450 0 12px,#1c161d 0)}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;background:url(./src/art/interface/ball.webp) center/contain no-repeat;image-rendering:pixelated;transform:translate(-50%,-50%) translateY(-44px)}
 #btns{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:202px;height:174px;pointer-events:auto;touch-action:none}
 #btns::before{content:'';position:absolute;inset:-34px -14px -16px -34px}
 #btns button{position:absolute;pointer-events:auto;touch-action:none;border:0;padding:0;border-radius:50%;font:inherit;font-size:11px;color:#fff6e0;text-shadow:1px 1px #170a14,-1px -1px #170a14,1px -1px #170a14,-1px 1px #170a14;background:center/contain no-repeat;image-rendering:pixelated}
@@ -238,7 +240,7 @@ body.gamepad .pkeys{display:block}
   </div>
 </div>
 <div id="pad">
-  <div id="stickzone"><div id="stickbase"><div id="knob"></div></div></div>
+  <div id="stickzone"><div id="stickbase"><div id="shaft"></div><div id="knob"></div></div></div>
   <div id="btns"><button id="bMagic">MAG</button><button id="bJump">JMP</button><button id="bAtk">ATK</button></div>
 </div>
 <div id="pause" class="ov" hidden>

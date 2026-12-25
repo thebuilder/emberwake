@@ -36,8 +36,6 @@ export const cinderKeep:Stage = {
     ['brazier',hall+610,157,1],['statue',hall+740,156,1],['column',hall+890,155,1],['candles',hall+1010,157,1],
     ['column',hall+1130,155,1],['brazier',hall+1240,157,1],['statue',hall+1360,156,1],
   ],
-  wheels: [],
-  flags: [520,1290,hall+560,hall+1080],
   cargo: [
     ['jar',180,166,'shard'], ['barrel',300,222], ['crate',620,170,'meat'], ['barrel',720,216],
     ['jar',800,224,'shard'], ['barrel',930,172], ['crate',1240,222,'meat'], ['barrel',1380,176], ['jar',1450,168,'shard'],

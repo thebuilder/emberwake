@@ -11,6 +11,10 @@ import hall from './art/stages/hall.png';
 import tower from './art/stages/tower.png';
 import stageObjects from './art/stages/props.png';
 import stageRects from './art/stages/props.json';
+import bankFront from './art/stages/bank.png';
+import marshFront from './art/stages/marsh.png';
+import worksFront from './art/stages/works.png';
+import balustrade from './art/stages/balustrade.png';
 import tallVista from './art/tall/vista.png';
 import tallForge from './art/tall/forge.png';
 import tallKeep from './art/tall/keep.png';
@@ -23,7 +27,7 @@ async function load(url:string) {
   t.source.scaleMode='nearest';
   return t;
 }
-expect(9);
+expect(13);
 const [vista,ground,atlas,bank]=await Promise.all([sunset,cobbles,objects,verge].map(load));
 // Roads, and all of the Fen's scenery, are the first stage's art mapped onto another palette by brightness.
 type Palette=number[][];
@@ -64,7 +68,7 @@ interface Scenery {sky:Texture;road:Texture;roadside:Texture;atlas:Texture}
 const outdoor:Scenery={sky:vista,road:ground,roadside:bank,atlas};
 const looks:Partial<Record<Look,Scenery>>={sunset:outdoor};
 // The later stages' paintings arrive after the title, with the rest of the cast.
-let art:Record<'forge'|'keep'|'hall'|'tower'|'props',Texture>;
+let art:undefined|Record<'forge'|'keep'|'hall'|'tower'|'props'|'bank'|'marsh'|'works'|'balustrade',Texture>;
 // An upright phone sees more sky, so it gets taller cuts of the same paintings. They load when first needed.
 let tall:Record<'vista'|'forge'|'keep'|'hall',Texture>|null=null, tallWanted:Promise<void>|null=null;
 const highs:Partial<Record<Look,Texture>>={};
@@ -77,16 +81,16 @@ const makeTall=(from:NonNullable<typeof tall>):Record<Look,()=>Texture>=>({
 });
 export const tallSky=()=>tall && (highs[look]??=makeTall(tall)[look]());
 export async function loadBackdrops() {
-  const [a,b,c,d,e]=await Promise.all([forge,keep,hall,tower,stageObjects].map(load));
-  art={forge:a,keep:b,hall:c,tower:d,props:e};
+  const [a,b,c,d,e,f,g,h,i]=await Promise.all([forge,keep,hall,tower,stageObjects,bankFront,marshFront,worksFront,balustrade].map(load));
+  art={forge:a,keep:b,hall:c,tower:d,props:e,bank:f,marsh:g,works:h,balustrade:i};
 }
 const make:Record<Look,()=>Scenery>={
   sunset:()=>outdoor,
   moonlit:()=>({sky:remap(vista,NIGHT),road:remap(ground,NIGHT),roadside:remap(bank,NIGHT),atlas:remap(atlas,NIGHT)}),
-  forge:()=>({...outdoor,sky:art.forge,road:remap(ground,SOOT)}),
-  keep:()=>({...outdoor,sky:art.keep,road:remap(ground,SLATE),atlas:remap(atlas,SLATE,.3)}),
-  hall:()=>({...outdoor,sky:art.hall,road:remap(ground,MARBLE)}),
-  dawn:()=>({...outdoor,sky:sunrise(art.hall),road:remap(ground,DAWN,.3)}),
+  forge:()=>({...outdoor,sky:art!.forge,road:remap(ground,SOOT)}),
+  keep:()=>({...outdoor,sky:art!.keep,road:remap(ground,SLATE),atlas:remap(atlas,SLATE,.3)}),
+  hall:()=>({...outdoor,sky:art!.hall,road:remap(ground,MARBLE)}),
+  dawn:()=>({...outdoor,sky:sunrise(art!.hall),road:remap(ground,DAWN,.3)}),
 };
 let current=outdoor, look:Look='sunset';
 export function setLook(name:Look) {
@@ -96,13 +100,18 @@ export function setLook(name:Look) {
 }
 // Stone floors have no grass along the road.
 export const indoors=()=>look!=='sunset'&&look!=='moonlit';
-export const wallTex=()=>art.tower;
+// The near edge of the road. It stands in front of the fighters and hides the ground they cannot walk on.
+export const FRONT=242;
+export const front=()=>art?.[look==='sunset' ? 'bank' : look==='moonlit' ? 'marsh' : look==='forge' ? 'works' : 'balustrade'] ?? Texture.EMPTY;
+// How far the strip's own rim lies below its highest grass or stone.
+export const frontRim=()=>look==='sunset' ? 14 : look==='moonlit' ? 18 : look==='forge' ? 24 : 38;
+export const wallTex=()=>art!.tower;
 const props = new Map<string,Texture>();
 type Prop=keyof typeof rects|keyof typeof stageRects;
 // Things to hit or pick up keep their own colours in every stage.
 export function prop(name:Prop, scenery=false) {
   const later=name in stageRects;
-  const from=later ? art.props : scenery ? current.atlas : atlas, key=name+from.uid;
+  const from=later ? art!.props : scenery ? current.atlas : atlas, key=name+from.uid;
   if(!props.has(key)) props.set(key,new Texture({
     source:from.source,frame:new Rectangle(...(later ? stageRects[name as keyof typeof stageRects] : rects[name as keyof typeof rects]))
   }));

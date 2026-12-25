@@ -7,9 +7,25 @@ const save=(image,name,colours=128)=>image.png({palette:true,colours,dither:.35,
 const SKIES={forge:100,keep:80,hall:80};
 // Left to right, top to bottom on the sheet, with the height each should have in the game.
 const PROPS={furnace:142,anvil:56,crane:128,arms:58,statue:128,brazier:84,column:112,candles:96};
+// The near edge of the road, in front of the fighters: the source sheet, its rows there and the shrink to game size.
+// Each strip repeats sideways, so its last pixels blend into its first.
+const FRONTS={bank:['banks',130,356,3],marsh:['banks',568,424,3],works:['walls',12,200,1.5],balustrade:['walls',308,210,1.5]};
+async function front(name){
+  const [sheet,top,height,shrink]=FRONTS[name], w=Math.round(1536/shrink), h=Math.round(height/shrink), seam=24;
+  const {data}=await sharp(path.join(from,sheet+'.webp')).extract({left:0,top,width:1536,height}).resize(w,h,{fit:'fill',kernel:'lanczos3'}).raw().toBuffer({resolveWithObject:true});
+  const out=Buffer.alloc((w-seam)*h*4), wide=w-seam;
+  for(let y=0;y<h;y++)for(let x=0;x<wide;x++){
+    const from=(y*w+x)*4, to=(y*wide+x)*4, other=(y*w+wide+x)*4;
+    const own=x<seam ? (x+.5)/seam : 1, a=own*data[from+3], b=x<seam ? (1-own)*data[other+3] : 0;
+    for(let j=0;j<3;j++)out[to+j]=a+b ? (data[from+j]*a+(b ? data[other+j]*b : 0))/(a+b) : 0;
+    out[to+3]=a+b>127 ? 255 : 0;
+  }
+  await save(sharp(out,{raw:{width:wide,height:h,channels:4}}),name,96);
+}
 (async()=>{
   fs.mkdirSync(to,{recursive:true});
   for(const name in SKIES)await save(sharp(path.join(from,name+'.webp')).extract({left:0,top:SKIES[name],width:1344,height:377}).resize(780,219),name);
+  for(const name in FRONTS)await front(name);
   await save(sharp(path.join(from,'tower.webp')).resize(512,512),'tower');
   // Key out the magenta, then trim each cell to what is drawn in it.
   const {data,info}=await sharp(path.join(from,'props.webp')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
