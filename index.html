@@ -138,6 +138,14 @@ body.touch.portrait .ov .deck{height:var(--panel);width:100%;padding:24px 0 env(
 #title[data-step=map]::before,#title[data-step=map]::after{display:none}
 #title:not([data-step=cover],[data-step=home]) #logo,#title:not([data-step=cover]) #press,#title:not([data-step=home]) #home,#title:not([data-step=pick]) #pick,#title:not([data-step=map]) :is(#land,#place){display:none}
 .front h1{font-size:calc(31*var(--u));color:#ffdd75;text-shadow:0 .05em #ff9a36,0 .1em #bd4521,0 .16em #751921,.05em .22em #190b20,-.04em -.04em #310e22}
+/* The wordmark is cold coal until the game has loaded. src/title.ts draws the burning one over it, and the
+   moving scene over the still picture. */
+.loading #logo h1{color:#4a2a34;text-shadow:0 .05em #54303a,0 .1em #3a202a,0 .16em #22121c,.05em .22em #190b20,-.04em -.04em #310e22}
+#logo h1{position:relative;line-height:1;white-space:nowrap}
+#logo.burning h1{color:transparent;text-shadow:none}
+#burn{position:absolute;left:50%;top:0;width:calc(310*var(--u));margin:calc(-27.125*var(--u)) 0 0 calc(-155*var(--u));image-rendering:pixelated;pointer-events:none}
+#title>#scene{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;object-position:50% 56%;image-rendering:pixelated}
+#title:not([data-step=cover],[data-step=home]) #scene{visibility:hidden}
 #press{display:grid;width:100%;justify-items:center;align-content:center;gap:calc(14*var(--u));min-height:calc(96*var(--u));font-size:calc(13*var(--u));text-shadow:0 .16em #190b20}
 /* The bar follows the files as they arrive. */
 #loadbar{width:calc(200*var(--u));height:calc(10*var(--u));background:#2a1418;box-shadow:0 0 0 calc(1.5*var(--u)) #6a4a3a}
@@ -204,6 +212,8 @@ body.gamepad .pkeys{display:block}
   .front,.ov{padding-block:max(16*var(--u),env(safe-area-inset-top)) max(14*var(--u),env(safe-area-inset-bottom))}
   .front::before{background-image:url(./src/art/title/landscape.webp);background-position:30% 100%}
   .front h1{font-size:calc(38*var(--u))}
+  #burn{width:calc(380*var(--u));margin:calc(-33.25*var(--u)) 0 0 calc(-190*var(--u))}
+  #title>#scene{object-position:30% 100%}
   #press{min-height:calc(60*var(--u))}
   #home{display:flex;justify-content:center;width:auto;gap:calc(14*var(--u))}
   #home button{min-width:calc(110*var(--u));font-size:calc(12*var(--u));white-space:nowrap}
@@ -348,6 +358,6 @@ document.getElementById('retry').addEventListener('click', (e) => { e.stopPropag
 addEventListener('unhandledrejection', loadFailed);
 addEventListener('error', loadFailed, true);
 </script>
-<script type="module" src="/src/main.ts"></script>
+<script type="module" src="/src/title.ts"></script>
 </body>
 </html>

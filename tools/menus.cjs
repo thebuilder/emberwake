@@ -37,6 +37,29 @@ const fight=(page,until=99)=>page.evaluate(until=>{
   return g.S.mode;
 },until);
 
+// ---- the moving title: every letter burns once the game is in, the scene moves and rests with the title, and nothing moves for those who ask for that
+for(const viewport of [{width:390,height:844},{width:844,height:390}]){
+  const page=await open({viewport,hasTouch:true,isMobile:true});
+  await page.waitForSelector('#scene');
+  // The middle of each letter's top bar turns from coal to gold.
+  await page.waitForFunction(()=>{const c=document.getElementById('burn'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return [...'EMBERWAKE'].every((_,n)=>{for(let x=16+n*32;x<48+n*32;x++){const i=(34*c.width+x)*4;if(d[i]>240&&d[i+1]>170)return true}return false})});
+  const look=()=>page.evaluate(()=>{const c=document.getElementById('scene');return c.toDataURL()});
+  const a=await look(); await page.waitForTimeout(400);
+  assert.notEqual(await look(),a,'the scene moves');
+  const fit=await page.evaluate(()=>{const h=document.querySelector('#logo h1').getBoundingClientRect(),b=document.getElementById('burn').getBoundingClientRect(),k=b.width/320;return [b.left+16*k-h.left,b.top+28*k-h.top,(b.right-16*k)-h.right].map(Math.abs)});
+  assert.ok(Math.max(...fit)<2,'the burning word covers the plain one '+fit);
+  await page.evaluate(()=>__game.start('vael')); await page.waitForTimeout(100);
+  const b=await look(); await page.waitForTimeout(300);
+  assert.equal(await look(),b,'the title rests during a fight');
+  await page.context().close();
+}
+{
+  const page=await open({reducedMotion:'reduce'});
+  await page.waitForTimeout(300);
+  assert.deepEqual(await page.evaluate(()=>[!!document.getElementById('scene'),!!document.getElementById('burn'),getComputedStyle(document.querySelector('#logo h1')).color]),[false,false,'rgb(255, 221, 117)']);
+  await page.context().close();
+}
+
 // ---- fights: back attack beside a barrel, and hits that wear off
 {
   const page=await open();

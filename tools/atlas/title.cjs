@@ -1,6 +1,7 @@
 // Builds the title pictures from the game's own art: the first stage's sky, its road bank and the four heroes.
 // node tools/atlas/title.cjs writes src/art/title. The pictures are drawn small and enlarged by the browser.
-const path=require('node:path'), sharp=require('sharp');
+// Each comes three times: whole for the first paint, then the empty scene and the heroes cut out for src/title.ts to move.
+const fs=require('node:fs'), path=require('node:path'), sharp=require('sharp');
 const source=path.join(__dirname,'source'), out=path.join(__dirname,'../../src/art/title');
 const read=async(image)=>{const {data,info}=await image.ensureAlpha().raw().toBuffer({resolveWithObject:true});return {data,w:info.width,h:info.height}};
 // [sheet, left, top, width, height] of each pose.
@@ -47,8 +48,9 @@ async function picture(name,{width,height,sky,sun,road,ground,bank,cast}) {
     put(x,y,mix(edge.data[i]*.85,12,k),mix(edge.data[i+1]*.72,7,k),mix(edge.data[i+2]*.95,16,k));
   }};
   crest();
+  const people=[];
   for(const [who,cx,feet,size,dim] of cast){
-    const h=await hero(who,size), left=Math.round(cx-h.w/2), up=feet-h.h;
+    const h=await hero(who,size), left=Math.round(cx-h.w/2), up=feet-h.h, art=Buffer.alloc(h.w*h.h*4);
     const solid=(x,y)=>x>=0&&y>=0&&x<h.w&&y<h.h&&h.data[(y*h.w+x)*4+3]>0;
     for(let x=-3;x<h.w+3;x++){ // a short contact shadow
       for(let d=0;d<3;d++)if(solid(x,h.h-3)||solid(x-2,h.h-3)||solid(x+2,h.h-3)){const X=left+x,Y=feet-1+d;if(X>=0&&X<width){const i=(Y*width+X)*4;for(let j=0;j<3;j++)image[i+j]*=.45}}
@@ -60,16 +62,31 @@ async function picture(name,{width,height,sky,sun,road,ground,bank,cast}) {
       let [r,g,b]=h.data.subarray(i,i+3);
       r*=.92*dim;g*=.78*dim;b*=.86*dim;
       if(lit){r=mix(r,255,.8);g=mix(g,150,.8);b=mix(b,62,.8)}
-      put(X,Y,r,g,b);
+      art[i]=r;art[i+1]=g;art[i+2]=b;art[i+3]=255;
     }
+    people.push({who,x:left,y:up,w:h.w,h:h.h,art});
   }
-  const file=sharp(image,{raw:{width,height,channels:4}}).removeAlpha();
-  const flat=await file.png({palette:true,colours:128,dither:0}).toBuffer();
-  await sharp(flat).webp({lossless:true,effort:6}).toFile(path.join(out,name+'.webp'));
+  // One palette for all three, so nothing changes colour when the moving picture takes over.
+  const wide=Math.max(...people.map(p=>p.w)), tallest=Math.max(...people.map(p=>p.h));
+  const W=width*2+wide*people.length, all=Buffer.alloc(W*height*4,255);
+  for(let y=0;y<height;y++)for(let copy=0;copy<2;copy++)image.copy(all,(y*W+copy*width)*4,y*width*4,(y+1)*width*4);
+  people.forEach((p,n)=>{for(let y=0;y<p.h;y++)for(let x=0;x<p.w;x++){
+    const i=(y*p.w+x)*4;if(!p.art[i+3])continue;
+    p.art.copy(all,(y*W+width*2+n*wide+x)*4,i,i+4);
+    if(p.x+x>=0&&p.x+x<width)p.art.copy(all,((p.y+y)*W+p.x+x)*4,i,i+4);
+  }});
+  const flat=await read(sharp(await sharp(all,{raw:{width:W,height,channels:4}}).removeAlpha().png({palette:true,colours:160,dither:0}).toBuffer()));
+  people.forEach((p,n)=>{for(let y=0;y<tallest;y++)for(let x=0;x<wide;x++)
+    if(x>=p.w||y>=p.h||!p.art[(y*p.w+x)*4+3])flat.data.fill(0,(y*W+width*2+n*wide+x)*4,(y*W+width*2+n*wide+x)*4+4)});
+  const save=(part,left,w,h)=>sharp(flat.data,{raw:{width:W,height,channels:4}}).extract({left,top:0,width:w,height:h})
+    .webp({lossless:true,effort:6}).toFile(path.join(out,name+part+'.webp'));
+  await save('',0,width,height);await save('-empty',width,width,height);await save('-cast',width*2,wide*people.length,tallest);
+  return {width,height,sun,road,wide,cast:people.map(({art,...p})=>p)};
 }
 (async()=>{
-  await picture('portrait',{width:360,height:760,sky:[530,.8,2],sun:[180,371],road:472,ground:530,bank:{width:768,x:250},
+  const portrait=await picture('portrait',{width:360,height:760,sky:[530,.8,2],sun:[180,371],road:472,ground:530,bank:{width:768,x:250},
     cast:[['maelis',92,488,.56,.9],['drawn',184,486,.57,.95],['torvin',98,526,.53,1],['vael',246,528,.62,1]]});
-  await picture('landscape',{width:760,height:400,sky:[500,.52,0],sun:[132,240],road:282,ground:320,bank:{width:768,x:0},
+  const landscape=await picture('landscape',{width:760,height:400,sky:[500,.52,0],sun:[132,240],road:282,ground:320,bank:{width:768,x:0},
     cast:[['maelis',150,298,.5,.94],['sirra',480,299,.5,.96],['torvin',240,314,.5,1],['vael',360,315,.56,1]]});
+  fs.writeFileSync(path.join(out,'title.json'),JSON.stringify({portrait,landscape},null,1)+'\n');
 })();
