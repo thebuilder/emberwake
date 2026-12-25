@@ -1,4 +1,5 @@
 import { STAGES } from './stages/index.ts';
+import { BOSS_EVERY, emberPit, pitStrength, pitWave } from './pit.ts';
 import type { Wave } from './stages/index.ts';
 import { poolAt, poolStep, climbOut } from './pools.ts';
 import { looseArrow, flyArrow, ARROW } from './arrow.ts';
@@ -173,6 +174,8 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 7 }, atk2: { dmg: 7 }, atk3: { dmg: 12, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 44, combo: 3, cd: [0.6, 1.1], tell: [0.3, 0.3] } },
 };
+const ROADS = [...STAGES, emberPit]; // every place to play: the story in order, then the endless pit
+const inPit = () => stage === emberPit;
 // The loaded stage. loadStage() swaps these together with the scenery.
 let stage = STAGES[0], STAGE = stage.length, WAVES:Wave[] = stage.waves;
 // Where the view and the fighters may go: the whole stage, or the section the heroes are in.
@@ -360,7 +363,7 @@ const EMBER = { fall: 1.15, rx: 34, dmg: 13 }; // Cindral's rain
 const PLATE_OPEN = 6; // seconds Grell's plate stays cracked
 const SHIELD_OPEN = 1.6; // seconds a shield stays down once beaten aside
 const CHARGE_FULL = 0.55; // seconds of holding for a full-power heavy
-const NOVA_COST = 10; // health
+const NOVA_COST = 10, NOVA = { rx: 90, ry: 24 }; // health, and the reach on the ground
 const FREE = ['idle', 'walk'];
 export class Fighter {
   id:number; kind:string; def:Definition; sheet:Sheet; team:number;
@@ -373,8 +376,10 @@ export class Fighter {
   hexT:number; hexTick:number; hexDps:number; hexBy:Fighter|null; armorT:number;
   hitMemory=0;
   shownHp=-1; barT=0; // health bar over a wounded foe
+  awayT=0; // seconds a foe has spent out of view during a fight
   idleT=0; // seconds since this hero's player last pressed anything
   runT=0; // seconds at a run, so a dash is a choice
+  stomped=false; // already struck on the ground in this fall
   quick=false; // rolled up early from a knockdown
   juggle:number; pullT:number; pullX:number; pullY:number;
   ward=0; // damage a priest's ward still absorbs
@@ -502,7 +507,7 @@ export class Fighter {
     this.releaseGrab();
     this.warn = 0;
     if (this.def.boss) { S.mark = null; this.open = 0; this.stagger = 0; }
-    this.state = 'down'; this.t = 0; this.bounce = 0; this.atkTag = null; this.heldBy = null;
+    this.state = 'down'; this.t = 0; this.bounce = 0; this.atkTag = null; this.heldBy = null; this.stomped = false;
     this.vz = 190 * power; this.z = Math.max(this.z, 1); this.vx = dir * 150 * power; this.vy = 0; this.stun = 0;
     this.show('down',this.z>6 ? 1 : 0);
   }
@@ -541,7 +546,7 @@ export class Fighter {
       impact(this, att, cx, cy, Math.sign(this.x - att.x) || att.face, false, false); sfx('clang'); return;
     }
     if (this.team === 0 && this.hp > 0 && Math.random() < 0.6) sfx('hurt_' + (['torvin','vael'].includes(this.kind) ? 'm' : 'f'));
-    if (att.team === 0) { if (this.team === 1) { S.hits++; S.hitsT = 1.8; } S.score += Math.round(dmg * 10 * streak()); }
+    if (att.team === 0) { if (this.team === 1) addHit(S.magicT <= 0); S.score += Math.round(dmg * 10 * streak()); }
     let heavy = data.down || this.hp <= 0;
     const big = data.big || this.hp <= 0;
     const dir = Math.sign(this.x - att.x) || att.face;
@@ -574,7 +579,7 @@ export class Fighter {
     if (this.state === 'held') return;
     if (this.poise > 0 && this.state !== 'hurt') { this.poise--; return; }
     this.poise = this.def.poise || 0;
-    if (this.state === 'jump') { this.knockdown(dir, 0.6); return; }
+    if (this.state === 'jump' || this.z > 0) { this.knockdown(dir, 0.6); return; }
     this.stun++; this.hitMemory = HIT_MEMORY;
     if (this.stun >= 4) { this.knockdown(dir); return; }
     this.state = 'hurt'; this.t = 0; this.atkTag = null; this.warn = 0; this.vx = dir * (data.push || 80); this.vy = 0; this.play('hurt');
@@ -652,7 +657,7 @@ export class Fighter {
         if (I.atk) { 
           // At arm's length a hero swings. Dashing past the foe he is fighting is never what the player meant.
           const dash = I.run && I.mx && this.sheet.anims.dash && this.dashCd <= 0
-            && (!this.hero || (this.runT > 0.15 && !this.foeWithin(Math.sign(I.mx), this.def.kit?.dash.kind === 'blink' ? 60 : 50)));
+            && (!this.hero || (this.runT > 0.08 && !this.foeWithin(Math.sign(I.mx), this.def.kit?.dash.kind === 'blink' ? 60 : 50)));
           if (dash) { this.face = Math.sign(I.mx); return this.startDash(); }
           return this.startAtk(1);
         }
@@ -989,7 +994,7 @@ export class Fighter {
       // A fallen Hollow waits for a living priest to raise it.
       case 'bones': if (!fighters.some((f) => f.def.priest && f.alive)) { this.raised = true; this.die(); } break;
       case 'loose': if (this.animDone) this.state = 'idle'; break;
-      case 'getup': if (this.animDone) { this.state = 'idle'; this.inv = this.team ? 0.25 : this.quick ? 0.5 : 0.9; this.quick = false; } break;
+      case 'getup': if (this.animDone) { this.state = 'idle'; this.inv = this.team ? 0.25 : 0.9; this.quick = false; } break;
       case 'magic': {
         if (!this.cast && this.t > 0.32) { this.cast = true; castMagic(this, this.magicLvl); }
         if (this.t > 1.25) { this.state = 'idle'; this.inv = 0.4; }
@@ -1002,7 +1007,7 @@ export class Fighter {
           const kind = this.def.magic ?? 'fire';
           for (const s of [-1, 1]) for (let k = 1; k <= 2; k++) fx(kind, this.x + s * k * 26, this.y + 1, { sheet: 'pillar', front: false, scale: k === 1 ? 0.7 : 0.5 });
           shake(7); sfx('boom'); groundBurst(this.x, this.y); screenFlash({ fire: 0xff7a2a, rock: 0xc8a070, bolt: 0xbfe6ff, hex: 0xb070ff }[kind], 0.3);
-          areaHit(this, this.x, this.y, 60, 16, { dmg: 8, down: 1 });
+          areaHit(this, this.x, this.y, NOVA.rx, NOVA.ry, { dmg: 8, down: 1 });
         }
         if (this.t > 0.45) { this.state = 'idle'; this.atkTag = null; }
         break;
@@ -1082,9 +1087,10 @@ export class Fighter {
     if (this.held) this.held.show('down',1);
   }
   // Magic spends every shard. With none left it is a last way out of a crowd, at the price of some health.
+  novaHits() { return this.foes().some((f) => f.hittable && (f.z <= 14 || !!f.mount) && ((f.x - this.x) / NOVA.rx) ** 2 + ((f.y - this.y) / NOVA.ry) ** 2 < 1); }
   useMagic() {
     if (S.shards > 0) { this.startMagic(); return true; }
-    if (!this.foes().some((f) => Math.abs(f.x - this.x) < 80 && Math.abs(f.y - this.y) < 24) || this.hp <= 1) return false;
+    if (this.hp <= 1 || !this.novaHits()) return false;
     this.releaseGrab();
     const cost = Math.min(NOVA_COST, this.hp - 1);
     this.hp -= cost; run.taken += cost / this.def.hp;
@@ -1168,6 +1174,11 @@ export class Fighter {
 }
 
 // Long streaks pay more: half as much again from 10 hits, double from 20.
+function addHit(feeds: boolean) {
+  S.hits++; S.hitsT = 2.4;
+  // Every tenth hit of a streak feeds the shards. Magic does not pay for itself.
+  if (feeds && S.hits % 10 === 0 && S.shards < 4) { S.shards++; sfx('pickup'); }
+}
 const streak = () => S.hits >= 20 ? 2 : S.hits >= 10 ? 1.5 : 1;
 
 // ------------------------------------------------------------------ impact: the part that makes hits feel heavy
@@ -1213,7 +1224,7 @@ function impact(target: Fighter, att: Attacker, cx: number, cy: number, dir: num
 function areaHit(att: Attacker, x: number, y: number, rx: number, ry: number, data: Damage, skip?: Set<Fighter>) {
   smashNear(att,x,y,rx,ry);
   for (const t of fighters) {
-    if (t.team === att.team || !t.hittable || t.z > 14 || skip?.has(t)) continue;
+    if (t.team === att.team || !t.hittable || (t.z > 14 && !(t.mount && att instanceof Fighter && att.state === 'nova')) || skip?.has(t)) continue;
     const dx = (t.x - x) / rx, dy = (t.y - y) / ry;
     if (dx * dx + dy * dy < 1) t.takeHit(att, { ...data, pierce: true }, t.x, t.y - 16);
   }
@@ -1377,14 +1388,15 @@ let cargoArt = cargoSprites();
 dressStage();
 // Call with an empty road: fighters and items from the last stage are not carried over here.
 function loadStage(n: number) {
-  if (stage === STAGES[n]) return;
-  stage = STAGES[n]; STAGE = stage.length; WAVES = stage.waves;
+  if (stage === ROADS[n]) return;
+  stage = ROADS[n]; STAGE = stage.length; WAVES = stage.waves;
   for (const {sprite, shadow} of cargoArt) { sprite.destroy(); shadow.destroy(); }
   cargo = containers(stage.cargo); cargoArt = cargoSprites(); forgeVents = vents(stage.vents);
   dressStage(); stageText();
 }
 function stageText() {
   $('cleartext').textContent = stage.clearText; $('overtext').textContent = stage.overText;
+  $('cont').textContent = inPit() ? 'TRY AGAIN' : 'CONTINUE';
   $('again').textContent = stage === STAGES.at(-1) ? 'PLAY AGAIN' : 'NEXT STAGE';
 }
 stageText();
@@ -1700,6 +1712,9 @@ function think(f: Fighter, dt: number) {
     else if (d > bow.far) I.mx = -away;
     if (d >= bow.near || !cornered) { I.my = Math.abs(dyp) > 3 ? Math.sign(dyp) * .7 : 0; if (d > range + 9 || ai.cd > 0 || !cornered) return; }
   }
+  // Water where he would stand: come from the other side instead of waiting at the bank.
+  const wet = (side: number) => poolAt(stage.pools, p.x + side * range, p.y);
+  if (wet(ai.side) && !wet(-ai.side)) ai.side = -ai.side;
   const hang = mayAttack && ai.cd <= 0.4 ? 0 : 48 + ai.hang;
   const tx = p.x + ai.side * (range + hang);
   const ty = clamp(p.y + (hang ? ai.yoff : 0), TOP, BOT);
@@ -1848,7 +1863,9 @@ function rideDown(f: Fighter, h: Hog, p: Fighter) {
 
 // ------------------------------------------------------------------ first-time tips
 // Each move is explained once, at the moment it is useful, and is dropped for good once the player has done it.
-let tip:Tip|null = null, tipT = 0, tipGap = 1.5;
+let tip:Tip|null = null, tipT = 0, tipGap = 1;
+const shownTips = new Map<Tip, number>();
+function endTip() { tip = null; tipGap = 1; $('tip').hidden = true; }
 function coach(dt: number) {
   const p = player!;
   const foes = fighters.filter((f) => f.team === 1 && f.alive && f.entered);
@@ -1858,25 +1875,40 @@ function coach(dt: number) {
     ride: !!p.mount, rise: p.quick, magic: p.state === 'magic', nova: p.state === 'nova', charge: p.state === 'charge' && p.charged,
   };
   for (const id of TIPS) if (done[id] && !save.tips.includes(id)) { save.tips.push(id); writeSave(); if (tip === id) tipT = Math.min(tipT, 0.4); }
-  if (tip) { if ((tipT -= dt) <= 0) { tip = null; tipGap = 3; $('tip').hidden = true; } return; }
-  if ((tipGap -= dt) > 0 || !p.alive) return;
+  // A grab is over in two seconds, so its tip cannot wait for another to finish.
+  const urgent = p.state === 'grab' && tip !== 'grab';
+  if (tip && !urgent) { if ((tipT -= dt) <= 0) { endTip(); tipGap = 3; } return; }
+  if (((tipGap -= dt) > 0 && !urgent) || !p.alive) return;
   const now:Record<Tip, boolean> = {
-    attack: near(110) > 0,
+    attack: S.wave === 0 || near(110) > 0,
     grab: p.state === 'grab',
     rise: p.state === 'down' && p.hp > 0,
     ride: !!p.def.ride && !p.mount && hogs.some((h) => !h.rider && !h.dead && Math.abs(h.x - p.x) < 130),
-    barrel: cargo.some((c) => c.kind === 'barrel' && c.state === 'solid' && Math.abs(c.x - p.x) < 70),
+    barrel: save.tips.includes('attack') && S.wave > 0 && cargo.some((c) => c.kind === 'barrel' && c.state === 'solid' && Math.abs(c.x - p.x) < 70),
     nova: !S.shards && near(80) > 1 && p.hp > 30,
     magic: S.shards > 0 && foes.length > 1 && S.wave > 0,
     dash: S.lock === null && S.wave > 0,
     charge: S.wave > 1 && foes.length > 0 && near(130) === 0,
   };
-  const next = TIPS.find((id) => now[id] && !save.tips.includes(id)); if (!next) return;
+  const next = TIPS.find((id) => now[id] && !save.tips.includes(id) && (shownTips.get(id) ?? 0) < 2 && (!urgent || id === 'grab')); if (!next) return;
+  // Twice is enough for anyone who means to ignore it.
+  shownTips.set(next, (shownTips.get(next) ?? 0) + 1);
   tip = next; tipT = 4.5;
   $('tip').textContent = tipText(next, document.body.classList.contains('gamepad') ? 'pad' : document.body.classList.contains('touch') ? 'touch' : 'keys');
   $('tip').hidden = false;
 }
 
+// A foe that cannot find its way into view must not hold up the fight. After a while it is set down at the edge.
+function comeAlong(f: Fighter, dt: number) {
+  const seen = f.x > S.camX - 10 && f.x < S.camX + VW + 10;
+  f.awayT = seen || S.lock === null || !f.alive || f.state === 'bones' ? 0 : f.awayT + dt;
+  if (f.awayT < 8) return;
+  f.awayT = 0;
+  const x = f.x < S.camX ? leftEdge(20) : rightEdge(20);
+  f.y = clamp(f.y, TOP, BOT);
+  if (f.mount) { f.mount.x = x; f.mount.y = f.y; } else f.x = x;
+  f.entered = true;
+}
 // ------------------------------------------------------------------ spawning
 function spawn(kind: string, side: number): Fighter {
   const x = side > 0 ? S.camX + VW + 30 + rand(0, 30) : S.camX - 30 - rand(0, 30);
@@ -1888,6 +1920,7 @@ function spawn(kind: string, side: number): Fighter {
   }
   const f = new Fighter(kind, x, y, 1);
   f.ai = { cd: rand(0.4, 1.4), side: 0, reside: 0, hang: rand(0, 30), yoff: rand(-14, 14), back: 0 };
+  if (inPit()) { const { hp, power } = pitStrength(S.wave + 1); f.def = { ...f.def, hp: Math.round(f.def.hp * hp), power }; f.hp = f.def.hp; }
   f.face = -side;
   fighters.push(f);
   const d = deck();
@@ -2060,7 +2093,10 @@ $('back').addEventListener('click', () => { playSfx('ui_pause'); startQueued = n
 $('again').addEventListener('click', () => { unlock(); if (net.role === 'guest') gIn[7]++; else leaveClear(); });
 function leaveClear() { if (S.stage < STAGES.length - 1) nextStage(); else { toTitle(); showHeroes(true); } }
 $('cont').addEventListener('click', () => { unlock(); if (net.role === 'guest') gIn[7]++; else continueGame(); });
-$('pausebtn').addEventListener('click', togglePause);
+// iOS and Chrome send no click while another finger is down, so a touch pauses at once.
+let pausedAt = -1e9;
+$('pausebtn').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') { pausedAt = performance.now(); togglePause(); } });
+$('pausebtn').addEventListener('click', () => { if (performance.now() - pausedAt > 700) togglePause(); });
 // A guest cannot stop the host's game, but can still open the menu for sound or to leave.
 let guestMenu = false;
 function togglePause() {
@@ -2091,18 +2127,18 @@ $('resume').addEventListener('click', togglePause);
 confirmTwice('restart', () => startGame());
 confirmTwice('quit', () => { guestMenu = false; if (net.role === 'guest') quitNet(); else toTitle(); });
 $('leave').addEventListener('click', () => { if (net.role === 'guest') quitNet(); else toTitle(); });
-$('resumerun').addEventListener('click', () => { unlock(); startGame(record(STAGES[S.stage].id).checkpoint); });
+$('resumerun').addEventListener('click', () => { unlock(); startGame(record(ROADS[S.stage].id).checkpoint); });
 for (const id of ['upgrade', 'upgrade2']) $(id).addEventListener('click', () => { unlock(); playSfx('ui_select'); openForge(S.hero, () => { setLobbyHero(S.hero, levels(S.hero)); drawTitle(); }); });
 function drawTitle() {
   if (!window.loadError) startBtn.textContent = onCover() ? 'START GAME' : startQueued !== null && !castReady ? 'LOADING...' : 'FIGHT';
-  const { best, hero, rank, checkpoint } = record(STAGES[S.stage].id);
+  const { best, hero, rank, checkpoint, reached } = record(ROADS[S.stage].id);
   $('best').hidden = !best;
-  $('best').textContent = `BEST ${String(best).padStart(7, '0')} ${DEFS[hero]?.name?.toUpperCase() ?? ''}${rank ? ' · RANK ' + rank : ''}`;
+  $('best').textContent = ROADS[S.stage] === emberPit ? `BEST: ${reached} ${reached === 1 ? 'WAVE' : 'WAVES'} · ${String(best).padStart(7, '0')} ${DEFS[hero]?.name?.toUpperCase() ?? ''}` : `BEST ${String(best).padStart(7, '0')} ${DEFS[hero]?.name?.toUpperCase() ?? ''}${rank ? ' · RANK ' + rank : ''}`;
   $('resumerun').hidden = !checkpoint || net.role === 'guest';
-  $('resumerun').textContent = checkpoint >= STAGES[S.stage].waves.length - 1 ? 'CONTINUE: BOSS' : 'CONTINUE: FIGHT ' + (checkpoint + 1);
+  $('resumerun').textContent = checkpoint >= ROADS[S.stage].waves.length - 1 ? 'CONTINUE: BOSS' : 'CONTINUE: FIGHT ' + (checkpoint + 1);
   $('upgrade').textContent = save.renown ? `UPGRADES (${save.renown})` : 'UPGRADES';
 }
-$('stagepick').addEventListener('click', () => { unlock(); playSfx('ui_move'); pickStage((S.stage + 1) % STAGES.length); });
+$('stagepick').addEventListener('click', () => { unlock(); playSfx('ui_move'); pickStage((S.stage + 1) % ROADS.length); });
 function menuStep(side: number, row: number) {
   if (openMenu() === $('title') && side && !onCover()) pickHero(HEROES[(HEROES.indexOf(S.hero) + side + HEROES.length) % HEROES.length]);
   else moveCursor(row || side);
@@ -2153,13 +2189,15 @@ function clearWorld() {
 function startGame(from = 0) {
   if (!castReady) { startQueued = from; showHeroes(true); return; }
   playSfx('ui_start');
-  clearWorld(); loadStage(S.stage); from = Math.min(from, WAVES.length - 1); disarm(); clearInput();
+  clearWorld(); loadStage(S.stage); endTip();
+  if (inPit()) WAVES.splice(0, WAVES.length, pitWave(1));
+  from = Math.min(from, WAVES.length - 1); disarm(); clearInput();
   run = newRun(!from); carried = 0;
   // continue a short walk before the fight
   S.section = Math.max(0, stage.sections?.findIndex((s) => WAVES[from].at < s.to) ?? 0); S.dawn = false;
   let x = Math.max(from ? WAVES[from].at - 200 : 80, sectionStart());
   while ([...stage.pools, ...stage.vents].some((p) => Math.hypot((x - p.x) / (p.rx + 24), (186 - p.y) / (p.ry + 8)) < 1)) x -= 10;
-  Object.assign(S, { mode: 'play', camX: camClamp(x - VW * 0.42), lock: null, fade: 0, leave: 0, wave: from, queue: [], score: 0, lives: 2, shards: 1, boss: null, goT: 0, clearT: 0, time: 0, paused: false, magicT: 0, mark: null });
+  Object.assign(S, { mode: 'play', camX: camClamp(x - VW * 0.42), lock: null, fade: 0, leave: 0, wave: from, queue: [], score: 0, lives: 2, shards: 1, hits: 0, hitsT: 0, boss: null, goT: 0, clearT: 0, time: 0, paused: false, magicT: 0, mark: null });
   setScenery();
   heroes.length = 0; mate = null; benched = null; evq.length = 0; // ids keep counting, so a co-op guest never mistakes a new fighter for an old one
   player = addHero(S.hero, x, 186, levels(S.hero));
@@ -2196,13 +2234,13 @@ function enterSection(n: number) {
 // Heroes keep score, shards and lives, heal up and gain a spare life.
 function nextStage() {
   const old = mate;
-  clearWorld(); heroes.length = 0; mate = null;
+  clearWorld(); endTip(); heroes.length = 0; mate = null;
   pickStage(S.stage + 1); S.section = 0; S.dawn = false; loadStage(S.stage);
   run = newRun(); carried = S.score;
   Object.assign(S, { mode: 'play', camX: 0, lock: null, fade: 0, leave: 0, wave: 0, queue: [], boss: null, goT: 0, clearT: 0, mark: null, lives: Math.min(9, S.lives + 1), shards: Math.max(1, S.shards) });
   player = addHero(S.hero, 80, 186, levels(S.hero));
   benched = null;
-  if (old) mate = addHero(old.kind, 50, 200, old.levels);
+  if (old) joinMate(old.kind, old.levels);
   $('clear').hidden = true; $('bossbar').hidden = true;
   banner(stage.name, 2);
 }
@@ -2211,13 +2249,16 @@ function openingStage() {
   const saved = STAGES.map((s) => record(s.id).checkpoint > 0).lastIndexOf(true);
   return saved >= 0 ? saved : Math.max(0, STAGES.findIndex((s) => !record(s.id).best));
 }
+function joinMate(kind: string, own?: Levels) { mate = addHero(kind, player!.x - 30, 200, own); }
 function pickStage(n: number) {
   S.stage = n;
-  $('stagepick').textContent = `STAGE ${n + 1}: ${STAGES[n].name}`;
+  $('stagepick').textContent = ROADS[n] === emberPit ? `ENDLESS: ${emberPit.name}` : `STAGE ${n + 1}: ${STAGES[n].name}`;
   drawTitle();
 }
-function continueGame() { benched = null; run.full = false; S.lives = 2; S.score = carried = 0; $('over').hidden = true; S.mode = 'play'; for (const h of heroes) { h.out = false; respawn(h); } }
-function toTitle() { tip = null; $('tip').hidden = true; clearWorld(); disarm(); showHeroes(!!net.role); Object.assign(S, { paused: false, boss: null, mark: null, lock: null, camX: 0, section: 0, dawn: false, fade: 0, leave: 0 }); setScenery(); $('msg').hidden = true; heroes.length = 0; player = null; mate = null; S.mode = 'title'; $('title').hidden = false; $('clear').hidden = true; $('over').hidden = true; $('bossbar').hidden = true; }
+function continueGame() {
+  if (inPit()) { const old = mate; startGame(); if (old) joinMate(old.kind, old.levels); return; }
+  benched = null; run.full = false; S.lives = 2; S.score = carried = 0; $('over').hidden = true; S.mode = 'play'; for (const h of heroes) { h.out = false; respawn(h); } }
+function toTitle() { endTip(); clearWorld(); disarm(); showHeroes(!!net.role); Object.assign(S, { paused: false, boss: null, mark: null, lock: null, camX: 0, section: 0, dawn: false, fade: 0, leave: 0 }); setScenery(); $('msg').hidden = true; heroes.length = 0; player = null; mate = null; S.mode = 'title'; $('title').hidden = false; $('clear').hidden = true; $('over').hidden = true; $('bossbar').hidden = true; }
 function respawn(h: Fighter) {
   h.hp = h.def.hp; h.state = 'jump'; h.z = 90; h.vz = 0; h.vx = 0; h.jatk = true; h.atkTag = null; h.tag = ''; h.play('fall');
   h.spr.visible = true; h.inv = 2.5; h.gone = false; h.x = clamp(h.x, leftEdge(30), rightEdge(30));
@@ -2258,6 +2299,7 @@ function update(dt: number) {
     status(f, dt);
     if (frozen && f.team === 1 && f.state !== 'down') continue;
     if (f.stunT > 0 && f.z === 0 && !['down', 'getup', 'dead', 'held'].includes(f.state)) continue;   // paralysed: stands there and takes it
+    if (f.team === 1) comeAlong(f, dt);
     f.update(dt * (f.slowT > 0 ? (f.def.boss ? 0.75 : 0.5) : 1));
   }
   for (const h of hogs) if (!(frozen && h.team === 1)) h.update(dt);
@@ -2286,6 +2328,13 @@ function update(dt: number) {
     // a heavy released before full charge is weaker, a full one hits much harder
     if (a instanceof Fighter && a.atkTag === 'heavy' && a.team === 0) data = { ...data, dmg: Math.round(data.dmg * (a.charged ? 1.6 : 0.7)), big: a.charged ? 1 : 0 };
     for (const t of fighters) {
+      // One swing per fall reaches a foe on the ground, at half strength. He still gets up.
+      if (a instanceof Fighter && a.hero && a.state === 'atk' && t.team === 1 && t.state === 'down' && t.bounce && t.z === 0 && t.hp > 0 && !t.stomped && !t.def.boss
+        && Math.abs(t.y - a.y) <= DEPTH && (t.x - a.x) * a.face > -8 && Math.abs(t.x - a.x) < 56) {
+        const dmg = Math.round(data.dmg * a.power * 0.5);
+        t.stomped = true; t.hp = Math.max(0, t.hp - dmg); addHit(true); S.score += Math.round(dmg * 10 * streak());
+        impact(t, a, t.x, t.y - 8, a.face, false, false);
+      }
       if (t.team === a.team || !t.hittable || a.hitSet.has(t) || (a instanceof Hog && t === a.rider)) continue;
       const depth = a.state === 'bdash' || a.state === 'charge' ? CHARGE_DEPTH : DEPTH + (t.def.boss || (a instanceof Fighter && a.def.boss) ? 4 : 0);
       if (Math.abs(t.y - a.y) > depth) continue;
@@ -2352,7 +2401,7 @@ function update(dt: number) {
     if (!f.gone) continue;
     if (f.hero) {
       f.gone = false;
-      if (f.out) continue;
+      if (f.out) { f.spr.visible = false; continue; }
       f.t = 0;
       run.falls++;
       if (S.lives > 0) { S.lives--; respawn(f); }
@@ -2374,7 +2423,7 @@ function update(dt: number) {
     const lead = awake.length ? awake.reduce((a, h) => a + h.x, 0) / awake.length : player.x;
     const target = camClamp(lead - VW * (awake.length > 1 ? 0.5 : 0.42));
     // A boss waits for the camera, so that the whole arena is in view.
-    if (S.lock === null && w && up.some((h) => h.x >= w.at) && (!(w.boss || w.intro) || S.camX > target - 2)) {
+    if (S.lock === null && w && up.some((h) => h.x >= w.at) && !(inPit() && S.goT > 0) && (!(w.boss || w.intro) || S.camX > target - 2)) {
       S.lock = S.camX; S.queue = muster(w);
       const intro = w.boss ? stage.bossIntro : w.intro;
       if (intro) banner(intro, 2);
@@ -2387,7 +2436,7 @@ function update(dt: number) {
       for (const q of S.queue) {
         if (q.done) continue;
         q.t -= dt;
-        if (q.t > 0 || active >= w.maxActive + (heroes.length > 1 ? 1 : 0)) continue;
+        if (q.t > 0 || active >= w.maxActive + (heroes.length > 1 ? 1 : 0) + (busier(w) ? 1 : 0)) continue;
         if (q.solo && active) break;
         q.done = true;
         spawn(q.k, q.side);
@@ -2401,7 +2450,8 @@ function update(dt: number) {
         if (w.boss) { S.mode = 'clear'; S.clearT = 0; banner('STAGE CLEAR', 99); showResult(); }
         else if (!section()?.lift) { S.goT = 3; sfx('go'); }
         S.wave++;
-        if (S.mode === 'play') { reachFight(save, record(stage.id), S.wave); writeSave(); }
+        if (inPit()) pitCleared(S.wave);
+        else if (S.mode === 'play') { reachFight(save, record(stage.id), S.wave); writeSave(); }
       }
     } else {
       if (target > S.camX) S.camX += Math.min(target - S.camX, Math.max(140, ...awake.map((h) => Math.abs(h.vx) * 1.2)) * dt); // keeps up with a runner
@@ -2422,23 +2472,44 @@ function update(dt: number) {
   if (S.goT > 0) S.goT -= dt;
   updateFx(dt);
 }
+// From the fourth fight on foes arrive faster, and one more of them at once.
+const busier = (w: Wave) => S.wave > 2 && !w.boss && !w.intro;
 // Two heroes meet half as many foes again, and tougher bosses. Foes keep their health, so blows feel the same.
 function muster(w: Wave) {
-  const queue: GameState['queue'] = [];
+  const queue: GameState['queue'] = [], late = busier(w);
   let extra = heroes.length > 1 && !w.boss ? Math.ceil(w.spawn.length / 2) : 0;
   for (const [k, side, t, solo] of w.spawn) {
-    queue.push({ k, side, t, solo });
-    if (extra > 0 && k !== 'rider' && !solo) { extra--; queue.push({ k, side: w.flank ? -side : side, t: t + 1.2 }); }
+    queue.push({ k, side, t: late ? t / 2 : t, solo });
+    if (extra > 0 && k !== 'rider' && !solo && !DEFS[k].boss) { extra--; queue.push({ k, side: w.flank ? -side : side, t: (late ? t / 2 : t) + 1.2 }); }
   }
   return queue;
 }
 const DUO_BOSS: Record<string, number> = { warlord: 1.5, brack: 1.35, grell: 1.25 };
 // Called whenever a boss appears or a partner comes or goes. Keeps the share of health he has left.
 function scaleBoss(f: Fighter) {
-  const hp = Math.round(DEFS[f.kind].hp * (heroes.length > 1 ? DUO_BOSS[f.kind] ?? 1.4 : 1));
+  const hp = Math.round(DEFS[f.kind].hp * (inPit() ? pitStrength(S.wave + 1).hp : 1) * (heroes.length > 1 ? DUO_BOSS[f.kind] ?? 1.4 : 1));
   f.hp *= hp / f.def.hp; f.def = { ...f.def, hp };
 }
+// Between waves the pit gives something back: a shard every time, meat every third, and a life for a champion.
+function pitCleared(n: number) {
+  WAVES.push(pitWave(n + 1));
+  const x = S.camX + (VW - thumbs) / 2, rec = record(emberPit.id);
+  dropItem('shard', x, 186);
+  if (n % 3 === 0) {
+    dropItem('meat', x + 40, 200); save.renown++;
+    const fresh = containers(stage.cargo);
+    cargo.forEach((p, i) => { if (p.state === 'broken') Object.assign(p, fresh[i]); });
+  }
+  if (n % BOSS_EVERY === 0) S.lives = Math.min(9, S.lives + 1);
+  rec.reached = Math.max(rec.reached, n); pitScore();
+}
+function pitScore() {
+  const rec = record(emberPit.id);
+  if (S.score > rec.best) { rec.best = S.score; rec.hero = player!.kind; }
+  writeSave();
+}
 function showResult() {
+  endTip();
   // Two heroes share the damage, so co-op is not ranked harder than playing alone.
   const shared = { ...run, taken: run.taken / Math.max(1, heroes.length), falls: run.falls / Math.max(1, heroes.length) };
   const { rank, renown, newBest } = result = finishStage(save, record(stage.id), shared, stage.par, S.score - carried, player!.kind);
@@ -2528,7 +2599,7 @@ function drawOver(dt: number) {
     if (f.warn > 0) {
       const y = top - 20, hot = Math.floor(S.time * 12) % 2;
       over.rect(x - 4, y - 1, 8, 19).fill(0x160a12);
-      over.rect(x - 3, y, 6, 11).rect(x - 3, y + 13, 6, 4).fill(hot ? 0xffffff : 0xff4a2a);
+      over.rect(x - 3, y, 6, 11).rect(x - 3, y + 13, 6, 4).fill(hot ? 0xffffff : 0xffd23a);
     }
   }
 }
@@ -2580,7 +2651,8 @@ function render(dt: number) {
     if (S.hits >= 3) setText('hits', `${S.hits} HITS${streak() > 1 ? ' x' + streak() : ''}`);
     const sh = $('shards'); if (sh.dataset.n !== String(S.shards)) { sh.dataset.n = String(S.shards); sh.innerHTML = '<i class="on"></i>'.repeat(S.shards) + '<i></i>'.repeat(4 - S.shards); }
     $('bMagic').classList.toggle('ready', S.shards > 0);
-    $('go').hidden = !(S.goT > 0 && Math.floor(S.time * 3) % 2 === 0);
+    $('bMagic').classList.toggle('nova', !S.shards && S.mode === 'play' && !net.role?.startsWith('g') && player.novaHits());
+    $('go').hidden = !(S.goT > 0 && !inPit() && Math.floor(S.time * 3) % 2 === 0);
   }
   if (S.boss) { $('bosshp').style.width = (100 * S.boss.hp) / S.boss.def.hp + '%'; $('bossbar').classList.toggle('plated', S.boss.plated); }
   else if (S.mode === 'play' || S.mode === 'clear') $('bossbar').hidden = true;
@@ -2591,6 +2663,7 @@ let acc = 0;
 const reported = new Set<string>();
 app.ticker.add((tk) => {
   try { frame(tk); } catch (e) {
+    acc = 0;
     if (reported.has(String(e))) return;
     reported.add(String(e));
     setTimeout(() => { throw e; });
@@ -2660,13 +2733,23 @@ function dropMate(m: Fighter) {
   // The one who stayed may already be down.
   if (S.mode === 'play' && heroes.every((h) => h.out)) gameOver();
 }
-function gameOver() { S.mode = 'over'; sfx('over'); $('over').hidden = false; }
-// host, every tick: the guest drops in, plays, or leaves
-function hostNet() {
-  // One seat: whoever holds it keeps it, and the game leaves the open list.
+function gameOver() {
+  S.mode = 'over'; endTip(); sfx('over'); $('over').hidden = false; stageText();
+  if (!inPit()) return;
+  pitScore();
+  const held = S.wave, best = record(emberPit.id).reached;
+  $('overtext').textContent = `You held ${held} ${held === 1 ? 'wave' : 'waves'}. Your best is ${best}.`;
+}
+// One seat: whoever holds it keeps it, and the game is off the open list while it is taken.
+function seated() {
   const joined = netPeers().filter((p) => p.presence && p.presence.j && Array.isArray(p.presence.i));
   const gp = joined.find((p) => p.peer === seat) ?? joined[0];
   seat = gp?.peer ?? null; advertise(!gp, S.hero);
+  return gp;
+}
+// host, every tick: the guest drops in, plays, or leaves
+function hostNet() {
+  const gp = seated();
   if (!gp) { if (mate) dropMate(mate); return; }
   const i = gp.presence.i!.map((v) => Number(v) || 0);
   if (!mate) {
@@ -2697,10 +2780,11 @@ let sendT = 0, snapN = 0;
 function hostSend(dt: number) {
   sendT -= dt; if (sendT > 0) return;
   sendT = S.mode === 'play' ? 0.05 : 0.25;
+  seated();
   const m = S.mark;
   netSend({ s: {
     cargo: packCargo(cargo),
-    st: STAGES.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir, r1(a.left)]), vt: forgeVents.map((v) => r1(v.t * 10)),
+    st: ROADS.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir, r1(a.left)]), vt: forgeVents.map((v) => r1(v.t * 10)),
     se: S.section, dw: S.dawn ? 1 : 0, rg: S.rings.map((r) => [r1(r.x), r1(r.y), r1(r.t * 100)]), pr: fighters.filter((f) => f.state === 'chant' && f.prayer).map((f) => [f.id, f.prayer!.id]),
     n: ++snapN, c: r1(S.camX), m: MODES.indexOf(S.mode), sc: S.score, l: S.lives, sh: S.shards, go: S.goT > 0 ? 1 : 0, pz: S.paused ? 1 : 0, w: VW,
     b: S.boss ? S.boss.id : 0,
@@ -2737,22 +2821,23 @@ function guestReset() {
   player = null; mate = null; S.boss = null; S.mark = null; arrows.length = 0;
 }
 // The guest shares the host's rank and is paid the same renown for it.
-function guestResult(rs: Snapshot['rs']) {
+function guestResult(rs: Snapshot['rs'], played: boolean) {
   const [rank, sec, falls, renown] = rs ?? ['', 0, 0, 0];
-  $('rank').textContent = rank; $('stats').textContent = rs ? timeAndFalls(sec, falls) : ''; $('earned').textContent = rs ? `+${renown} RENOWN` : '';
-  if (renown) { save.renown += Math.min(6, renown); writeSave(); drawTitle(); }
+  $('rank').textContent = rank; $('stats').textContent = rs ? timeAndFalls(sec, falls) : ''; $('earned').textContent = rs && played ? `+${renown} RENOWN` : '';
+  if (renown && played) { save.renown += Math.min(6, renown); writeSave(); drawTitle(); }
 }
 function guestApply(s: Snapshot) {
   if (s.n === gN) return; gN = s.n;
-  if (s.st !== STAGES.indexOf(stage) && STAGES[s.st]) { guestReset(); S.section = s.se; S.dawn = !!s.dw; loadStage(s.st); setScenery(); }
+  if (s.st !== ROADS.indexOf(stage) && ROADS[s.st]) { guestReset(); S.section = s.se; S.dawn = !!s.dw; loadStage(s.st); setScenery(); }
   if (s.se !== S.section || !!s.dw !== S.dawn) { if (s.se !== S.section) S.fade = 1; S.section = s.se; S.dawn = !!s.dw; setScenery(); S.camX = camClamp(s.c + (s.w - VW) / 2); }
   if (s.n < 3 || gMode !== s.m) {
     // the host changed screens
     if (s.m === 0 || gMode === 0 || gMode === -1) guestReset();
+    const played = gMode === 1; // only someone who was in the fight is paid for it
     gMode = s.m; S.mode = MODES[s.m] || 'title';
     $('title').hidden = S.mode !== 'title'; $('over').hidden = S.mode !== 'over'; $('clear').hidden = S.mode !== 'clear';
     if (S.mode !== 'play') guestMenu = false;
-    if (S.mode === 'clear') { guestResult(s.rs); $('finalscore').textContent = String(s.sc).padStart(7, '0'); $('msg').hidden = true; }
+    if (S.mode === 'clear') { guestResult(s.rs, played); $('finalscore').textContent = String(s.sc).padStart(7, '0'); $('msg').hidden = true; }
     if (S.mode !== 'play') $('bossbar').hidden = true;
     refreshNetUi();
   }
@@ -2828,6 +2913,8 @@ function guestFrame(dt: number) {
   for (const a of arrows) { a.x += a.dir * ARROW.speed * dt; a.left -= ARROW.speed * dt; }
   // A narrower screen follows its own hero around the part the host sees.
   if (hostView && player && VW < hostView.w) S.camT = clamp(player.x - VW / 2, hostView.c, hostView.c + hostView.w - VW);
+  // The same strip is kept clear of the buttons on this phone.
+  if (thumbs && player && S.camT !== undefined) S.camT = Math.max(S.camT, player.x - (VW - thumbs - 18));
   if (S.camT !== undefined) S.camX += (camClamp(S.camT) - S.camX) * Math.min(1, dt * 14);
   updateFx(dt);
 }

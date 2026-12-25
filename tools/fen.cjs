@@ -23,7 +23,7 @@ assert.equal(await p.isVisible('#stagepick'),false);
 // The cover opens on the stage with a saved fight, so CONTINUE is there after a reload.
 assert.equal(await p.textContent('#resumerun'),'CONTINUE: FIGHT 4');
 await p.click('#start');
-for(const stage of ['STAGE 3: THE EMBERWORKS','STAGE 1: THE ASHEN ROAD','STAGE 2: THE DROWNED FEN']){
+for(const stage of ['STAGE 3: THE EMBERWORKS','STAGE 4: CINDER KEEP','ENDLESS: THE EMBER PIT','STAGE 1: THE ASHEN ROAD','STAGE 2: THE DROWNED FEN']){
   for(let i=0;i<9&&!await p.evaluate(()=>document.querySelector('.cur')?.id==='stagepick');i++)await p.keyboard.press('ArrowDown');
   await p.keyboard.press('Enter');
   assert.equal(await p.textContent('#stagepick'),stage);

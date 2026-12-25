@@ -58,11 +58,14 @@ body.touch.playing #pad{display:block}
 #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(244,230,204,.3);border:2px solid rgba(244,230,204,.55);transform:translate(-50%,-50%)}
 #btns{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:190px;height:170px;pointer-events:auto;touch-action:none}
 #btns::before{content:'';position:absolute;inset:-34px -14px -16px -34px}
+#stickzone{z-index:1}
 #btns button{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid rgba(0,0,0,.6);font:inherit;font-size:9px;color:#1a0a08;box-shadow:0 4px 0 rgba(0,0,0,.45);opacity:.82}
 #btns button.down{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.45);opacity:1}
 #bAtk{right:6px;bottom:28px;width:78px;height:78px;background:#ff8a3a}
 #bJump{right:94px;bottom:0;width:64px;height:64px;background:#7ac8e8}
-#bMagic{right:92px;bottom:88px;width:56px;height:56px;background:#6a4a5a;color:#d8c8c0!important;font-size:7px!important}
+#bMagic{right:92px;bottom:88px;width:58px;height:58px;background:#6a4a5a;color:#f0e2da!important;font-size:11px!important}
+#bMagic.nova{background:#7a2230;border-color:#ff5a4a!important;opacity:1!important}
+#btns button{font-size:12px!important}
 #bMagic.ready{background:#ffd25a;color:#1a0a08!important}
 /* landscape phone: pad floats over the game, so make it lighter */
 body:not(.portrait) #stickbase{top:auto;bottom:28px;margin:0;left:max(24px,env(safe-area-inset-left))}
@@ -83,6 +86,9 @@ body.touch.portrait.roomy #plate{transform:translateY(var(--up)) scale(1.35);tra
 body.touch.portrait.roomy #p2{transform:translateY(var(--up)) scale(1.35);transform-origin:0 0;left:148px;top:0}
 body.touch.portrait.roomy #score,body.touch.portrait.roomy #pausebtn{transform:translateY(var(--up)) scale(1.35);transform-origin:100% 0;top:0}
 body.touch.portrait.roomy #score{right:28px;top:4px}
+/* the picture is small on an upright phone, so its text is set larger */
+body.portrait #tip{font-size:7.4px}body.portrait #bossname{font-size:7px}
+body.portrait .ov p,body.portrait #stats,body.portrait #earned,body.portrait .vol,body.portrait .ov .alt{font-size:7.4px}
 #hud{font-variant-numeric:tabular-nums;text-transform:uppercase;filter:drop-shadow(0 1px 0 #190d22)}
 #lives:before{width:9px;height:8px;background-size:100% 100%}
 body.touch.playing.paused #pad,body.paused #tip,body.paused #msg{display:none}
@@ -94,7 +100,7 @@ button.alt.sel{border-color:var(--gold);color:var(--gold)}
 .row{display:flex;gap:6px;justify-content:center}
 #restart,#quit{width:76px}
 .vol{display:flex;align-items:center;gap:6px;font-size:6px}
-.vol>span:first-child{width:36px;text-align:left}
+.vol>span:first-child{width:44px;text-align:left}
 .vol .alt{width:26px;padding:0}
 .bars{display:flex;gap:2px}
 .bars i{width:8px;height:10px;background:#3a2620;border:1px solid #000}
@@ -139,13 +145,13 @@ body.portrait .ov :is(button.alt,.big){min-height:36px}
 .hero b{font-size:calc(11*var(--u));font-weight:400;text-shadow:1px 1px #190e22}
 .hero.sel b{color:var(--gold)}
 /* Stack descriptions so the longest always reserves its space. */
-#specialty{display:grid;color:#ffdc95;font-size:calc(6.2*var(--u));line-height:1.8;text-shadow:1px 1px #130a1a}
+#specialty{display:grid;color:#ffdc95;font-size:calc(6.9*var(--u));line-height:1.8;text-shadow:1px 1px #130a1a}
 #specialty span{grid-area:1/1;visibility:hidden}
 #specialty .sel{visibility:visible}
 .keys,.pkeys,.tkeys{font-size:calc(5.6*var(--u));line-height:1.8;color:#d9bab2}
 .keys kbd{font:inherit;color:#ffdd92}
 .pkeys,.tkeys,body.touch .keys,body.gamepad .keys,body.gamepad .tkeys{display:none}
-body.touch:not(.gamepad) .tkeys,body.gamepad .pkeys{display:block}
+body.gamepad .pkeys{display:block}
 button.net{margin:0 .3em;padding:0 1em;min-height:calc(32*var(--u));font-size:calc(8*var(--u))!important;background:#3a2440;border:1px solid #7a5a8a}
 #netmsg{margin-top:.6em;font-size:calc(5.6*var(--u));line-height:1.6;color:#d9bab2}
 #forge{justify-content:center;gap:calc(16*var(--u))}

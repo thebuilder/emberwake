@@ -380,7 +380,7 @@ const result=await p.evaluate(()=>{
  defeat(live()[0]);g.sim(.1)
  test(g.S.wave===3&&g.S.lock===null,'rider clear')
  // Fill the later fights to the cap, then clear each group and reach the gate.
- for(const [x,cap,total] of [[1500,2,4],[1910,3,6]]){
+ for(const [x,cap,total] of [[1500,3,4],[1910,4,6]]){
    g.start();g.warp(x);g.god();g.sim(9)
    test(live().length===cap,'enemy cap at '+x)
    live().forEach(defeat);g.sim(.1)
