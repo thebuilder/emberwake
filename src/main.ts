@@ -296,6 +296,7 @@ function syncShadow(actor: Fighter|Hog) {
 // ------------------------------------------------------------------ fighters
 let atkSerial = 0;
 const PLATE_OPEN = 6; // seconds Grell's plate stays cracked
+const SHIELD_OPEN = 1.6; // seconds a shield stays down once beaten aside
 const CHARGE_FULL = 0.55; // seconds of holding for a full-power heavy
 const FREE = ['idle', 'walk'];
 export class Fighter {
@@ -310,6 +311,7 @@ export class Fighter {
   hitMemory=0;
   juggle:number; pullT:number; pullX:number; pullY:number;
   crack=0; // seconds until the plate closes again
+  dents=0; // blows the plate has shrugged off since it last cracked
   open:number; warn:number; tell:number; stagger:number; next!:string; teleT!:number; skidT!:number;
   levels?:Levels; // a hero's upgrades, kept for the next stage
   intent:Intent; step:number; buffer:boolean; comboLimit:number;
@@ -418,7 +420,7 @@ export class Fighter {
   releaseGrab(push = 0) {
     const e = this.held; if (!e) return;
     this.held = null;
-    if (e.state === 'held') { e.state = 'hurt'; e.t = 0; e.heldBy = null; e.vx = this.face * push; e.play('hurt'); }
+    if (e.state === 'held') { e.state = 'hurt'; e.t = 0; e.heldBy = null; e.vx = this.face * push; e.play('hurt'); if (e.def.shield) e.open = SHIELD_OPEN; }
   }
   takeHit(att: Attacker, data: Damage, cx: number, cy: number) {
     const through = data.big || data.pierce;
@@ -427,8 +429,8 @@ export class Fighter {
       if (att instanceof Fighter) { att.hs = 0.07; if (att.state === 'atk') att.vx = -att.face * 90; }
       return;
     }
-    if (this.def.shield && through) this.open = 2.2;
-    if (data.crack && this.plated) { this.crack = PLATE_OPEN; S.mark = null; this.recover(1.2); debris(this.x, this.y - 40, 14, 0xffb060); sfx('clang'); shake(6); }
+    if (this.def.shield && (through || this.open <= 0)) this.open = SHIELD_OPEN;
+    if (data.crack && this.plated) { this.crack = PLATE_OPEN; this.dents = 0; S.mark = null; this.recover(1.2); debris(this.x, this.y - 40, 14, 0xffb060); sfx('clang'); shake(6); }
     const stone = this.armorT > 0;
     const raw = data.dmg * (att instanceof Fighter ? att.power : 1) * (this.plated ? 0.25 : 1);
     const dmg = stone ? Math.ceil(raw * 0.5) : raw;
@@ -448,7 +450,11 @@ export class Fighter {
       // open: those hits fill his stagger meter four times faster, and a full meter floors him.
       const open = this.open > 0;
       // In the saddle only heavy blows, plunges and barrels shake him loose.
-      if (this.plated) { impact(this, att, cx, cy, dir, false, false); sfx('clang'); return; }
+      if (this.plated) {
+        impact(this, att, cx, cy, dir, false, false); sfx('clang');
+        if (++this.dents % 14 === 5) banner('BURST A VENT UNDER HIM', 2.2);
+        return;
+      }
       this.stagger += this.mount ? dmg * (data.down ? 1.3 : open ? 1 : 0.4) : dmg * (open ? 2 : 0.5) * (data.big ? 1.5 : 1);
       const fall = this.stagger >= (this.def.boss.stagger ?? 55) && (!!this.mount || this.z < 4);
       impact(this, att, cx, cy, dir, fall, fall && big);
@@ -509,7 +515,8 @@ export class Fighter {
     if (this.flashT > 0) this.flashT -= dt;
     if (this.hs > 0) { this.hs -= dt; return; }
     this.t += dt; this.inv = Math.max(0, this.inv - dt); this.dashCd = Math.max(0, this.dashCd - dt);
-    if (this.open > 0) this.open -= dt;
+    // A shield bearer's time runs once he is back on his feet.
+    if (this.open > 0 && !(this.def.shield && ['down', 'getup', 'held'].includes(this.state))) this.open -= dt;
     if (this.crack > 0) this.crack -= dt;
     if (this.stun && (this.hitMemory -= dt) <= 0) this.stun = 0;
     if (this.tell > 0 && this.state === 'atk') {
@@ -564,7 +571,8 @@ export class Fighter {
           // Preserve phase when changing direction or pace in motion.
           if(this.tag==='idle')this.phase=sprint ? 1/count : 0;
           const travel=dx ? (Math.round(this.x)-Math.round(prevX))*this.face : dy;
-          this.phase=((this.phase||0)+travel/stride+1)%1;
+          // A narrowing view can push a walker back several strides in one step.
+          this.phase=(((this.phase||0)+travel/stride)%1+1)%1;
           // Keep half-frame ties consistent after accumulating fractional strides.
           this.show(gait,(gait==='walk'||sprint)?Math.round(this.phase*count+1e-9)%count:Math.floor(this.phase*count));
         } else if (moving || this.tag !== 'land' || this.animDone) {
@@ -860,7 +868,7 @@ export class Fighter {
   // ---- boss helpers
   recover(sec: number) { this.state = 'bskid'; this.t = 0; this.skidT = sec; this.open = sec; this.atkTag = null; this.warn = 0; this.tag = ''; this.play('hurt'); this.spr.gotoAndStop(1); }
   telegraph(next: string, sec: number, target: Fighter) {
-    this.state = 'btele'; this.t = 0; this.next = next; this.teleT = sec * (this.enraged ? 0.75 : 1); this.atkTag = null; this.vx = this.vy = 0;
+    this.state = 'btele'; this.t = 0; this.next = next; this.teleT = sec * (this.enraged ? 0.75 : 1); this.atkTag = null; this.vx = this.vy = 0; this.open = 0;
     this.face = Math.sign(target.x - this.x) || this.face; this.tx = target.x; this.ty = target.y;
     this.tag = ''; this.play('charge', true); sfx('warn');
     if (next === 'slam') S.mark = { kind: 'ring', x: clamp(this.x + this.face * 48, S.camX + 30, S.camX + VW - 30), y: this.y, rx: 72, t: 0 };
@@ -930,7 +938,7 @@ export class Fighter {
       : this.stunT > 0 ? (Math.floor(S.time * 18) % 2 ? 0xbfe6ff : 0x7aa8ff) : this.hexT > 0 ? 0xc79aff : this.slowT > 0 ? 0xb8a0e8 : this.armorT > 0 ? (this.armorT < 1.2 && Math.floor(S.time * 10) % 2 ? 0xffffff : 0xd0b890) : this.crack > 0 ? (this.crack < 1.5 && Math.floor(S.time * 10) % 2 ? this.def.tint! : 0xb9b2c4) : this.def.plate && this.enraged ? 0xb9b2c4 : this.def.tint ?? 0xffffff;
     if (this.stunT > 0 && this.z === 0) s.x += Math.floor(S.time * 30) % 2 ? 1 : -1;
     const gl = this.glow;
-    const warn = this.warn > 0 && this.flashT <= 0.04, rage = (this.enraged || this.plated) && this.alive && !warn && this.flashT <= 0.04;
+    const warn = this.warn > 0 && this.flashT <= 0.04, rage = (this.def.plate ? this.plated : this.enraged) && this.alive && !warn && this.flashT <= 0.04;
     gl.visible = s.visible && (this.flashT > 0.04 || ch || warn || rage);
     if (gl.visible) {
       gl.texture = s.texture; gl.anchor.copyFrom(s.anchor); gl.x = s.x; gl.y = s.y; gl.scale.copyFrom(s.scale); gl.zIndex = s.zIndex + 0.01;
@@ -1349,7 +1357,7 @@ function status(f: Fighter, dt: number) {
     f.hexT -= dt; f.hexTick -= dt;
     if (f.hexTick <= 0 && f.alive && f.state !== 'dead') {
       f.hexTick = 0.5;
-      const d = Math.max(1, Math.round(f.hexDps * 0.5)), c = f.hexBy;
+      const d = Math.max(1, Math.round(f.hexDps * (f.plated ? 0.125 : 0.5))), c = f.hexBy;
       f.hp = Math.max(0, f.hp - d); S.score += d * 10; f.flashT = Math.max(f.flashT, 0.05);
       spark(f.x + rand(-6, 6), f.y - f.z - rand(14, 30), rand(-10, 10), -40, 0xc79aff, 0.4, 2);
       if (c && c.alive && !c.out && c.hp > 0) c.hp = Math.min(c.def.hp, c.hp + 1);
@@ -1488,7 +1496,7 @@ function think(f: Fighter, dt: number) {
   I.my = Math.abs(dy) > 2 ? Math.sign(dy) * 0.8 : 0;
   I.face = Math.sign(dxp) || f.face;
   // A shield bearer turns slowly, so getting behind him is worth something.
-  if (f.def.shield) { ai.turn = I.face === f.face ? 0 : (ai.turn ?? 0) + dt; if (ai.turn < 0.5) { I.face = f.face; I.mx *= 0.3; if (ai.turn) return; } }
+  if (f.def.shield) { ai.turn = I.face === f.face ? 0 : (ai.turn ?? 0) + dt; if (ai.turn && ai.turn < 0.5) { I.face = f.face; I.mx *= 0.3; return; } }
   if (ai.back > 0) { ai.back -= dt; I.mx = -Math.sign(dxp) * 0.7; return; }
   const cfg = f.def.ai;
   // Run only across a long gap, then return to walking speed before combat.
@@ -1811,7 +1819,8 @@ function startGame(from = 0) {
   clearWorld(); loadStage(S.stage); disarm(); clearInput();
   run = newRun(!from); carried = 0;
   // continue a short walk before the fight
-  const x = from ? WAVES[from].at - 200 : 80;
+  let x = from ? WAVES[from].at - 200 : 80;
+  while ([...stage.pools, ...stage.vents].some((p) => Math.hypot((x - p.x) / (p.rx + 24), (186 - p.y) / (p.ry + 8)) < 1)) x -= 10;
   Object.assign(S, { mode: 'play', camX: clamp(x - VW * 0.42, 0, STAGE - VW), lock: null, wave: from, queue: [], score: 0, lives: 2, shards: 1, boss: null, goT: 0, clearT: 0, time: 0, paused: false, magicT: 0, mark: null });
   heroes.length = 0; mate = null; evq.length = 0; // ids keep counting, so a co-op guest never mistakes a new fighter for an old one
   player = addHero(S.hero, x, 186, levels(S.hero));
@@ -1991,7 +2000,10 @@ function update(dt: number) {
   if (player && S.mode === 'play') {
     const w = WAVES[S.wave];
     // Zero is a valid camera lock on the opening stretch.
-    if (S.lock === null && w && up.some((h) => h.x >= w.at)) {
+    const lead = up.length ? up.reduce((a, h) => a + h.x, 0) / up.length : player.x;
+    const target = clamp(lead - VW * (up.length > 1 ? 0.5 : 0.42), 0, STAGE - VW);
+    // A boss waits for the camera, so that the whole arena is in view.
+    if (S.lock === null && w && up.some((h) => h.x >= w.at) && (!w.boss || S.camX > target - 2)) {
       S.lock = Math.min(S.camX, STAGE - VW); S.queue = w.spawn.map(([k, side, t, solo]) => ({ k, side, t, solo }));
       if (w.boss) banner(stage.bossIntro, 2);
     }
@@ -2020,8 +2032,6 @@ function update(dt: number) {
         if (S.mode === 'play') { reachFight(save, record(stage.id), S.wave); writeSave(); }
       }
     } else {
-      const lead = up.length ? up.reduce((a, h) => a + h.x, 0) / up.length : player.x;
-      const target = clamp(lead - VW * (up.length > 1 ? 0.5 : 0.42), 0, STAGE - VW);
       if (target > S.camX) S.camX += Math.min(target - S.camX, 140 * dt);
     }
     if (S.boss && !S.boss.alive && S.mode === 'play') {
@@ -2126,7 +2136,7 @@ function render(dt: number) {
     $('bMagic').classList.toggle('ready', S.shards > 0);
     $('go').hidden = !(S.goT > 0 && Math.floor(S.time * 3) % 2 === 0);
   }
-  if (S.boss) $('bosshp').style.width = (100 * S.boss.hp) / S.boss.def.hp + '%';
+  if (S.boss) { $('bosshp').style.width = (100 * S.boss.hp) / S.boss.def.hp + '%'; $('bossbar').classList.toggle('plated', S.boss.plated); }
   else if (S.mode === 'play' || S.mode === 'clear') $('bossbar').hidden = true;
 }
 
