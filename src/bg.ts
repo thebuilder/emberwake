@@ -138,27 +138,6 @@ export const grateTex=(rx:number,ry:number)=>canvas(rx*2+6,ry*2+6,(x,y)=>{
   if(r>=.88)return dy<0 ? '#3a2834' : '#8a6a68';
   return (x+Math.floor(y/2))%7<3 ? '#5a4650' : y%6===0 ? '#4a3642' : '#1c0a10';
 });
-// Black water with a broken bank and a few lines of moonlight.
-export function poolTex(rx:number,ry:number) {
-  const c=document.createElement('canvas'), w=rx*2+10, h=ry*2+8;
-  c.width=w;c.height=h;
-  const g=c.getContext('2d')!;
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const dx=(x+.5-w/2), dy=(y+.5-h/2);
-    const wobble=Math.sin(x*.31+rx)*1.1+Math.sin(x*.13+y*.5)*1.2;
-    const r=Math.hypot(dx/(rx+3+wobble),dy/(ry+2+wobble*.4));
-    if(r>=1)continue;
-    const inner=Math.hypot(dx/(rx-2+wobble),dy/(ry-1.5+wobble*.4));
-    const glint=inner<.86 && y%5===2 && Math.sin(x*.19+y*1.7+rx)>.62;
-    g.fillStyle=inner>=1 ? dy<0 ? '#0b1420' : (x*7+y*3)%5 ? '#4c6a62' : '#7c9a80'
-      : glint ? '#6fb3b4' : dy<-ry*.45 ? '#03070f' : '#071824';
-    g.fillRect(x,y,1,1);
-  }
-  const t=Texture.from(c);
-  t.source.scaleMode='nearest';
-  return t;
-}
-
 export function shadowTex() {
   const c=document.createElement('canvas');
   c.width=32;c.height=10;
