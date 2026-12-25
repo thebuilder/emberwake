@@ -5,7 +5,7 @@ const BUTTONS = { touch: ['ATK', 'JMP', 'MAG', 'PUSH THE STICK FULLY'], pad: ['X
 export function tipText(tip: Tip, device: keyof typeof BUTTONS) {
   const [atk, jump, magic, run] = BUTTONS[device];
   return {
-    attack: `TAP ${atk} AGAIN AND AGAIN FOR A COMBO`,
+    attack: `KEEP TAPPING ${atk} FOR A COMBO`,
     grab: `${atk} TO STRIKE. PULL BACK AND PRESS ${atk} TO THROW`,
     rise: `KNOCKED DOWN? ${jump} ROLLS YOU UP`,
     ride: 'WALK INTO THE BOAR TO RIDE IT',

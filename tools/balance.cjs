@@ -66,8 +66,8 @@ function playthrough({hero,skill,seed,stage}){
       const danger=foes.find(e=>e.state==='atk'&&e.atkTag&&(e.t>skill.notice||e.def.boss&&e.atkTag==='heavy')&&Math.abs(e.x-p.x)<e.def.ai.range+26&&Math.abs(e.y-p.y)<20);
       const aim=foes.find(e=>e.state==='draw'&&e.t>skill.notice&&Math.abs(e.y-p.y)<13&&(p.x-e.x)*e.face>0);
       const charge=foes.find(e=>e.mount&&e.mount.state==='gore'&&e.mount.t-(goreAt.get(e.mount)??0)>skill.notice&&Math.abs(e.y-p.y)<17);
-      const food=g.items.find(i=>i.kind==='meat'&&hurt<.75&&Math.abs(i.x-p.x)<260)
-        ||g.items.find(i=>i.kind==='shard'&&Math.abs(i.x-p.x)<(foes.length?60:200));
+      const food=g.items.find(i=>i.x>S.camX+8&&i.kind==='meat'&&hurt<.75&&Math.abs(i.x-p.x)<260)
+        ||g.items.find(i=>i.x>S.camX+8&&i.kind==='shard'&&Math.abs(i.x-p.x)<(foes.length?60:200));
       const crate=!foes.length&&g.cargo.find(c=>c.state==='solid'&&c.loot&&c.x>p.x-20&&c.x-p.x<140&&(c.loot==='shard'?skill.plan&&S.shards<4:hurt<.8)&&(S.lock===null||c.x<S.camX+500));
       const target=foes.filter(e=>e.entered).sort((a,b)=>Math.abs(a.x-p.x)+2*Math.abs(a.y-p.y)-Math.abs(b.x-p.x)-2*Math.abs(b.y-p.y))[0];
       if(mark&&boss&&(boss.state!=='btele'||boss.t>skill.notice)&&(!boss.mount||mark.t>skill.notice||boss.mount.tell<.45)&&judge(boss.next==='spin'?'a'+boss.id+'whirl'+whirls:boss.mount?'r'+marks:'m'+boss.id+boss.next+Math.round((t-boss.t)*2),skill.read)){
@@ -105,7 +105,9 @@ function playthrough({hero,skill,seed,stage}){
     const reach=hero==='sirra'?70:hero==='maelis'&&skill.plan?112:54;
     const near=foes.some(e=>!(e.guarding&&(e.x-p.x)*e.face<0&&judge('s'+e.id+Math.floor(t/3),skill.plan?.9:.6))&&!['down','getup'].includes(e.state)&&Math.abs((e.mount||e).x-p.x)<reach&&Math.abs(e.y-p.y)<13);
     const box=g.cargo.some(c=>c.state==='solid'&&Math.abs(c.x-p.x)<42&&Math.abs(c.y-p.y)<11);
-    if(near||p.mount&&foes.some(e=>Math.abs(e.y-p.y)<14&&Math.abs(e.x-p.x)<130)||box&&!foes.length)tap();
+    // Pressed against a crate with a foe beyond it: break it.
+    const blocked=box&&move[0]&&p.x===p._was; p._was=p.x;
+    if(near||p.mount&&foes.some(e=>Math.abs(e.y-p.y)<14&&Math.abs(e.x-p.x)<130)||box&&!foes.length||blocked)tap();
   });
   return {hero,fights,clear:g.S.mode==='clear',rank:g.S.mode==='clear'?document.getElementById('rank').textContent:'-',wave:g.S.wave,x:Math.round(p.x),y:Math.round(p.y)};
 }
