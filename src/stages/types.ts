@@ -10,7 +10,7 @@ export interface Wave {
   maxActive:number;
   flank?:boolean;
   boss?:boolean;
-  herd?:boolean;      // wild boars bolt through this fight
+  herd?:boolean;      // loose boars bolt through this fight
   intro?:string;      // announced when the fight starts
   spawn:[kind:string,side:number,delay:number,solo?:boolean][];
 }

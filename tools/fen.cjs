@@ -41,7 +41,7 @@ assert.deepEqual(await p.evaluate(()=>[__game.stage.id,__game.S.wave]),['fen',3]
 await p.evaluate(()=>{
   const g=__game, test=(ok,s)=>{if(!ok)throw Error(s)};
   let seed=547; Math.random=()=>(seed=seed*16807%2147483647)/2147483647;
-  const begin=(hero='vael')=>{g.start(hero,1);g.S.paused=true;g.S.wave=2;g.S.lock=0;for(const c of g.cargo)c.state='broken'};
+  const begin=(hero='vael')=>{g.start(hero,1);g.S.paused=true;g.S.wave=1;g.S.lock=0;for(const c of g.cargo)c.state='broken'};
   const drop=(f,p)=>{Object.assign(f,{x:p.x,y:p.y,entered:true,ai:null});f.knockdown(1,.5);f.vx=0};
   // Water: small foes are gone, heavy ones and heroes climb out on dry ground.
   begin();

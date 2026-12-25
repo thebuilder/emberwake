@@ -1185,7 +1185,10 @@ export class Fighter {
     s.tint = this.flashT > 0.05 ? 0xffffff : this.flashT > 0 ? 0xff5a4a : this.inv > 0 && this.team === 0 && this.state !== 'magic' && Math.floor(this.inv * 16) % 2 ? 0x9a9aff
       : this.stunT > 0 ? (Math.floor(S.time * 18) % 2 ? 0xbfe6ff : 0x7aa8ff) : this.hexT > 0 ? 0xc79aff : this.slowT > 0 ? 0xb8a0e8 : this.armorT > 0 ? (this.armorT < 1.2 && Math.floor(S.time * 10) % 2 ? 0xffffff : 0xd0b890) : this.crack > 0 ? (this.crack < 1.5 && Math.floor(S.time * 10) % 2 ? STEEL : 0xffffff) : this.plated ? STEEL : 0xffffff;
     if (this.stunT > 0 && this.z === 0) s.x += Math.floor(S.time * 30) % 2 ? 1 : -1;
-    s.alpha = this.state === 'sunk' && riftAt(rifts(), this.x, this.y) ? clamp(1.1 - this.t * 2.4, 0, 1) : 1; // lost in the dark
+    // Down a crevice he shrinks into the dark. Height alone decides it, so a co-op guest sees the same.
+    const hole = this.z < 0 ? riftAt(rifts(), this.x, this.y) : null, sunk = hole ? clamp(-this.z / 90, 0, 1) : 0;
+    s.alpha = 1 - sunk * sunk;
+    if (hole) { s.scale.set(s.scale.x * (1 - 0.65 * sunk), 1 - 0.65 * sunk); s.x += Math.round((riftMid(hole, this.y) - this.x) * Math.min(1, sunk * 3)); s.y = Math.round(this.y + 10 * sunk); }
     const gl = this.glow;
     const warn = this.warn > 0 && this.flashT <= 0.04, rage = (this.def.plate ? this.plated : this.enraged && !S.dawn) && this.alive && !warn && this.flashT <= 0.04;
     gl.visible = s.visible && (this.flashT > 0.04 || ch || warn || rage);
@@ -1635,9 +1638,9 @@ function drawVents() {
 // Chandeliers. One blow to the winch brings the light down on whoever stands under it, friend or foe.
 let hung: Lamp[] = lamps(stage.lamps ?? []);
 function cut(l: Lamp) { l.t = 0; sfx('warn'); sfx('hit_bone'); debris(l.winch, LAMP.winchY - 16, 8, 0xd8c49a); }
-// A fight in the fen has wild boars bolting through it, over one half of the road at a time.
+// A fight in the fen has loose boars bolting through it, over one half of the road at a time.
 // The ground shakes and their path is painted first. They trample foes as well, and a jump clears them.
-const HERD = { first: 5, gap: 9, warn: 1.5, speed: 330, lanes: [[202, 214, 226], [162, 174, 186]] };
+const HERD = { first: 2.5, gap: 8, warn: 1.5, speed: 330, lanes: [[202, 214, 226], [162, 174, 186]] };
 type Herd = { t: number; pass: number };
 let herd: Herd | null = null;
 const herdDir = (h: Herd) => (h.pass % 2 ? 1 : -1);

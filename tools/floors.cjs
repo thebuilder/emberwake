@@ -58,9 +58,9 @@ await p.evaluate(()=>{
   begin(2,2,1500,172); const still=g.player.x; g.sim(1); test(g.player.x===still,'the far half stands still');
 
   const fight=()=>{g.S.wave=2;g.S.lock=g.S.camX};
-  // Wild boars: painted first, over one half of the road, and they trample foes as well.
+  // Loose boars: painted first, over one half of the road, and they trample foes as well.
   begin(1,2,1300,220); tough(); let e2=foe('ironjaw',1420,214,{ai:null}); foe('ironjaw',1450,164,{ai:null}); fight();
-  g.sim(4.9); test(!g.herd||g.herd.t<0,'no boars at once'); g.sim(.5); test(g.herd.t>0&&!g.hogs.length,'a warning first'); g.sim(3);
+  g.sim(2.4); test(!g.herd||g.herd.t<0,'no boars at once'); g.sim(.5); test(g.herd.t>0&&!g.hogs.length,'a warning first'); g.sim(3);
   test(g.player.hp===9999-12&&e2.hp===e2.def.hp-22,'trampled '+g.player.hp+' '+e2.hp); test(g.fighters.find(f=>f.y===164).hp===e2.def.hp,'the far half is safe'); g.sim(2.5); test(!g.hogs.length,'they are gone');
   begin(1,2,1300,164); tough(); foe('ironjaw',1450,164,{ai:null}); fight(); g.sim(9); test(g.player.hp===9999,'safe on the far half');
   begin(1,2,1300,214); tough(); foe('ironjaw',1450,164,{ai:null}); fight(); g.sim(30,(i,k,t)=>{if(g.player.z===0&&g.hogs.some(h=>Math.abs(h.x-g.player.x)<95))i.jump=true});

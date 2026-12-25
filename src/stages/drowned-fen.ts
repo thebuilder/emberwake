@@ -13,7 +13,7 @@ export const drownedFen:Stage = {
     { at: 250, maxActive: 2, spawn: [['gnasher', 1, 0], ['gnasher', 1, 2]] },
     // An archer alone, then a goblin to dodge around.
     { at: 760, maxActive: 2, spawn: [['reedshot', 1, 0], ['gnasher', 1, 5]] },
-    // Wild boars bolt through this one, over the near half first and then the far half.
+    // Loose boars bolt through this one, over the near half first and then the far half.
     { at: 1290, maxActive: 3, herd: true, spawn: [['hollow', 1, 0], ['hollow', 1, 1.5], ['reedshot', 1, 3]] },
     // Take the boar and ride the archer down.
     { at: 1800, maxActive: 3, spawn: [['rider', 1, 0], ['reedshot', 1, 3], ['gnasher', 1, 6]] },

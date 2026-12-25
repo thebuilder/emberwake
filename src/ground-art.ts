@@ -1,7 +1,7 @@
 // Draws the floor's set pieces, in the colours of whatever road they lie on.
 import { Container, Graphics, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { HORIZON, FRONT } from './bg.ts';
-import { edgeAt, floorAt, riftMid, type Belt, type Rift, type Terrace } from './ground.ts';
+import { edgeAt, floorAt, riftMid, stepsAt, TREAD, type Belt, type Rift, type Terrace } from './ground.ts';
 
 const DEEP = FRONT + 24 - HORIZON; // from the back of the road to well behind the front bank
 function canvas(w:number, h:number, paint:(g:CanvasRenderingContext2D) => void) {
@@ -52,12 +52,14 @@ export function terraceArt(t:Terrace, road:Texture, origin:number) {
       const h = floorAt([t], left + x, y + HORIZON), next = floorAt([t], left + x, y + 1 + HORIZON), i = (y * w + x) * 4;
       const top = y + up - h, cliff = left + x > t.to - 60;
       // Its own shadow lies on the low floor behind the drop.
-      const dark = h ? 1.12 : cliff ? 1 - .5 * Math.max(0, 1 - (left + x - edgeAt(t, y + HORIZON)) / 26) : 1;
-      if (h || cliff && dark < 1) put(x, top, ground[i] * dark, ground[i + 1] * dark, ground[i + 2] * dark);
+      // Each step is a little lighter than the last, and shaded at the foot of the next.
+      const run = left + x - stepsAt(t, y + HORIZON), foot = run > -7 && run < TREAD * (t.steps - 1) && (run + TREAD) % TREAD > TREAD - 7;
+      const dark = h || foot ? (1.04 + .2 * h / up) * (foot ? .68 : 1) : cliff ? 1 - .5 * Math.max(0, 1 - (left + x - edgeAt(t, y + HORIZON)) / 26) : 1;
+      if (h || dark < 1) put(x, top, ground[i] * dark, ground[i + 1] * dark, ground[i + 2] * dark);
       if (y === 0 && h) for (let k = 0; k < 2; k++) put(x, top + k, 150, 146, 186);
       for (let k = 1; k <= h - next; k++) {
         const course = k % 8 === 0 || (x + Math.floor(k / 8) * 9) % 18 === 0, lit = noise(Math.floor(k / 8) * 13 + Math.floor((x + Math.floor(k / 8) * 9) / 18)) * 16;
-        if (k === 1) put(x, top + k, 176, 170, 206); else if (course) put(x, top + k, 18, 15, 34); else put(x, top + k, 24 + lit - k * .6, 21 + lit - k * .6, 42 + lit - k * .6);
+        if (k <= 2) put(x, top + k, k < 2 ? 190 : 120, k < 2 ? 184 : 114, k < 2 ? 218 : 146); else if (course) put(x, top + k, 18, 15, 34); else put(x, top + k, 24 + lit - k * .6, 21 + lit - k * .6, 42 + lit - k * .6);
       }
     }
     g.putImageData(image, 0, 0);
