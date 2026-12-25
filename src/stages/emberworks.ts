@@ -31,7 +31,7 @@ export const emberworks:Stage = {
   ],
   cargo: [
     // Barrels to throw, and few enough jars and crates that each one holds something. The opening screen is bare.
-    ['barrel',720,222], ['jar',1120,224,'shard'], ['barrel',1260,206],
+    ['barrel',720,222], ['jar',1120,224,'shard'], ['barrel',1215,206],
     ['jar',2160,168,'shard'], ['barrel',2290,176],
     ['crate',2640,168,'meat'], ['barrel',2700,214], ['barrel',2985,170],
   ],

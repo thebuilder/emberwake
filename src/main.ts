@@ -737,7 +737,7 @@ export class Fighter {
         const g = this.grabbable(); // walking or running into a foe grabs them
         this.grabT = g ? this.grabT + dt : 0;
         if (g && this.grabT > 0.12) { this.grabT = 0; return this.startGrab(g); }
-        if (this.def.ride && !(this.def.boss && (this.ai?.phase === 1 || this.ai?.foot))) for (const h of hogs) if (!h.rider && h.cd <= 0 && !h.dead && Math.abs(h.x - this.x) < 29 && Math.abs(h.y - this.y) < 9) { this.mountOn(h); break; }
+        if (this.def.ride && !(this.def.boss && (this.ai?.phase === 1 || this.ai?.foot))) for (const h of hogs) if (!h.rider && h.cd <= 0 && !h.dead && h.state !== 'bolt' && Math.abs(h.x - this.x) < 29 && Math.abs(h.y - this.y) < 9) { this.mountOn(h); break; }
         break;
       }
       case 'toss': {
@@ -1363,7 +1363,10 @@ class Hog {
       return;
     }
     tickSprite(this.spr, dt * (this.state === 'charge' ? 1.6 : 1));
-    if (this.state === 'charge') {
+    if (this.state === 'bolt') {
+      this.x += this.face * HERD.speed * dt; this.play('run', true); trample(this);
+      if (Math.random() < dt * 16) fx('dust', this.x - this.face * 24, this.y, { front: false });
+    } else if (this.state === 'charge') {
       this.x += this.face * 370 * dt;
       if (Math.random() < dt * 40) fx('dust', this.x - this.face * 24, this.y, { front: false });
       const edge = this.x < S.camX + 24 || this.x > arenaR() - 24;
@@ -1454,7 +1457,7 @@ function loadStage(n: number) {
   if (stage === ROADS[n]) return;
   stage = ROADS[n]; STAGE = stage.length; WAVES = stage.waves;
   for (const {sprite, shadow} of cargoArt) { sprite.destroy(); shadow.destroy(); }
-  cargo = containers(stage.cargo); cargoArt = cargoSprites(); forgeVents = vents(stage.vents); hung = lamps(stage.lamps ?? []);
+  cargo = containers(stage.cargo); cargoArt = cargoSprites(); forgeVents = vents(stage.vents); hung = lamps(stage.lamps ?? []); herd = null;
   dressStage(); stageText();
 }
 function stageText() {
@@ -1632,6 +1635,40 @@ function drawVents() {
 // Chandeliers. One blow to the winch brings the light down on whoever stands under it, friend or foe.
 let hung: Lamp[] = lamps(stage.lamps ?? []);
 function cut(l: Lamp) { l.t = 0; sfx('warn'); sfx('hit_bone'); debris(l.winch, LAMP.winchY - 16, 8, 0xd8c49a); }
+// A fight in the fen has wild boars bolting through it, over one half of the road at a time.
+// The ground shakes and their path is painted first. They trample foes as well, and a jump clears them.
+const HERD = { first: 5, gap: 9, warn: 1.5, speed: 330, lanes: [[202, 214, 226], [162, 174, 186]] };
+type Herd = { t: number; pass: number };
+let herd: Herd | null = null;
+const herdDir = (h: Herd) => (h.pass % 2 ? 1 : -1);
+const herdLanes = (h: Herd) => HERD.lanes[h.pass % 2];
+function updateHerd(dt: number) {
+  if (S.lock === null || !WAVES[S.wave]?.herd) { herd = null; return; }
+  herd ??= { t: -HERD.first, pass: 0 };
+  const was = herd.t; herd.t += dt;
+  if (was < 0 && herd.t >= 0) { sfx('oink'); sfx('warn'); }
+  if (herd.t >= 0) {
+    if (Math.floor(herd.t * 8) !== Math.floor(was * 8)) shake(2);
+    const dir = herdDir(herd), y = herdLanes(herd)[1] + rand(-16, 16);
+    if (Math.random() < dt * 14) fx('dust', (dir > 0 ? S.camX : S.camX + VW) + dir * rand(0, 40), y, { front: false });
+  }
+  if (herd.t < HERD.warn) return;
+  const dir = herdDir(herd);
+  herdLanes(herd).forEach((y, i) => {
+    const h = new Hog((dir > 0 ? S.camX - 40 : S.camX + VW + 40) - dir * [0, 74, 34][i], y);
+    h.state = 'bolt'; h.face = dir; hogs.push(h);
+  });
+  sfx('dash'); sfx('oink');
+  herd.t = -HERD.gap; herd.pass++;
+}
+function trample(h: Hog) {
+  smashNear({ team: -1, face: h.face, x: h.x, y: h.y }, h.x, h.y, 30, 8);
+  for (const f of [...fighters]) {
+    if (!f.hittable || h.hitSet.has(f) || !f.mount && f.z >= 30 || Math.abs(f.y - h.y) > CHARGE_DEPTH || Math.abs(f.x - h.x) > 34) continue;
+    h.hitSet.add(f);
+    f.takeHit({ team: -1, face: h.face, x: h.x, y: h.y }, { dmg: f.hero ? 12 : 22, down: 1, pierce: true }, f.x, f.y - f.z - 24);
+  }
+}
 function updateLamps(dt: number) {
   for (const l of hung) if (tickLamp(l, dt)) {
     shake(9); sfx('boom'); sfx('clang'); debris(l.x, l.y, 18, 0x6a5a72); debris(l.x, l.y - 8, 14, 0xffb050);
@@ -1955,7 +1992,7 @@ function thinkBoss(f: Fighter, dt: number) {
   if (h) return rideDown(f, h, p);
   // A dropped rider goes back for his boar, unless it has bolted for good.
   ai.foot = Math.max(0, (ai.foot ?? 0) - dt);
-  const loose = f.def.ride && ai.phase !== 1 && !ai.foot && hogs.find((o) => !o.rider && !o.dead && o.x > S.camX + 20 && o.x < arenaR() - 20 && !poolAt(stage.pools, o.x, o.y));
+  const loose = f.def.ride && ai.phase !== 1 && !ai.foot && hogs.find((o) => !o.rider && !o.dead && o.state !== 'bolt' && o.x > S.camX + 20 && o.x < arenaR() - 20 && !poolAt(stage.pools, o.x, o.y));
   if (loose && Math.abs(p.x - f.x) > 50) {
     I.mx = Math.abs(loose.x - f.x) > 6 ? Math.sign(loose.x - f.x) : 0; I.my = Math.abs(loose.y - f.y) > 3 ? Math.sign(loose.y - f.y) : 0;
     return;
@@ -2032,7 +2069,7 @@ function coach(dt: number) {
     attack: S.wave === 0 || near(110) > 0,
     grab: p.state === 'grab',
     rise: p.state === 'down' && p.hp > 0,
-    ride: !!p.def.ride && !p.mount && hogs.some((h) => !h.rider && !h.dead && Math.abs(h.x - p.x) < 130),
+    ride: !!p.def.ride && !p.mount && hogs.some((h) => !h.rider && !h.dead && h.state !== 'bolt' && Math.abs(h.x - p.x) < 130),
     barrel: save.tips.includes('attack') && S.wave > 0 && cargo.some((c) => c.kind === 'barrel' && c.state === 'solid' && Math.abs(c.x - p.x) < 70),
     nova: !S.shards && near(80) > 1 && p.hp > 30,
     magic: S.shards > 0 && foes.length > 1 && S.wave > 0,
@@ -2541,6 +2578,7 @@ function update(dt: number) {
   updateArrows(dt);
   updateVents(dt);
   updateLamps(dt);
+  updateHerd(dt);
   if (stage.terraces || stage.belts) { for (const f of fighters) footing(f, dt); }
   if (stage.belts) for (const it of items) if (it.z === 0) it.x += (beltAt(stage.belts, it.x, it.y)?.speed ?? 0) * dt;
   updateRings(dt);
@@ -2807,6 +2845,10 @@ function drawMark(dt: number) {
     const k = Math.min(1, r.t / EMBER.fall), ry = ringDepth(EMBER.rx);
     mark.ellipse(r.x, r.y, EMBER.rx, ry).fill({ color: 0xff2a1a, alpha: 0.12 }).stroke({ width: 2, color: 0xff6a2a, alpha: 0.8 });
     mark.ellipse(r.x, r.y, EMBER.rx * k, ry * k).fill({ color: 0xff7a2a, alpha: 0.4 });
+  }
+  if (herd && herd.t >= 0) {
+    const lanes = herdLanes(herd), a = 0.35 + 0.35 * (Math.floor(herd.t * 12) % 2), y = lanes[0] - CHARGE_DEPTH;
+    mark.rect(S.camX - 4, y, VW + 8, lanes[2] + CHARGE_DEPTH - y).fill({ color: 0xff2a1a, alpha: a * 0.6 }).stroke({ width: 2, color: 0xffb08a, alpha: a + 0.2 });
   }
   const m = S.mark; if (!m) return;
   m.t += dt;
@@ -3092,7 +3134,7 @@ function hostSend(dt: number) {
   const m = S.mark;
   netSend({ s: {
     cargo: packCargo(cargo),
-    st: ROADS.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir, r1(a.left)]), vt: forgeVents.map((v) => r1(v.t * 10)), lp: hung.map((l) => r1(l.t * 20)),
+    st: ROADS.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir, r1(a.left)]), vt: forgeVents.map((v) => r1(v.t * 10)), lp: hung.map((l) => r1(l.t * 20)), hd: herd && herd.t >= 0 ? [r1(herd.t * 20), herd.pass % 2] : 0,
     se: S.section, dw: S.dawn ? 1 : 0, rg: S.rings.map((r) => [r1(r.x), r1(r.y), r1(r.t * 100)]), pr: fighters.filter((f) => f.state === 'chant' && f.prayer).map((f) => [f.id, f.prayer!.id]),
     n: ++snapN, c: r1(S.camX), m: MODES.indexOf(S.mode), sc: S.score, l: S.lives, sh: S.shards, go: S.goT > 0 ? 1 : 0, pz: S.paused ? 1 : 0, w: VW,
     b: S.boss ? S.boss.id : 0,
@@ -3127,7 +3169,7 @@ function guestReset() {
   for (const f of mir.values()) f.destroy(); mir.clear(); fighters.length = 0;
   for (const h of mirH.values()) { h.destroy(); } mirH.clear(); hogs.length = 0;
   for (const it of mirI.values()) removePickup(it); mirI.clear();
-  player = null; mate = null; S.boss = null; S.mark = null; arrows.length = 0;
+  player = null; mate = null; S.boss = null; S.mark = null; herd = null; arrows.length = 0;
 }
 // The guest shares the host's rank and is paid the same renown for it.
 function guestResult(rs: Snapshot['rs'], played: boolean) {
@@ -3155,6 +3197,7 @@ function guestApply(s: Snapshot) {
   S.camT = s.c + (s.w - VW) / 2; S.score = s.sc; S.lives = s.l; S.shards = s.sh; S.goT = s.go ? 1 : 0; S.paused = !!s.pz; S.hits = s.cb ?? 0;
   if (s.cargo) readCargo(cargo,s.cargo);
   S.mark = s.mk ? { kind: s.mk[0] ? 'lane' : 'ring', x: s.mk[1], y: s.mk[2], rx: s.mk[3], dir: s.mk[4], t: S.mark ? S.mark.t : 0 } : null;
+  herd = s.hd ? { t: s.hd[0] / 20, pass: s.hd[1] } : null;
   const seen = new Set();
   for (const a of s.f || []) {
     const [id, k, x, y, z, face, tg, fr, hp, flg, ct] = a;
@@ -3275,7 +3318,7 @@ function downloadSheet(name: string) {
   b.href = URL.createObjectURL(new Blob([JSON.stringify(sh.json, null, 1)], { type: 'application/json' })); b.download = `${name}.json`; b.click();
 }
 const debugGame = {
-  S, fighters, hogs, items, fxs, get cargo(){ return cargo; }, SHEETS, heroes, bolts, net, get player() { return player; }, get mate() { return mate; },
+  S, fighters, hogs, items, fxs, get cargo(){ return cargo; }, get herd(){ return herd; }, SHEETS, heroes, bolts, net, get player() { return player; }, get mate() { return mate; },
   start: (h = 'vael', n = 0) => { S.hero = h; pickStage(n); startGame(); },
   get stage() { return stage; }, arrows, get vents() { return forgeVents; }, waters, get lamps() { return hung; },
   sim(sec:number, inputFn?:(buttons:typeof input,keys:Record<string,boolean>,time:number)=>void) { setBackDown(); for (let t = 0; t < sec; t += 1 / 120) { if (inputFn) inputFn(input, keys, t); update(1 / 120); } render(0); },
