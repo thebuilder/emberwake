@@ -136,10 +136,10 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 16, down: 1 }, dash: { dmg: 16, down: 1 } },
     ai: { range: 76, combo: 2, heavy: 0.3, spin: 0.25, dash: 0.5, cd: [0.8, 1.6], tell: [0.3, 0.3] } },
   // ---- the Drowned Fen
-  reedshot: { sheet: 'hollow', tint: 0x7fd08a, hp: 28, speed: [80, 50], run: 170, jump: 280, combo: ['atk1'], score: 250, mat: 'bone', drop: { shard: 0.4 },
+  reedshot: { hp: 28, speed: [80, 50], run: 170, jump: 280, combo: ['atk1'], score: 250, mat: 'bone', drop: { shard: 0.4 },
     atk: { atk1: { dmg: 5 }, dash: { dmg: 5 } },
     ai: { range: 60, combo: 1, cd: [1.5, 2.6], tell: [0.2, 0.2], bow: { near: 95, far: 190, draw: 0.95, dmg: 9 } } },
-  brack: { name: 'Huntmaster Brack', sheet: 'torvin', tint: 0xb0a070, hp: 320, speed: [86, 56], run: 285, jump: 280, combo: ['atk1', 'atk3'], ride: 1, score: 6000, poise: 2, mat: 'flesh',
+  brack: { name: 'Huntmaster Brack', hp: 320, speed: [86, 56], run: 285, jump: 280, combo: ['atk1', 'atk3'], ride: 1, score: 6000, poise: 2, mat: 'flesh',
     boss: { moves: ['combo', 'dash'], hold: 105, roars: [
       { below: 0.62, text: 'HIS BOAR BOLTS!', unseat: true, calls: [] },
       { below: 0.3, text: 'THE HORN SOUNDS', enrage: true, calls: [['rider', -1]] },
@@ -970,7 +970,7 @@ export class Fighter {
         const bow = this.def.ai!.bow!;
         if (this.t < bow.draw) break;
         arrows.push(looseArrow(this, bow.dmg)); sfx('arrow_shot');
-        this.state = 'loose'; this.play('atk1');
+        this.state = 'loose'; this.play('loose');
         if (this.ai) this.ai.cd = rand(...this.def.ai!.cd);
         break;
       }
@@ -1507,7 +1507,9 @@ function updateArrows(dt: number) {
 function drawArrows() {
   arrowArt.clear(); arrowArt.zIndex = 9999;
   for (const a of arrows) {
-    const x = Math.round(a.x), y = Math.round(a.y), top = y - ARROW.height, d = a.dir;
+    const x = Math.round(a.x), y = Math.round(a.y), d = a.dir;
+    // It leaves the bow at the shoulder and settles to the height that a jump clears.
+    const top = y - ARROW.height - Math.round(24 * Math.max(0, 1 - (ARROW.range - a.left) / 80));
     arrowArt.ellipse(x - d * 8, y, 9, 2).fill({ color: 0x03070f, alpha: 0.45 });
     arrowArt.rect(Math.min(x, x - d * 18), top, 18, 2).fill(0xe8d9a8);
     arrowArt.rect(d > 0 ? x : x - 4, top - 1, 4, 4).fill(0xf4fbff);
@@ -2627,7 +2629,7 @@ addEventListener('touchstart', () => setTimeout(fit, 0), { once: true, passive: 
 document.body.classList.remove('loading');
 startBtn.disabled = false; ($('upgrade') as HTMLButtonElement).disabled = false; drawTitle();
 pickHero(HEROES.includes(save.hero) ? save.hero : 'vael'); pickStage(openingStage());
-Promise.all([BG.loadBackdrops(), loadCast(['gnasher', 'hollow', 'ironjaw', 'warlord', 'hog']), ...HEROES.map((n) => loadLeft(SHEETS[n]))])
+Promise.all([BG.loadBackdrops(), loadCast(['gnasher', 'hollow', 'ironjaw', 'warlord', 'reedshot', 'brack', 'hog']), ...HEROES.map((n) => loadLeft(SHEETS[n]))])
   .then(() => Promise.all(Object.values(SHEETS).map((sheet) => sheet.left ? null : loadLeft(sheet))))
   .then(() => {
     for (const kind in DEFS) if (DEFS[kind].sheet) SHEETS[kind] = SHEETS[DEFS[kind].sheet!];
@@ -2698,7 +2700,7 @@ function hostSend(dt: number) {
   const m = S.mark;
   netSend({ s: {
     cargo: packCargo(cargo),
-    st: STAGES.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir]), vt: forgeVents.map((v) => r1(v.t * 10)),
+    st: STAGES.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir, r1(a.left)]), vt: forgeVents.map((v) => r1(v.t * 10)),
     se: S.section, dw: S.dawn ? 1 : 0, rg: S.rings.map((r) => [r1(r.x), r1(r.y), r1(r.t * 100)]), pr: fighters.filter((f) => f.state === 'chant' && f.prayer).map((f) => [f.id, f.prayer!.id]),
     n: ++snapN, c: r1(S.camX), m: MODES.indexOf(S.mode), sc: S.score, l: S.lives, sh: S.shards, go: S.goT > 0 ? 1 : 0, pz: S.paused ? 1 : 0, w: VW,
     b: S.boss ? S.boss.id : 0,
@@ -2786,7 +2788,7 @@ function guestApply(s: Snapshot) {
   }
   for (const [id, h] of mirH) if (!seenH.has(id)) { h.destroy(); mirH.delete(id); hogs.splice(hogs.indexOf(h), 1); }
   arrows.length = 0;
-  for (const [x, y, dir] of s.ar || []) arrows.push({ x, y, dir, left: ARROW.range, dmg: 0, team: 1 });
+  for (const [x, y, dir, left] of s.ar || []) arrows.push({ x, y, dir, left, dmg: 0, team: 1 });
   S.rings = (s.rg || []).map(([x, y, t]) => ({ x, y, t: t / 100 }));
   s.vt?.forEach((t, i) => { if (forgeVents[i]) forgeVents[i].t = t / 10; });
   const seenI = new Set();
@@ -2823,7 +2825,7 @@ function guestFrame(dt: number) {
     h.syncRider();
   }
   for (const it of mirI.values()) tickSprite(it.spr, dt);
-  for (const a of arrows) a.x += a.dir * ARROW.speed * dt;
+  for (const a of arrows) { a.x += a.dir * ARROW.speed * dt; a.left -= ARROW.speed * dt; }
   // A narrower screen follows its own hero around the part the host sees.
   if (hostView && player && VW < hostView.w) S.camT = clamp(player.x - VW / 2, hostView.c, hostView.c + hostView.w - VW);
   if (S.camT !== undefined) S.camX += (camClamp(S.camT) - S.camX) * Math.min(1, dt * 14);
