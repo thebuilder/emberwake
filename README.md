@@ -45,6 +45,14 @@ Tap the stage name under the heroes, or move to it with up and down, to start on
 
 The Fen borrows existing art: the Ashen Road in moonlight, a green Hollow as Reedshot and a recolored Torvin as Brack.
 
+### The Emberworks (rough version)
+
+The third stage lies under the castle. The scenery is painted for it, the fighters are stand-ins.
+
+- **Fire vents:** a grate glows and hisses for about a second, then bursts. The burst deals 14 damage and floors anyone on it, friend or foe. Enemies do not avoid them.
+- **Bulwark:** his shield stops light blows from the front. A full charge, a grab, a plunge, a barrel, magic or a blow from behind gets through and leaves him open for two seconds. So does hitting him while he swings. Torvin's finishing blow is heavy enough on its own.
+- **Forgemaster Grell:** his glowing plate cuts damage to a quarter. A vent or a thrown barrel cracks it for six seconds. From 62% health his slams set off the nearest vent. At 30% the plate falls off, and he speeds up.
+
 ## Progress and upgrades
 
 Clearing a fight saves a checkpoint, and Continue on the title starts from there. Finishing the stage gives a rank from S to D based on damage taken, falls and time. A run from a checkpoint or after a continue earns a B at most. Ranks and newly reached fights pay renown, which buys each hero more health, more damage or an extra starting shard. Progress and sound levels are kept in the browser's local storage, separately for each stage. `src/save.ts` reads and repairs the saved data, and `src/progress.ts` holds the rank and upgrade rules.
@@ -71,6 +79,8 @@ For the optional browser smoke test, install Playwright in the development envir
 `node tools/fen.cjs` runs the same kind of test for the stage system and the Fen, including a two-tab co-op game that moves from one stage to the next.
 
 `node tools/menus.cjs` checks the pause menu, saves, upgrades, controller, co-op menus and phone layouts in the same way. Pass a folder to keep its screenshots.
+
+`node tools/works.cjs` checks the vents, the shield and Grell in the Emberworks. `node tools/atlas/stages.cjs` cuts the painted backdrops and props in `tools/atlas/source/stages` down to game size.
 
 To check difficulty after changing an encounter, build and run `node tools/balance.cjs`. It plays the whole stage with every hero at two skill levels and reports time, damage, deaths and pacing for each fight. Pass a build folder, a run count, a window width and a stage number to compare builds, screen shapes or stages. The scripted players are for comparing versions and do not replace a playtest.
 

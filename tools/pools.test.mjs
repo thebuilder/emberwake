@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STAGES } from '../src/stages/index.ts';
 import { poolAt, poolStep, climbOut } from '../src/pools.ts';
+import { vents, tickVent, ventPhase, setOff, onVent, VENT } from '../src/vents.ts';
 import { flyArrow, ARROW } from '../src/arrow.ts';
 const TOP = 156, BOT = 232;
 
@@ -53,4 +54,24 @@ test('arrows hit their lane, miss the next one and stop at a crate', () => {
   assert.equal(shoot([hero(200)]), null);
   assert.equal(shoot([hero(190, 40)]), null, 'a jump clears it');
   assert.equal(shoot([level], [box]), box);
+});
+
+test('vents warn before every burst, and a slam only shortens the wait', () => {
+  const [v] = vents([{ x: 0, y: 0, rx: 30, ry: 12, wait: 1 }]);
+  const seen = [];
+  for (let t = 0; t < 10; t += 1/120) { const phase = tickVent(v, 1/120); if (phase) seen.push([phase, t]); }
+  assert.deepEqual(seen.map(s => s[0]).slice(0, 5), ['hiss', 'burst', 'rest', 'hiss', 'burst']);
+  assert.ok(Math.abs(seen[0][1] - 1) < .02 && seen[1][1] - seen[0][1] > VENT.hiss - .02);
+  v.t = .5; setOff(v); assert.equal(ventPhase(v), 'hiss');
+  let left = 0; while (tickVent(v, 1/120) !== 'burst') left += 1/120;
+  assert.ok(left > .5, 'still time to step off');
+  setOff(v); assert.equal(ventPhase(v), 'burst', 'no effect on a burst');
+  assert.ok(onVent(v, 29, 0) && !onVent(v, 29, 8));
+});
+
+test('no cargo sits on a grate, and every grate can be walked around', () => {
+  for (const s of STAGES) for (const v of s.vents) {
+    for (const [kind, x, y] of s.cargo) assert.ok(!onVent({ ...v, rx: v.rx + 12, ry: v.ry + 4 }, x, y), `${s.id} ${kind} at ${x} is on a grate`);
+    assert.ok(v.y - v.ry - TOP > 10 || BOT - v.y - v.ry > 10);
+  }
 });

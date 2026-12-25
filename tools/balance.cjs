@@ -60,6 +60,8 @@ function playthrough({hero,skill,seed,stage}){
       const hurt=p.hp/p.def.hp;
       const boss=S.boss, mark=S.mark;
       if(mark&&mark!==lastMark){lastMark=mark;marks++}
+      // A grate about to burst under his feet, and a shield that has to be grabbed or beaten aside.
+      const grate=g.vents.find(v=>v.t>3.2+skill.notice&&Math.abs(v.x-p.x)<v.rx+10&&Math.abs(v.y-p.y)<v.ry+5);
       const danger=foes.find(e=>e.state==='atk'&&e.atkTag&&(e.t>skill.notice||e.def.boss&&e.atkTag==='heavy')&&Math.abs(e.x-p.x)<e.def.ai.range+26&&Math.abs(e.y-p.y)<20);
       const aim=foes.find(e=>e.state==='draw'&&e.t>skill.notice&&Math.abs(e.y-p.y)<13&&(p.x-e.x)*e.face>0);
       const charge=foes.find(e=>e.mount&&e.mount.state==='gore'&&e.mount.t-(goreAt.get(e.mount)??0)>skill.notice&&Math.abs(e.y-p.y)<17);
@@ -72,14 +74,20 @@ function playthrough({hero,skill,seed,stage}){
         const cx=mark.follow?mark.follow.x:mark.x;
         const mx=mark.kind==='lane'||mark.follow?0:Math.abs(p.x-cx)<74?(p.x-cx||1)>0?(p.x<S.camX+530?1:-1):(p.x>S.camX+40?-1:1):0;
         move=mark.kind==='lane'&&Math.abs(p.y-mark.y)>22?[0,0]:[mx,my];
+      } else if(grate&&judge('v'+g.vents.indexOf(grate)+Math.floor(t/4.75),skill.read+.15)){
+        move=[p.x<S.camX+50?1:p.x>S.camX+526?-1:(p.x>=grate.x?1:-1),0];
       } else if((danger&&judge('a'+danger.id+(danger.def.boss&&danger.atkTag==='heavy'?'whirl'+whirls:danger.atkId),danger.atkTag==='heavy'?skill.read:skill.dodge))||(charge&&judge('h'+charge.id+Math.round(t),skill.dodge))){
         move=[danger?Math.sign(p.x-danger.x)||1:0,away((danger||charge).y)];
       } else if(aim&&judge('d'+aim.id+Math.round((t-aim.t)*4),skill.read)){
         move=[0,away(aim.y)];
       } else if(food)go(food.x,food.y);
       else if(target){
-        const e=target, body=e.mount||e, dir=Math.sign(body.x-p.x)||1, reach=hero==='sirra'?58:hero==='maelis'&&skill.plan?96:44;
-        go(body.x-dir*(reach-10),body.y,8);
+        const e=target, body=e.mount||e, dir=Math.sign(body.x-p.x)||1;
+        // Put a grate between himself and the plated giant.
+        const lure=skill.plan&&e.plated&&g.vents.filter(v=>v.x>S.camX+60&&v.x<S.camX+516).sort((a,b)=>Math.abs(a.x-e.x)-Math.abs(b.x-e.x))[0];
+        const reach=e.guarding?20:hero==='sirra'?58:hero==='maelis'&&skill.plan?96:44;
+        if(lure&&judge('l'+Math.floor(t/6),.7))go(lure.x-dir*66,lure.y);
+        else go(body.x-dir*(reach-10),body.y,8);
         // Turn to a foe already inside reach.
         if(Math.abs(body.x-p.x)<reach&&p.face!==dir&&p.free)move=[dir,move[1]];
       } else if(crate)go(crate.x-34,crate.y);
@@ -92,7 +100,7 @@ function playthrough({hero,skill,seed,stage}){
     input.run=run;
     if(p.state==='grab'){tap();return}
     const reach=hero==='sirra'?70:hero==='maelis'&&skill.plan?112:54;
-    const near=foes.some(e=>!['down','getup'].includes(e.state)&&Math.abs((e.mount||e).x-p.x)<reach&&Math.abs(e.y-p.y)<13);
+    const near=foes.some(e=>!(e.guarding&&(e.x-p.x)*e.face<0&&judge('s'+e.id+Math.floor(t/3),skill.plan?.9:.6))&&!['down','getup'].includes(e.state)&&Math.abs((e.mount||e).x-p.x)<reach&&Math.abs(e.y-p.y)<13);
     const box=g.cargo.some(c=>c.state==='solid'&&Math.abs(c.x-p.x)<42&&Math.abs(c.y-p.y)<11);
     if(near||p.mount&&foes.some(e=>Math.abs(e.y-p.y)<14&&Math.abs(e.x-p.x)<130)||box&&!foes.length)tap();
   });
