@@ -48,7 +48,8 @@ const recruits={
   },
   bulwark:{
     base:'ironjaw',height:78,grow:.86,walk:92,run:124,stride:56,
-    reach:308,slump:309,
+    // He sinks onto his elbow: the reaching study has the mace in his shield hand.
+    reach:305,slump:309,
     scale:{strike:.368,walk:.343,run:.365,open:.352,hit:.56},
     pivots:{106:74,107:77,301:65,312:66},
     blows:{atk1:[14,-64,38],dash:[14,-76,56],jatk:[14,-64,38]},
