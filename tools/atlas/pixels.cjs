@@ -46,4 +46,15 @@ function scale(image,width,height=Math.round(width*image.height/image.width)) {
   }
   return out;
 }
-module.exports={PNG,blank,save,read,scale,crop,key,trim};
+// Some studies gave Torvin purple trousers. His other sheets have brown ones.
+function tan(image){
+  const d=image.data;
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i],g=d[i+1],b=d[i+2];
+    if(!d[i+3]||b<g*1.12||r<g*1.12||b<r*.6)continue;
+    const v=Math.max(r,b);
+    d[i]=Math.min(255,v*1.1);d[i+1]=v*.68;d[i+2]=v*.42;
+  }
+  return image;
+}
+module.exports={tan,PNG,blank,save,read,scale,crop,key,trim};

@@ -37,8 +37,15 @@ function fxFrames() {
     for (let k = 0; k < 8; k++) { const a = k * 45 + 22; const q = dn(a); g.line(add([16, 16], q, r * (k % 2 ? 0.55 : 0.3)), add([16, 16], q, r * (k % 2 ? 0.75 : 1)), w, i < 2 ? '#fff6c8' : '#ffb84a'); }
     if (i < 2) g.disc([16, 16], 3 - i, '#ffffff');
   });
-  for (let i = 0; i < 4; i++) put('dust', 70, (g) => {
-    for (let k = 0; k < 5; k++) { const x = 16 + (k - 2) * (3 + i * 2), y = 26 - i * 2 - (k % 2) * 2; const r = 2 + i - (i > 2 ? 2 : 0); for (let j = -r; j <= r; j++) for (let q = -r; q <= r; q++) if (q * q + j * j <= r * r && ((q + j + i) & 1 || i < 2)) g.set(x + q, y + j, '#c6b09a'); }
+  // An uneven cloud that spreads, lifts off the road and breaks up, lit from above.
+  const puffs = [[-6, 0, 0.7], [-2, 2, 1], [2, 1, 1.15], [6, 0, 0.75], [0, 4, 0.7]];
+  for (let i = 0; i < 5; i++) put('dust', 60, (g) => {
+    const size = [2.4, 3.7, 3.5, 2.3, 1.1][i], spread = [0.6, 1, 1.35, 1.7, 1.95][i];
+    for (const [color, lift, k] of [['#6f5d5b', 0, 1], ['#a28c7c', 0.9, 0.86], ['#c4ad98', 2, 0.5]] as const)
+      puffs.forEach(([x, up, r], q) => {
+        if (k === 0.5 && (q % 2 || i > 2)) return;
+        g.disc([16 + x * spread, 27 - up * (0.6 + i * 0.45) - i * 0.6 - lift], size * r * k, color);
+      });
   }, { x: 16, y: 29 });
   for (let i = 0; i < 6; i++) put('shard', 90, (g) => {
     const w = Math.abs(Math.cos((i / 6) * Math.PI)) * 5 + 1, y0 = 13 + Math.round(Math.sin((i / 6) * Math.PI * 2));

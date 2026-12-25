@@ -4,6 +4,7 @@ const project=require('./shadow.cjs');
 const {reactions,reactionTags,reaction}=require('./reactions.cjs');
 const {airborne}=require('./airborne.cjs');
 const {strikes,attack}=require('./strikes.cjs');
+const {swings}=require('./swings.cjs');
 const steps=require('./steps.cjs');
 const sabaton=require('./sabaton.cjs');
 // Bake keyframes, timings and gameplay slices into Aseprite JSON Hash sheets.
@@ -99,7 +100,7 @@ function build(name,cfg,views,combat,facing){
       json.meta.shadows.push(masks.get(maskKey).map(m=>m.rect));
       const accent=trail(name,t,pose,beat,pic,i,move&&move[i-1]?.beat===beat);
       if(accent)pic=accent;
-      if(name==='maelis'&&pose===11)json.meta.gems[index]=gem(pic,origin,py);
+      if(name==='maelis'&&(pose===11||pose===71&&['atk3','heavy'].includes(t)))json.meta.gems[index]=gem(pic,origin,py);
       if(view<0)pic=flip(pic);
       const key=custom||accent?t+i:raw+':'+h;
       if(!cache.has(key)){
@@ -147,10 +148,13 @@ function build(name,cfg,views,combat,facing){
   fs.writeFileSync(output+sheetName+'.json',JSON.stringify(json)+'\n');
   console.log(sheetName,index,'frames');
 }
+// Pass names to rebuild only those fighters.
+const only=process.argv.slice(2);
 for(const [name,cfg] of Object.entries(cast)){
+  if(only.length&&!only.includes(name))continue;
   const views={1:drawings(name,cfg,false)};
   const combat=left[name] && strikes(name);
-  if(combat){airborne(name,combat);reactions(name,combat);}
+  if(combat){swings(name,combat);airborne(name,combat);reactions(name,combat);}
   // Ironjaw shares the base sheet. His combat poses have separate profiles.
   if(left[name])views[-1]=name==='ironjaw'?views[1]:drawings(name,cfg,true);
   build(name,cfg,views,combat,1);

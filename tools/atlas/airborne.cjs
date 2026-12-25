@@ -1,5 +1,5 @@
 const extract=require('./extract.cjs');
-const {scale,PNG,blank}=require('./pixels.cjs');
+const {scale,PNG,blank,tan}=require('./pixels.cjs');
 const {flip}=require('./views.cjs');
 const {blade}=require('./claymore.cjs');
 
@@ -37,6 +37,7 @@ function airborne(name,views){
     const [h,rightX,leftX,offset=0]=fit[name][cell];
     const scaled=scale(src,Math.round(h*src.width/src.height),h);
     let pic=left?flip(scaled):scaled;
+    if(name==='torvin')tan(pic);
     if(name==='vael')pic=blade(pic,guards[i],true);
     const extra=name==='vael'&&(cell===0||cell>=4)?pic.height-h:0;
     const view=views[left?-1:1];
