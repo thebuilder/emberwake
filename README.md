@@ -51,7 +51,7 @@ The Fen still borrows its scenery: the Ashen Road in moonlight. Reedshot and Bra
 
 ### The Emberworks (rough version)
 
-The third stage lies under the castle. The scenery is painted for it, the fighters are stand-ins.
+The third stage lies under the castle. The scenery and the fighters are painted for it.
 
 - **Fire vents:** a grate glows and hisses for about a second, then bursts. The burst deals 14 damage and floors anyone on it, friend or foe. Enemies do not avoid them.
 - **Bulwark:** his shield stops light blows from the front. A full charge, a grab, a plunge, a barrel, magic or a blow from behind gets through and leaves him open for a moment after he is back on his feet. So does hitting him while he swings. Torvin's finishing blow is heavy enough on its own.
@@ -59,7 +59,7 @@ The third stage lies under the castle. The scenery is painted for it, the fighte
 
 ### Cinder Keep (rough version)
 
-The last stage has three parts: the courtyard, a lift up the great tower, and the throne hall. The fighters are stand-ins here too.
+The last stage has three parts: the courtyard, a lift up the great tower, and the throne hall.
 
 - **Cinderpriest:** he hangs back and chants. A ward on an ally absorbs 24 damage. While he lives, each fallen Hollow gets up once with half its health. Any hit ends the chant, and a grab ignores the ward.
 - **The lift:** feet stop at the edge, falling bodies do not. Small foes are gone, an Ironjaw loses 25 health, a hero loses 15, and both climb back. Foes drop in from above. After two fights the lift arrives by itself, once the last foe has dropped what he carried.
@@ -122,7 +122,7 @@ This version reconstructs the lost arcade build from the prototype, conversation
 - `steps.cjs` registers complete hero and enemy poses by the hips and planted boot. Each `*-walk.png` contains eight frames facing right in the first two rows and eight facing left in the last two. The four columns show contact, weight transfer, passing and push-off. Each `*-run.png` follows the same layout with flight, landing, passing and toe-off poses. Both flight poses have nine transparent rows beneath the boots so the shadow separates while the origin stays on the road. A sprint from rest begins on landing. Heroes change lanes with four poses each in `depth.png` and `depth-left.png`. Enemies use four compact poses from the walk cycle for lane changes. The game selects the pose by distance traveled and keeps the same phase through turns.
 - `strikes.cjs` registers the full-body poses in `*-strike.png`. The top two rows face right and the bottom two face left. Cells 0 through 7 in each profile map to drawing IDs 30 through 37. A null registration excludes an unusable drawing, including the double-ended spear and the crossed axe grip. Each entry in a move corresponds to one combat beat from the sample sheet. A list divides that beat between several drawings while preserving its duration and collision boxes. `meta.beats` maps the displayed frame back to its beat for combo inputs, spin hits and spell releases.
 - `swings.cjs` registers `*-swing.png` as poses 70 through 77: a level swing in the first row of each facing and a running dash in the second. Gnasher and Ironjaw use the second row for another strike. `check.cjs` fails if a combo's contact drawing points the weapon at the ground. In the game the dash picks a stride by distance, kicks up dust and holds the last drawing while the hero skids.
-- `recruits.cjs` adds fighters drawn as separate studies, each with its own `scale`: `*-strike.png`, `*-walk.png` and `*-run.png` (4 by 2), an optional `*-dash.png` (4 by 2) for a charge, and `*-hit.png` (4 by 4). They face right and the game mirrors them. These studies are cut out instead of keyed, so green cloth survives. Timing and boxes come from an existing fighter, enlarged by `grow`. Reedshot and Brack use it, and a new enemy needs only its images and one entry here.
+- `recruits.cjs` adds fighters drawn as separate studies, each with its own `scale`: `*-strike.png`, `*-walk.png` and `*-run.png` (4 by 2), an optional `*-dash.png` (4 by 2) for a charge, and `*-hit.png` (4 by 4). They face right and the game mirrors them. These studies are cut out instead of keyed, so green cloth survives. Timing and boxes come from an existing fighter, enlarged by `grow`, and `blows` fits the hit boxes to the drawn weapon. Reedshot, Brack, the Bulwark, Grell, the Cinderpriest, Mordrake the Oathbound and Queen Cindral use it, and a new enemy needs only its images and one entry here.
 - `sabaton.cjs` draws Sirra’s rear boot in the left profile. It turns out in guard and rises onto the toe during push-off. The atlas builder adds canvas space behind her when needed and keeps the original hip and spear positions.
 - `shadow.cjs` projects each pose onto the road before the attack effects are added. The masks share an atlas with the fighters. The two profiles cast in the same direction. The bramblehog uses two masks per frame. Ironjaw has separate left and right drawings for movement, strikes and reactions.
 - `tools/atlas/build.cjs` packs PNGs and Aseprite JSON Hash sheets into `src/art/arcade/`. Attack windows and relative hit boxes come from `sample-sheets/*.json`. Origins register the feet. Seat slices match the saddle to the rider. The mage's gem pixels set the bolt origin.

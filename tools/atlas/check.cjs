@@ -228,7 +228,9 @@ for(const [name,cfg] of Object.entries(recruits)){
   const png=read('src/art/arcade/'+name+'.png'), list=Object.values(frames);
   const slice=(key,i)=>meta.slices.find(s=>s.name===key).keys[i].bounds;
   const tag=t=>meta.frameTags.find(a=>a.name===t);
-  const distinct={idle:1,walk:8,run:8,sidestep:4,atk1:4,hurt:3,down:6,death:3,getup:4,held:1,charge:1,land:2,jump:1,fall:1,magic:1};
+  // The shortest hero. A blow has to come down far enough to meet him.
+  const hero=64;
+  const distinct={idle:1,walk:8,run:8-Object.keys(cfg.reuse??{}).length,sidestep:4,atk1:4,hurt:3,down:6,death:3,getup:4,held:1,charge:1,land:2,jump:1,fall:1,magic:1,...cfg.tags.open&&{open:1,openwalk:8},...cfg.tags.slam&&{slam:3,heavy:5,dash:5}};
   for(const [t,least] of Object.entries(distinct)){
     assert.ok(tag(t),name+' is missing '+t);
     const poses=new Set(list.slice(tag(t).from,tag(t).to+1).map(f=>f.frame.x+','+f.frame.y));
@@ -240,6 +242,9 @@ for(const [name,cfg] of Object.entries(recruits)){
     assert.ok(hurt.h<=cfg.height*1.1&&hurt.x>=-10&&hurt.x+hurt.w<=w+10,name+' '+t+' hurt box off the body');
     if(['atk1','atk3'].includes(t)&&hit.w){
       assert.ok(Math.abs(w-hit.x-hit.w)<=24,name+' '+t+' box ends away from the weapon');
+      if(cfg.blows)assert.ok(hit.y+hit.h>=pivot.y-hero+18,name+' '+t+' passes over a dwarf');
+      // Grell's third blow is a slam, and lands on the ground on purpose.
+      if(name==='grell'&&t==='atk3'){assert.ok(hit.y+hit.h>=pivot.y,name+' slam stops short');continue;}
       let sum=0,n=0;
       for(let u=w-4;u<w;u++)for(let v=0;v<h;v++)if(png.data[((y+v)*png.width+x+u)*4+3]>200){sum+=h-v;n++;}
       assert.ok(sum/n>=cfg.height*.42,name+' '+t+' strikes the ground');

@@ -46,7 +46,7 @@ module.exports=function trail(name,tag,pose,frame,pic,i,repeated){
   const rising=tag==='atk2';
   const thrust=['sirra','hollow'].includes(name);
   const arc=Math.min(rising ? h-1-tip : tip, h*(thrust ? .12 : pose===12 ? .7 : .55));
-  const color=({maelis:0x65eaff,sirra:0x93f8f6,hollow:0xffe6af,warlord:0xff5533})[name]||0xffb33e;
+  const color=({maelis:0x65eaff,sirra:0x93f8f6,hollow:0xffe6af,warlord:0xff5533,oathbound:0x7fc8ff,bulwark:0xffe6af})[name]||0xffb33e;
   for(let i=0;i<100;i++){
     const t=i/100, alpha=1-t;
     const x=reach-1-Math.round(w*(thrust ? .52*t:.38*t*t));

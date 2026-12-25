@@ -113,15 +113,6 @@ export const grateTex=(rx:number,ry:number)=>canvas(rx*2+6,ry*2+6,(x,y)=>{
   if(r>=.88)return dy<0 ? '#3a2834' : '#8a6a68';
   return (x+Math.floor(y/2))%7<3 ? '#5a4650' : y%6===0 ? '#4a3642' : '#1c0a10';
 });
-// The Bulwark's tower shield, seen nearly edge on.
-export const shieldTex=()=>canvas(18,50,(x,y)=>{
-  const cut=Math.max(0,5-y,y-44)*.9, edge=2+cut;
-  if(x<edge||x>17-cut)return null;
-  if(x<edge+2||x>15-cut||y<2||y>47)return y%9===4 ? '#ffe2a0' : '#b98a4a';
-  if(Math.abs(y-24)<6-Math.abs(x-9.5))return '#ffd25a';
-  return x<8 ? '#6f93b8' : x<12 ? '#4a6a90' : '#2f4668';
-});
-
 // Black water with a broken bank and a few lines of moonlight.
 export function poolTex(rx:number,ry:number) {
   const c=document.createElement('canvas'), w=rx*2+10, h=ry*2+8;
