@@ -20,6 +20,10 @@ Press Start Game, choose a hero with the left and right arrow keys or a tap, the
 | Spend shards on magic | L | MAG | Y |
 | Pause | P or Escape | Pause button | Start |
 
+Magic with no shards left is a burst around the hero. It floors everyone near, costs 10 health and never kills you. The button turns red when it would hit someone. After a knockdown, jump rolls you up early.
+
+One swing per fall also reaches a foe on the ground. Hits without a long pause count as a streak: 10 pay half as much again, 20 pay double, and every tenth gives a shard. Between two swings you can turn to a foe behind you, and a swing that landed can be jumped out of.
+
 - **Vael** is a barbarian with a three-hit claymore combo. His lunge floors the first foe it reaches. A full charge sends fire down the road.
 - **Torvin** can power through a hit and launch enemies with his double-bladed battleaxe. His charged slam shakes the ground.
 - **Sirra** chains four quick spear strikes and can pierce a line of enemies.
@@ -64,6 +68,10 @@ The last stage has three parts: the courtyard, a lift up the great tower, and th
 
 A stage with `sections` changes scenery on the way. The view stays inside the current section, and the next one opens when its fights are won.
 
+### The Ember Pit (endless)
+
+The last entry in the stage list is one arena with waves that grow until your lives run out. Every fifth wave is a champion, and beating him gives a life. Every third wave pays renown and refills the pit. From wave five on, foes get tougher and hit harder. The title shows your longest run. `src/pit.ts` builds the waves.
+
 ## Progress and upgrades
 
 Clearing a fight saves a checkpoint, and Continue on the title starts from there. Finishing the stage gives a rank from S to D based on damage taken, falls and time. A run from a checkpoint or after a continue earns a B at most. Ranks and newly reached fights pay renown, which buys each hero more health, more damage or an extra starting shard. Progress and sound levels are kept in the browser's local storage, separately for each stage. `src/save.ts` reads and repairs the saved data, and `src/progress.ts` holds the rank and upgrade rules.
@@ -93,6 +101,8 @@ For the optional browser smoke test, install Playwright in the development envir
 
 `node tools/works.cjs` checks the vents, the shield and Grell in the Emberworks. `node tools/keep.cjs` checks Cinder Keep: priests, the lift, both bosses and the change of sections. `node tools/atlas/stages.cjs` cuts the painted backdrops and props in `tools/atlas/source/stages` down to game size.
 
+`node tools/feel.cjs` checks what players feel: swings that connect, the ways out of trouble, touch controls, the guard against a crashed frame, and co-op scaling. `node tools/pit.cjs` checks the endless mode.
+
 To check difficulty after changing an encounter, build and run `node tools/balance.cjs`. It plays the whole stage with every hero at two skill levels and reports time, damage, deaths and pacing for each fight. Pass a build folder, a run count, a window width and a stage number to compare builds, screen shapes or stages. The scripted players are for comparing versions and do not replace a playtest.
 
 ## Artwork and animation
@@ -121,4 +131,4 @@ This version reconstructs the lost arcade build from the prototype, conversation
 
 ## Co-op
 
-Use matching builds. The host simulates the game and sends snapshots at 20 Hz. Both players share spare lives. Live online sessions require the original viewer's room capability. To test locally, open two tabs at `/?mocknet` on the same development server, host in one and join in the other. This uses BroadcastChannel within the browser.
+Use matching builds. The host simulates the game and sends snapshots at 20 Hz. Both players share spare lives and are paid the same renown. Two heroes meet half as many foes again, one more at a time, and tougher bosses (`DUO_BOSS` in `src/main.ts`). A partner who stops playing for four seconds is brought along by the camera. Live online sessions require the original viewer's room capability. To test locally, open two tabs at `/?mocknet` on the same development server, host in one and join in the other. This uses BroadcastChannel within the browser.

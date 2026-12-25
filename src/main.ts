@@ -2525,7 +2525,7 @@ function muster(w: Wave) {
   }
   return queue;
 }
-const DUO_BOSS: Record<string, number> = { warlord: 1.5, brack: 1.35, grell: 1.25 };
+const DUO_BOSS: Record<string, number> = { warlord: 1.6, brack: 1.35, grell: 1.5, oathbound: 1.7, cindral: 1.7 };
 // Called whenever a boss appears or a partner comes or goes. Keeps the share of health he has left.
 function scaleBoss(f: Fighter) {
   const hp = Math.round(DEFS[f.kind].hp * (inPit() ? pitStrength(S.wave + 1).hp : 1) * (heroes.length > 1 ? DUO_BOSS[f.kind] ?? 1.4 : 1));
