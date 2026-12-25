@@ -132,7 +132,7 @@ const DEFS:Record<string,Definition> = {
   ironjaw: { hp: 95, speed: [64, 42], run: 170, jump: 255, combo: ['atk1'], score: 400, poise: 1, mat: 'metal', heavyGrab: 1, drop: { meat: 0.15 },
     atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 14, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 52, combo: 1, heavy: 0.45, cd: [1.3, 2.3], tell: [0.26, 0.36] } },
-  warlord: { name: 'Warlord Mordrake', hp: 380, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 5000, poise: 2, mat: 'metal',
+  warlord: { name: 'Warlord Mordrake', hp: 340, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 5000, poise: 2, mat: 'metal',
     boss: { moves: ['combo', 'spin', 'dash', 'leap'], hold: 110, roars: [
       { below: 0.62, text: 'TO ME, MY WARBAND!', calls: [['gnasher', -1], ['gnasher', 1]] },
       { below: 0.3, text: 'MORDRAKE IS ENRAGED', enrage: true, calls: [['hollow', -1], ['gnasher', 1]] },
