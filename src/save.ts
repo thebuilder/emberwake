@@ -12,6 +12,7 @@ export interface StageRecord {
 export interface Save {
   hero: string; // last one played
   renown: number; music: number; sound: number;
+  tips: string[]; // moves the player has already learned
   heroes: Record<string, Levels>;
   stages: Record<string, StageRecord>;
 }
@@ -32,6 +33,7 @@ export function parseSave(raw: string | null): Save {
   return {
     hero: text(data?.hero),
     renown: count(data?.renown, 9999), music: count(data?.music, 5, 5), sound: count(data?.sound, 5, 5),
+    tips: Array.isArray(data?.tips) ? data.tips.map(text).slice(0, 40) : [],
     heroes: Object.fromEntries(entries(data?.heroes).map(([hero, levels]) => [hero, readLevels(levels)])),
     stages: Object.fromEntries(entries(data?.stages).map(([id, s]) => [id, {
       best: count(s?.best, 9999999), hero: text(s?.hero), rank: text(s?.rank).slice(0, 1),

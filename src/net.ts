@@ -24,6 +24,7 @@ export interface Snapshot {
   f:[id:number,kind:number,x:number,y:number,z:number,face:number,tag:number,frame:number,hp:number,flags:number,charge:number][];
   h:[id:number,x:number,y:number,face:number,tag:number,frame:number,rider:number][];
   it:[id:number,kind:number,x:number,y:number,z:number,blink:number][];
+  cb?:number; rs?:[rank:string,seconds:number,falls:number,renown:number]; // hit streak; the result, once the stage is clear
   e:ReplayEvent[]; p:[number,number];
 }
 interface Presence {host?:string|null; hero?:string|null; j?:number; i?:number[]; s?:Snapshot; u?:Levels}
@@ -101,10 +102,17 @@ export async function hostGame(hero:string) {
   if (!lobby || net.role) return false;
   const code = Array.from({ length: 4 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
   try { game = await lobby.join('ew-' + code); } catch { return false; }
-  net.role = 'host'; net.code = code;
+  net.role = 'host'; net.code = code; listed = true;
   lobby.presence({ host: code, hero }).catch(() => {});
   notify();
   return true;
+}
+// Take the game off the open list while its second seat is taken.
+let listed = false;
+export function advertise(on:boolean, hero:string) {
+  if (!lobby || net.role !== 'host' || on === listed) return;
+  listed = on;
+  lobby.presence(on ? { host: net.code, hero } : { host: null, hero: null }).catch(() => {});
 }
 export async function joinGame(code:string, hero:string, upgrades:Levels) {
   if (!lobby || net.role) return false;
@@ -122,4 +130,4 @@ export function leaveGame() {
 }
 export function netSend(patch:Presence) { if (game) game.presence(patch).catch(() => {}); }
 export function netPeers() { try { return game ? game.peers().filter((p) => !p.sameTab) : []; } catch { return []; } }
-export function setLobbyHero(hero:string, upgrades:Levels) { if (lobby && net.role === 'host') lobby.presence({ hero }).catch(() => {}); if (game && net.role === 'guest') game.presence({ hero, u: upgrades }).catch(() => {}); }
+export function setLobbyHero(hero:string, upgrades:Levels) { if (lobby && net.role === 'host' && listed) lobby.presence({ hero }).catch(() => {}); if (game && net.role === 'guest') game.presence({ hero, u: upgrades }).catch(() => {}); }

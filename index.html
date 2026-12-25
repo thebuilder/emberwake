@@ -10,7 +10,7 @@
 :root{color-scheme:dark;--bg:#0c0710;--ink:#f4e6cc;--dim:#a88f8a;--ember:#ff8a3a;--gold:#ffd25a;--blood:#d8402e;--px:'Press Start 2P',ui-monospace,monospace}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font-family:var(--px);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#screen{position:absolute;left:0;top:0;width:576px;height:324px;transform-origin:0 0;overflow:hidden;background:#120a18}
+#screen{position:absolute;left:0;top:0;width:576px;height:324px;transform-origin:0 0;background:#120a18}
 /* never paint the unscaled layout: fitScreen() sets the inline style */
 #screen:not([style]){visibility:hidden}
 #screen #cv{position:absolute;inset:0;width:100%!important;height:100%!important;image-rendering:pixelated;display:block}
@@ -27,9 +27,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hi
 #shards i{width:6px;height:8px;background:#3a2620;clip-path:polygon(50% 0,100% 40%,50% 100%,0 40%)}
 #shards i.on{background:linear-gradient(90deg,#ff7a2a 50%,#ffd25a 50%)}
 #score{position:absolute;right:20px;top:6px;color:var(--ink);font-size:7px;letter-spacing:1px}
-#pausebtn{position:absolute;right:4px;top:3px;width:12px;height:12px;pointer-events:auto;background:none;border:0;padding:0;cursor:pointer}
-#pausebtn::before,#pausebtn::after{content:'';position:absolute;top:2px;width:3px;height:8px;background:var(--ink);box-shadow:1px 1px 0 #000}
-#pausebtn::before{left:3px}#pausebtn::after{left:7px}
+#pausebtn{position:absolute;right:0;top:0;width:34px;height:30px;pointer-events:auto;background:none;border:0;padding:0;cursor:pointer}
+#pausebtn::before,#pausebtn::after{content:'';position:absolute;top:5px;width:3px;height:8px;background:var(--ink);box-shadow:1px 1px 0 #000}
+#pausebtn::before{left:21px}#pausebtn::after{left:26px}
+#hits{position:absolute;right:8px;top:24px;color:var(--gold);font-size:8px;text-shadow:1px 1px 0 #6a1a10,2px 2px 0 #000}
+#tip{position:absolute;left:50%;top:44px;transform:translateX(-50%);width:max-content;max-width:86%;padding:4px 7px;font-size:6px;line-height:1.6;text-align:center;background:rgba(18,8,20,.82);box-shadow:0 0 0 1px #9a5a3a}
 #go{position:absolute;right:14px;top:64px;color:var(--gold);font-size:12px;text-shadow:2px 2px 0 #000}
 #msg{position:absolute;left:0;right:0;top:78px;text-align:center;font-size:13px;color:var(--gold);text-shadow:2px 2px 0 #6a1a10,3px 3px 0 #000;letter-spacing:1px}
 #bossbar{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);width:180px;text-align:center}
@@ -54,7 +56,8 @@ body.touch.playing #pad{display:block}
 #stickbase{position:absolute;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;border:2px solid rgba(244,230,204,.25);background:rgba(244,230,204,.06);left:22%;top:72%;opacity:.55}
 #stickbase.on{opacity:1}
 #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(244,230,204,.3);border:2px solid rgba(244,230,204,.55);transform:translate(-50%,-50%)}
-#btns{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:190px;height:170px;pointer-events:none}
+#btns{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:190px;height:170px;pointer-events:auto;touch-action:none}
+#btns::before{content:'';position:absolute;inset:-34px -14px -16px -34px}
 #btns button{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid rgba(0,0,0,.6);font:inherit;font-size:9px;color:#1a0a08;box-shadow:0 4px 0 rgba(0,0,0,.45);opacity:.82}
 #btns button.down{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.45);opacity:1}
 #bAtk{right:6px;bottom:28px;width:78px;height:78px;background:#ff8a3a}
@@ -63,16 +66,26 @@ body.touch.playing #pad{display:block}
 #bMagic.ready{background:#ffd25a;color:#1a0a08!important}
 /* landscape phone: pad floats over the game, so make it lighter */
 body:not(.portrait) #stickbase{top:auto;bottom:28px;margin:0;left:max(24px,env(safe-area-inset-left))}
-body:not(.portrait) #btns button{opacity:.55}
+body #stickzone #stickbase.on{margin:-52px 0 0 -52px;bottom:auto}
+body:not(.portrait) #btns button{opacity:.5}
+body:not(.portrait) #btns button.down{opacity:.8}
 body:not(.portrait) #btns{transform:scale(.85);transform-origin:100% 100%}
 body.portrait #pad{background:linear-gradient(#1a0e1c,#0c0710)}
-body.portrait #stickbase{left:26%;top:50%}
+body.portrait #stickbase{left:38%;top:50%}
 body.portrait #btns{bottom:auto;top:50%;transform:translateY(-50%)}
 #pause{background:rgba(12,7,16,.6)}
 #hud,.ov{zoom:1.5}
+/* fitScreen() gives the size of a HUD pixel and the free space around the picture. Keep clear of notches. */
+#hud{left:calc(max(0px,env(safe-area-inset-left) - var(--gapx,0px))/var(--hudpx,1));right:calc(max(0px,env(safe-area-inset-right) - var(--gapx,0px))/var(--hudpx,1));bottom:calc(max(0px,env(safe-area-inset-bottom) - var(--gapy,0px))/var(--hudpx,1))}
+/* on an upright phone the readouts move into the empty band above the picture, and grow */
+body.touch.portrait.roomy #hud{--up:calc(-1*(var(--gapy) - max(8px,env(safe-area-inset-top)))/var(--hudpx))}
+body.touch.portrait.roomy #plate{transform:translateY(var(--up)) scale(1.35);transform-origin:0 0;top:0}
+body.touch.portrait.roomy #p2{transform:translateY(var(--up)) scale(1.35);transform-origin:0 0;left:148px;top:0}
+body.touch.portrait.roomy #score,body.touch.portrait.roomy #pausebtn{transform:translateY(var(--up)) scale(1.35);transform-origin:100% 0;top:0}
+body.touch.portrait.roomy #score{right:28px;top:4px}
 #hud{font-variant-numeric:tabular-nums;text-transform:uppercase;filter:drop-shadow(0 1px 0 #190d22)}
 #lives:before{width:9px;height:8px;background-size:100% 100%}
-body.touch.playing.paused #pad{display:none}
+body.touch.playing.paused #pad,body.paused #tip,body.paused #msg{display:none}
 body.paused #msg{visibility:hidden}
 button.alt{font:inherit;font-size:6px;line-height:1.4;color:var(--ink);background:#3a2440;border:1px solid #7a5a8a;padding:5px 7px;min-height:22px;cursor:pointer;box-shadow:0 1px 0 #000}
 button.alt.sel{border-color:var(--gold);color:var(--gold)}
@@ -176,6 +189,7 @@ button.net{margin:0 .3em;padding:0 1em;min-height:calc(32*var(--u));font-size:ca
     <div id="plate"><span id="hudname">VAEL</span><span id="lives" aria-label="Spare lives">2</span><div id="hpbox"><div id="hp"></div></div><div id="shards"></div></div>
     <div id="p2" hidden><span id="p2name"></span><div id="hp2box"><div id="hp2"></div></div></div>
     <div id="score">0000000</div>
+    <div id="hits" hidden></div><div id="tip" role="status" hidden></div>
     <button id="pausebtn" aria-label="Pause"></button>
     <div id="go" hidden>GO &#9658;</div>
     <div id="msg" hidden></div>
@@ -247,6 +261,8 @@ function fitScreen() {
   const screen = document.getElementById('screen');
   document.getElementById('pad').style.top = portrait ? top + VH * scale + 'px' : '0px';
   document.body.classList.toggle('portrait', portrait);
+  document.body.classList.toggle('roomy', portrait && top >= 88);
+  for (const [name, value] of [['--gapx', left + 'px'], ['--gapy', top + 'px'], ['--hudpx', scale * 1.5]]) screen.style.setProperty(name, value);
   screen.style.width = width + 'px';
   screen.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
   return { width, scale };
@@ -259,7 +275,7 @@ function loadFailed(e) {
   const from = e.target?.src || e.target?.href || e.filename;
   if (window.__game || (from && !from.startsWith(location.origin))) return;
   const start = document.getElementById('start');
-  start.textContent = 'TRY AGAIN';
+  window.loadError = true; start.textContent = 'TRY AGAIN';
   start.disabled = false;
 }
 document.getElementById('start').addEventListener('click', (e) => {
