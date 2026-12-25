@@ -5,6 +5,12 @@ import verge from './art/road/verge.png';
 import cobbles from './art/road/road.png';
 import objects from './art/road/props.png';
 import rects from './art/road/props.json';
+import forge from './art/stages/forge.png';
+import keep from './art/stages/keep.png';
+import hall from './art/stages/hall.png';
+import tower from './art/stages/tower.png';
+import stageObjects from './art/stages/props.png';
+import stageRects from './art/stages/props.json';
 
 export const VW=576, VH=324, MAXW=780;
 export const HORIZON=146, OFFSET=56;
@@ -14,9 +20,14 @@ async function load(url:string) {
   return t;
 }
 const [vista,ground,atlas,bank]=await Promise.all([sunset,cobbles,objects,verge].map(load));
-// Stand-in scenery for unfinished stages: the sunset art mapped onto a night palette by brightness.
-const NIGHT=[[6,10,24],[22,44,62],[58,98,104],[206,226,204]];
-function moonlit(t:Texture) {
+// Roads, and all of the Fen's scenery, are the first stage's art mapped onto another palette by brightness.
+type Palette=number[][];
+const NIGHT:Palette=[[6,10,24],[22,44,62],[58,98,104],[206,226,204]];
+const SOOT:Palette=[[10,5,12],[48,26,40],[112,62,56],[246,176,104]];
+const SLATE:Palette=[[8,8,22],[34,36,66],[84,88,122],[206,204,226]];
+const MARBLE:Palette=[[16,8,20],[62,32,56],[126,78,98],[240,206,196]];
+const DAWN:Palette=[[26,12,30],[96,44,66],[206,118,96],[255,232,180]];
+function remap(t:Texture,palette:Palette,keep=.14) {
   const c=document.createElement('canvas'), {width,height}=t.source;
   c.width=width;c.height=height;
   const g=c.getContext('2d')!;
@@ -24,32 +35,79 @@ function moonlit(t:Texture) {
   const image=g.getImageData(0,0,width,height), d=image.data;
   for(let i=0;i<d.length;i+=4){
     const light=Math.min(.999,(d[i]*.3+d[i+1]*.55+d[i+2]*.15)/235)*3, k=Math.floor(light);
-    for(let j=0;j<3;j++)d[i+j]=(NIGHT[k][j]+(NIGHT[k+1][j]-NIGHT[k][j])*(light-k))*.86+d[i+j]*.14;
+    for(let j=0;j<3;j++)d[i+j]=(palette[k][j]+(palette[k+1][j]-palette[k][j])*(light-k))*(1-keep)+d[i+j]*keep;
   }
   g.putImageData(image,0,0);
   const out=Texture.from(c);
   out.source.scaleMode='nearest';
   return out;
 }
+export type Look='sunset'|'moonlit'|'forge'|'keep'|'hall'|'dawn';
 interface Scenery {sky:Texture;road:Texture;roadside:Texture;atlas:Texture}
-const looks:{sunset:Scenery;moonlit?:Scenery}={sunset:{sky:vista,road:ground,roadside:bank,atlas}};
-let current=looks.sunset;
-export function setLook(name:'sunset'|'moonlit') {
-  if(name==='moonlit')looks.moonlit??={sky:moonlit(vista),road:moonlit(ground),roadside:moonlit(bank),atlas:moonlit(atlas)};
-  current=looks[name]!;
+const outdoor:Scenery={sky:vista,road:ground,roadside:bank,atlas};
+const looks:Partial<Record<Look,Scenery>>={sunset:outdoor};
+// The later stages' paintings arrive after the title, with the rest of the cast.
+let art:Record<'forge'|'keep'|'hall'|'tower'|'props',Texture>;
+export async function loadBackdrops() {
+  const [a,b,c,d,e]=await Promise.all([forge,keep,hall,tower,stageObjects].map(load));
+  art={forge:a,keep:b,hall:c,tower:d,props:e};
 }
+const make:Record<Look,()=>Scenery>={
+  sunset:()=>outdoor,
+  moonlit:()=>({sky:remap(vista,NIGHT),road:remap(ground,NIGHT),roadside:remap(bank,NIGHT),atlas:remap(atlas,NIGHT)}),
+  forge:()=>({...outdoor,sky:art.forge,road:remap(ground,SOOT)}),
+  keep:()=>({...outdoor,sky:art.keep,road:remap(ground,SLATE),atlas:remap(atlas,SLATE,.3)}),
+  hall:()=>({...outdoor,sky:art.hall,road:remap(ground,MARBLE)}),
+  dawn:()=>({...outdoor,sky:remap(art.hall,DAWN,.45),road:remap(ground,DAWN,.3)}),
+};
+let current=outdoor, look:Look='sunset';
+export function setLook(name:Look) {
+  look=name;
+  current=looks[name]??=make[name]();
+}
+// Stone floors have no grass along the road.
+export const indoors=()=>look!=='sunset'&&look!=='moonlit';
+export const wallTex=()=>art.tower;
 const props = new Map<string,Texture>();
+type Prop=keyof typeof rects|keyof typeof stageRects;
 // Things to hit or pick up keep their own colours in every stage.
-export function prop(name:keyof typeof rects, scenery=false) {
-  const from=scenery ? current.atlas : atlas, key=name+from.uid;
+export function prop(name:Prop, scenery=false) {
+  const later=name in stageRects;
+  const from=later ? art.props : scenery ? current.atlas : atlas, key=name+from.uid;
   if(!props.has(key)) props.set(key,new Texture({
-    source:from.source,frame:new Rectangle(...rects[name])
+    source:from.source,frame:new Rectangle(...(later ? stageRects[name as keyof typeof stageRects] : rects[name as keyof typeof rects]))
   }));
   return props.get(key)!;
 }
 export const sky=()=>current.sky;
 export const road=()=>current.road;
 export const roadside=()=>current.roadside;
+
+function canvas(w:number,h:number,paint:(x:number,y:number)=>string|null) {
+  const c=document.createElement('canvas');
+  c.width=w;c.height=h;
+  const g=c.getContext('2d')!;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const colour=paint(x,y);if(colour){g.fillStyle=colour;g.fillRect(x,y,1,1)}}
+  const t=Texture.from(c);
+  t.source.scaleMode='nearest';
+  return t;
+}
+// An iron grate set into the floor, dark until it heats.
+export const grateTex=(rx:number,ry:number)=>canvas(rx*2+6,ry*2+6,(x,y)=>{
+  const dx=x+.5-rx-3, dy=y+.5-ry-3, r=Math.hypot(dx/rx,dy/ry);
+  if(Math.hypot(dx/(rx+3),dy/(ry+3))>=1)return null;
+  if(r>=1)return dy<0 ? '#6a5560' : '#2a1a26';
+  if(r>=.88)return dy<0 ? '#3a2834' : '#8a6a68';
+  return (x+Math.floor(y/2))%7<3 ? '#5a4650' : y%6===0 ? '#4a3642' : '#1c0a10';
+});
+// The Bulwark's tower shield, seen nearly edge on.
+export const shieldTex=()=>canvas(18,50,(x,y)=>{
+  const cut=Math.max(0,5-y,y-44)*.9, edge=2+cut;
+  if(x<edge||x>17-cut)return null;
+  if(x<edge+2||x>15-cut||y<2||y>47)return y%9===4 ? '#ffe2a0' : '#b98a4a';
+  if(Math.abs(y-24)<6-Math.abs(x-9.5))return '#ffd25a';
+  return x<8 ? '#6f93b8' : x<12 ? '#4a6a90' : '#2f4668';
+});
 
 // Black water with a broken bank and a few lines of moonlight.
 export function poolTex(rx:number,ry:number) {

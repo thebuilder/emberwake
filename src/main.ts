@@ -3,6 +3,7 @@ import type { Wave } from './stages/index.ts';
 import { poolAt, poolStep, climbOut } from './pools.ts';
 import { looseArrow, flyArrow, ARROW } from './arrow.ts';
 import type { Arrow } from './arrow.ts';
+import { vents, ventPhase, onVent, tickVent, setOff, VENT } from './vents.ts';
 import {containers, blockStep, barrelInReach, startLift, lift, fly, packCargo, readCargo} from './road-cargo.ts';
 import { hexBolt, advanceBolt } from './hex-bolt.ts';
 import 'pixi.js/unsafe-eval';
@@ -26,9 +27,12 @@ type Action = 'jump'|'atk'|'magic';
 type Movement = {mx:number; my:number; hold:boolean; run:boolean};
 type Intent = Movement & Record<Action,boolean> & {face:number; heavy:boolean; spin?:boolean};
 type Attacker = Point & {face:number;team:number;hs?:number};
-type Damage = {dmg:number; down?:boolean|number; big?:boolean|number; push?:number};
+// pierce: gets past a raised shield, like any big blow. crack: breaks Grell's plate.
+type Damage = {dmg:number; down?:boolean|number; big?:boolean|number; push?:number; pierce?:boolean; crack?:boolean};
 interface Definition {
-  sheet?:string; tint?:number; // stand-in art: borrow another fighter's sheet and recolour it
+  sheet?:string; tint?:number; size?:number; // stand-in art: borrow another fighter's sheet, recolour and scale it
+  shield?:boolean; // stops light blows from the front
+  plate?:boolean;  // takes a quarter of the damage until it is cracked
   name?:string; title?:string; hp:number; speed:[number,number]; run:number; jump:number;
   power?:number; // damage multiplier from upgrades
   combo:string[]; ride?:number; magic?:'fire'|'rock'|'bolt'|'hex'; magicPower?:number;
@@ -44,12 +48,12 @@ interface Definition {
 }
 // What a boss picks from, and what happens as its health falls.
 interface BossPlan {
-  moves:('combo'|'spin'|'dash'|'leap')[]; hold:number;
+  moves:('combo'|'spin'|'dash'|'leap'|'slam')[]; hold:number; stagger?:number;
   roars:{below:number; text:string; enrage?:boolean; unseat?:boolean; calls:[kind:string,side:number][]}[];
 }
 interface Brain {
   cd:number; side:number; reside:number; hang:number; yoff:number; back:number;
-  jatk?:boolean; phase?:number; foot?:number; last?:string|null;
+  jatk?:boolean; turn?:number; phase?:number; foot?:number; last?:string|null;
 }
 interface GameState {
   mode:string; stage:number; hero:string; camX:number; camT:number; lock:number|null; wave:number;
@@ -130,6 +134,17 @@ const DEFS:Record<string,Definition> = {
     ] },
     atk: { atk1: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, dash: { dmg: 15, down: 1 } },
     ai: { range: 48, combo: 2, cd: [0.8, 1.6], tell: [0.3, 0.3] } },
+  // ---- the Emberworks
+  bulwark: { sheet: 'ironjaw', tint: 0x8fb4d8, size: 0.86, shield: true, hp: 52, speed: [58, 40], run: 150, jump: 255, combo: ['atk1'], score: 350, mat: 'metal', drop: { shard: 0.5 },
+    atk: { atk1: { dmg: 9, push: 150 }, dash: { dmg: 9 } },
+    ai: { range: 44, combo: 1, cd: [1.4, 2.4], tell: [0.3, 0.3] } },
+  grell: { name: 'Forgemaster Grell', sheet: 'ironjaw', tint: 0xff9a5a, size: 1.3, plate: true, hp: 270, speed: [50, 36], run: 150, jump: 255, combo: ['atk1', 'atk3'], score: 7000, poise: 2, mat: 'metal',
+    boss: { moves: ['combo', 'slam'], hold: 80, stagger: 90, roars: [
+      { below: 0.62, text: 'THE FORGE ANSWERS HIM', calls: [] },
+      { below: 0.3, text: 'HIS PLATE FALLS AWAY', enrage: true, calls: [] },
+    ] },
+    atk: { atk1: { dmg: 12 }, atk3: { dmg: 18, down: 1 }, dash: { dmg: 12, down: 1 } },
+    ai: { range: 66, combo: 2, cd: [0.9, 1.7], tell: [0.38, 0.38] } },
 };
 // The loaded stage. loadStage() swaps these together with the scenery.
 let stage = STAGES[0], STAGE = stage.length, WAVES:Wave[] = stage.waves;
@@ -163,9 +178,9 @@ const bank = new TilingSprite({texture:BG.roadside(), width:STAGE+200, height:BG
 bank.position.set(-100,96);
 const embers = new Container<Ember>();
 const world = new Container();
-const props = new Container(), pools = new Container(), shadows = new Container(), actors = new Container(), fxl = new Container();
+const props = new Container(), pools = new Container(), grates = new Container(), shadows = new Container(), actors = new Container(), fxl = new Container();
 actors.sortableChildren = true;
-world.addChild(road, bank, props, pools, shadows, actors, fxl);
+world.addChild(road, bank, props, pools, grates, shadows, actors, fxl);
 const flash = new Graphics().rect(0, 0, BG.MAXW, VH).fill(0xffffff);
 flash.alpha = 0;
 root.addChild(skyS, embers, world, flash);
@@ -183,9 +198,10 @@ const SH = BG.shadowTex();
 const verge=world.addChild(new Container());
 function dressStage() {
   BG.setLook(stage.look);
-  skyS.texture=BG.sky(); road.texture=BG.road(); bank.texture=BG.roadside();
+  skyS.texture=BG.sky(); skyS.tint=BG.indoors() ? 0xc4b8c8 : 0xffffff; road.texture=BG.road(); bank.texture=BG.roadside();
   road.width=bank.width=STAGE+200;
-  for(const layer of [props,pools,verge])for(const s of layer.removeChildren())s.destroy();
+  bank.visible=!BG.indoors();
+  for(const layer of [props,pools,grates,verge])for(const s of layer.removeChildren())s.destroy();
   for(const [kind,x,y,size] of stage.landmarks) {
     const width=BG.prop(kind).width*size;
     const cart=kind==='cart';
@@ -206,6 +222,7 @@ function dressStage() {
       }
     }
     place(props,kind,x,y,size);
+    if(BG.indoors())continue;
     // Overlap one end of the silhouette with a small clump on the near side.
     const grass=place(props,'grass',Math.round(base+width*(x%2 ? -.31 : .32)),y+2,cart ? .42 : .57);
     grass.tint=0x9d6d66;
@@ -215,7 +232,12 @@ function dressStage() {
     s.anchor.set(.5);
     s.position.set(p.x,p.y);
   }
-  for(let x=30;x<STAGE;x+=117) place(verge,'grass',x,270+(x%11),.8+(x%3)*.1);
+  for(const v of stage.vents){
+    const s=grates.addChild(new Sprite(BG.grateTex(v.rx,v.ry)));
+    s.anchor.set(.5);
+    s.position.set(v.x,v.y);
+  }
+  if(!BG.indoors())for(let x=30;x<STAGE;x+=117) place(verge,'grass',x,270+(x%11),.8+(x%3)*.1);
   for(const x of stage.wheels) place(verge,'wheel',x,282);
   for(const x of stage.flags) place(verge,'flag',x,283);
   const night=stage.look==='moonlit';
@@ -273,11 +295,12 @@ function syncShadow(actor: Fighter|Hog) {
 
 // ------------------------------------------------------------------ fighters
 let atkSerial = 0;
+const PLATE_OPEN = 6; // seconds Grell's plate stays cracked
 const CHARGE_FULL = 0.55; // seconds of holding for a full-power heavy
 const FREE = ['idle', 'walk'];
 export class Fighter {
   id:number; kind:string; def:Definition; sheet:Sheet; team:number;
-  spr:AnimatedSprite; glow:Sprite; shadow:Sprite; ring:Graphics;
+  spr:AnimatedSprite; glow:Sprite; shadow:Sprite; ring:Graphics; shield:Sprite|null=null;
   x:number; y:number; z:number; vx:number; vy:number; vz:number; face:number;
   tx!:number; ty!:number; tz!:number;
   state:string; tag:string; t:number; phase=0; lastFrame:number; animDone=false;
@@ -286,6 +309,7 @@ export class Fighter {
   hexT:number; hexTick:number; hexDps:number; hexBy:Fighter|null; armorT:number;
   hitMemory=0;
   juggle:number; pullT:number; pullX:number; pullY:number;
+  crack=0; // seconds until the plate closes again
   open:number; warn:number; tell:number; stagger:number; next!:string; teleT!:number; skidT!:number;
   levels?:Levels; // a hero's upgrades, kept for the next stage
   intent:Intent; step:number; buffer:boolean; comboLimit:number;
@@ -306,6 +330,7 @@ export class Fighter {
     this.shadow = new Sprite();
     // charge ring on the ground under a hero holding attack
     this.ring = new Graphics(); this.ring.visible = false;
+    if (this.def.shield) { this.shield = actors.addChild(new Sprite(BG.shieldTex())); this.shield.anchor.set(.5); }
     actors.addChild(this.spr, this.glow); shadows.addChild(this.shadow, this.ring);
     this.x = x; this.y = y; this.z = 0; this.vx = 0; this.vy = 0; this.vz = 0;
     this.face = team ? -1 : 1; this.hp = this.def.hp; this.state = 'idle'; this.t = 0; this.inv = 0; this.hs = 0;
@@ -329,7 +354,10 @@ export class Fighter {
   show(tag: string, fr: number) { if (this.tag !== tag && this.sheet.anims[tag]) { this.tag = tag; this.spr.textures = this.sheet.anims[tag]; this.spr.gotoAndStop(0); } fr = Math.min(fr, this.spr.totalFrames - 1); if (this.spr.currentFrame !== fr) this.spr.gotoAndStop(fr); }
   get view() { return this.face < 0 && this.sheet.left ? this.sheet.left : this.sheet; }
   get frame() { return this.view.boxes[this.tag][this.spr.currentFrame]; }
-  wbox(b: Rect|null) { if (!b) return null; return { x: this.face > 0 ? this.x + b.x : this.x - b.x - b.w, y: this.y - this.z + b.y, w: b.w, h: b.h }; }
+  wbox(b: Rect|null) { if (!b) return null; const k = this.def.size ?? 1, w = b.w * k; return { x: this.face > 0 ? this.x + b.x * k : this.x - b.x * k - w, y: this.y - this.z + b.y * k, w, h: b.h * k }; }
+  // Down while he swings, for a moment after it has been beaten aside, and whenever he is off balance.
+  get guarding() { return !!this.def.shield && this.hp > 0 && this.free && this.open <= 0 && this.stunT <= 0; }
+  get plated() { return !!this.def.plate && !this.enraged && this.crack <= 0; }
   get castingBolt() { return this.def.kit?.bolt && ['heavy','atk3'].includes(this.atkTag ?? ''); }
   hitBox() { return !this.castingBolt && ['atk', 'dash', 'jump', 'bdash'].includes(this.state) && this.atkTag ? this.wbox(this.frame.hit) : null; }
   hurtBox() { return this.wbox(this.frame.hurt); }
@@ -364,7 +392,7 @@ export class Fighter {
     this.vx = this.intent.mx * (this.intent.run ? this.def.run : this.def.speed[0]); this.vy = this.intent.my * this.def.speed[1] * 0.6;
     this.play('jump'); sfx('jump');
   }
-  swing() { sfx('swing_' + ({ vael: 'sword', torvin: 'big', sirra: 'spear', maelis: 'staff', gnasher: 'club', hollow: 'spear', ironjaw: 'big', warlord: 'big', reedshot: 'spear', brack: 'big' }[this.kind] || 'sword')); }
+  swing() { sfx('swing_' + ({ vael: 'sword', torvin: 'big', sirra: 'spear', maelis: 'staff', gnasher: 'club', hollow: 'spear', ironjaw: 'big', warlord: 'big', reedshot: 'spear', brack: 'big', bulwark: 'club', grell: 'hammer' }[this.kind] || 'sword')); }
   startDash() {
     const k = this.team === 0 ? this.def.kit?.dash : null;
     this.state = 'dash'; this.t = 0; this.newAttack('dash'); this.play('dash', true); sfx('dash');
@@ -393,8 +421,16 @@ export class Fighter {
     if (e.state === 'held') { e.state = 'hurt'; e.t = 0; e.heldBy = null; e.vx = this.face * push; e.play('hurt'); }
   }
   takeHit(att: Attacker, data: Damage, cx: number, cy: number) {
+    const through = data.big || data.pierce;
+    if (this.guarding && !through && (att.x - this.x) * this.face > 0) {
+      fx('spark', this.x + this.face * 20, cy, { scale: 0.7 }); sfx('block');
+      if (att instanceof Fighter) { att.hs = 0.07; if (att.state === 'atk') att.vx = -att.face * 90; }
+      return;
+    }
+    if (this.def.shield && through) this.open = 2.2;
+    if (data.crack && this.plated) { this.crack = PLATE_OPEN; S.mark = null; this.recover(1.2); debris(this.x, this.y - 40, 14, 0xffb060); sfx('clang'); shake(6); }
     const stone = this.armorT > 0;
-    const raw = data.dmg * (att instanceof Fighter ? att.power : 1);
+    const raw = data.dmg * (att instanceof Fighter ? att.power : 1) * (this.plated ? 0.25 : 1);
     const dmg = stone ? Math.ceil(raw * 0.5) : raw;
     if (this.hero) run.taken += Math.min(this.hp, dmg) / this.def.hp;
     this.hp = Math.max(0, this.hp - dmg);
@@ -412,8 +448,9 @@ export class Fighter {
       // open: those hits fill his stagger meter four times faster, and a full meter floors him.
       const open = this.open > 0;
       // In the saddle only heavy blows, plunges and barrels shake him loose.
+      if (this.plated) { impact(this, att, cx, cy, dir, false, false); sfx('clang'); return; }
       this.stagger += this.mount ? dmg * (data.down ? 1.3 : open ? 1 : 0.4) : dmg * (open ? 2 : 0.5) * (data.big ? 1.5 : 1);
-      const fall = this.stagger >= 55 && (!!this.mount || this.z < 4);
+      const fall = this.stagger >= (this.def.boss.stagger ?? 55) && (!!this.mount || this.z < 4);
       impact(this, att, cx, cy, dir, fall, fall && big);
       if (fall) { this.knockdown(dir, 0.7); return; }
       if (open && !this.mount && !['down', 'getup'].includes(this.state)) { this.state = 'hurt'; this.t = 0; this.atkTag = null; this.vx = dir * 40; this.vy = 0; this.play('hurt'); }
@@ -451,7 +488,7 @@ export class Fighter {
     const oldX=this.x, oldY=this.y;
     this.x += this.vx * dt; this.y = clamp(this.y + this.vy * dt, TOP, BOT);
     if (this.entered) this.x = clamp(this.x, S.camX + 18, S.camX + VW - 18);
-    else if (this.x > S.camX + 18 && this.x < S.camX + VW - 18) { this.entered = true; const cry = { gnasher: 'goblin_taunt', hollow: 'bone_rattle', ironjaw: 'brute_growl', reedshot: 'bone_rattle' }[this.kind]; if (cry && this.team === 1 && Math.random() < 0.5) sfx(cry); }
+    else if (this.x > S.camX + 18 && this.x < S.camX + VW - 18) { this.entered = true; const cry = { gnasher: 'goblin_taunt', hollow: 'bone_rattle', ironjaw: 'brute_growl', reedshot: 'bone_rattle', bulwark: 'brute_growl' }[this.kind]; if (cry && this.team === 1 && Math.random() < 0.5) sfx(cry); }
     if (!this.entered || this.z > 0) return;
     // A fall is allowed to end in the water: splash() handles that landing.
     if (!['dash', 'down', 'jump'].includes(this.state)) poolStep(stage.pools,this,oldX,oldY,TOP,BOT,this.free && (this.ai || !this.intent.my) ? this.def.speed[1]*dt : 0);
@@ -473,6 +510,7 @@ export class Fighter {
     if (this.hs > 0) { this.hs -= dt; return; }
     this.t += dt; this.inv = Math.max(0, this.inv - dt); this.dashCd = Math.max(0, this.dashCd - dt);
     if (this.open > 0) this.open -= dt;
+    if (this.crack > 0) this.crack -= dt;
     if (this.stun && (this.hitMemory -= dt) <= 0) this.stun = 0;
     if (this.tell > 0 && this.state === 'atk') {
       this.tell -= dt;
@@ -584,6 +622,18 @@ export class Fighter {
         this.vx = this.vy = 0; this.warn = 1;
         if (this.next === 'leap' && this.t > this.teleT - 0.25) this.play('brace');
         if (this.t > this.teleT) this.bossGo();
+        break;
+      }
+      // Grell's hammer: the ring in front of him is what it hits.
+      case 'bslam': {
+        const m = S.mark;
+        if (m && this.spr.currentFrame >= 4) {
+          S.mark = null; this.warn = 0;
+          slamQuake(this, true); areaHit(this, m.x, m.y, m.rx!, ringDepth(m.rx!), { dmg: this.enraged ? 22 : 18, down: 1, big: 1 });
+          const v = this.ai?.phase ? ventNear(m.x) : null;
+          if (v) setOff(v);
+        }
+        if (this.animDone) this.recover(this.enraged ? 1 : 1.5);
         break;
       }
       case 'bleap': {
@@ -813,6 +863,7 @@ export class Fighter {
     this.state = 'btele'; this.t = 0; this.next = next; this.teleT = sec * (this.enraged ? 0.75 : 1); this.atkTag = null; this.vx = this.vy = 0;
     this.face = Math.sign(target.x - this.x) || this.face; this.tx = target.x; this.ty = target.y;
     this.tag = ''; this.play('charge', true); sfx('warn');
+    if (next === 'slam') S.mark = { kind: 'ring', x: clamp(this.x + this.face * 48, S.camX + 30, S.camX + VW - 30), y: this.y, rx: 72, t: 0 };
     if (next === 'dash') S.mark = { kind: 'lane', x: this.x, y: this.y, dir: this.face, t: 0 };
     if (next === 'spin') S.mark = { kind: 'ring', x: this.x, y: this.y, rx: 104, t: 0, follow: this };
   }
@@ -824,6 +875,8 @@ export class Fighter {
       this.state = 'bleap'; this.t = 0; this.vz = (G * T) / 2; this.z = 0.1; this.vx = (tx - this.x) / T; this.vy = (ty - this.y) / T;
       this.face = Math.sign(tx - this.x) || this.face;
       S.mark = { kind: 'ring', x: tx + this.face * 12, y: ty, rx: 54, t: 0 }; sfx('jump');
+    } else if (this.next === 'slam') {
+      this.state = 'bslam'; this.t = 0; this.tag = ''; this.play('atk3'); this.swing();
     } else if (this.next === 'dash') {
       this.state = 'bdash'; this.t = 0; this.newAttack('dash'); this.tag = ''; this.play('dash', true); sfx('dash'); shake(3);
     } else {
@@ -851,7 +904,7 @@ export class Fighter {
   }
   die() {
     this.state = 'dead'; this.t = 0;
-    sfx(this.team === 1 ? 'die_' + ({ gnasher: 'goblin', hollow: 'bone', ironjaw: 'brute', warlord: 'boss', reedshot: 'bone', brack: 'boss' }[this.kind] || 'goblin') : 'ko');
+    sfx(this.team === 1 ? 'die_' + ({ gnasher: 'goblin', hollow: 'bone', ironjaw: 'brute', warlord: 'boss', reedshot: 'bone', brack: 'boss', bulwark: 'brute', grell: 'boss' }[this.kind] || 'goblin') : 'ko');
     if (this.team === 1) {
       S.score += this.def.score || 0;
       const d = this.def.drop || {};
@@ -867,18 +920,20 @@ export class Fighter {
       const {texture} = this.view.anims[this.tag][s.currentFrame];
       s.texture = texture;
       s.anchor.copyFrom(texture.defaultAnchor!);
-    } else s.scale.x = this.face;
+    }
+    const size = this.def.size ?? 1;
+    s.scale.set(this.sheet.left ? size : this.face * size, size);
     s.x = Math.round(this.x); s.y = Math.round(this.y - this.z); s.zIndex = this.y + (this.mount ? 0.5 : 0) + (this.state === 'held' ? 0.4 : 0);
     const ch = this.state === 'charge', ck = ch ? Math.min(1, this.t / CHARGE_FULL) : 0;
     if (ch) s.x += Math.round(rand(-1, 1) * (0.4 + ck)); // trembles with the effort
     s.tint = this.flashT > 0.05 ? 0xffffff : this.flashT > 0 ? 0xff5a4a : this.inv > 0 && this.team === 0 && this.state !== 'magic' && Math.floor(this.inv * 16) % 2 ? 0x9a9aff
-      : this.stunT > 0 ? (Math.floor(S.time * 18) % 2 ? 0xbfe6ff : 0x7aa8ff) : this.hexT > 0 ? 0xc79aff : this.slowT > 0 ? 0xb8a0e8 : this.armorT > 0 ? (this.armorT < 1.2 && Math.floor(S.time * 10) % 2 ? 0xffffff : 0xd0b890) : this.def.tint ?? 0xffffff;
+      : this.stunT > 0 ? (Math.floor(S.time * 18) % 2 ? 0xbfe6ff : 0x7aa8ff) : this.hexT > 0 ? 0xc79aff : this.slowT > 0 ? 0xb8a0e8 : this.armorT > 0 ? (this.armorT < 1.2 && Math.floor(S.time * 10) % 2 ? 0xffffff : 0xd0b890) : this.crack > 0 ? (this.crack < 1.5 && Math.floor(S.time * 10) % 2 ? this.def.tint! : 0xb9b2c4) : this.def.plate && this.enraged ? 0xb9b2c4 : this.def.tint ?? 0xffffff;
     if (this.stunT > 0 && this.z === 0) s.x += Math.floor(S.time * 30) % 2 ? 1 : -1;
     const gl = this.glow;
-    const warn = this.warn > 0 && this.flashT <= 0.04, rage = this.enraged && this.alive && !warn && this.flashT <= 0.04;
+    const warn = this.warn > 0 && this.flashT <= 0.04, rage = (this.enraged || this.plated) && this.alive && !warn && this.flashT <= 0.04;
     gl.visible = s.visible && (this.flashT > 0.04 || ch || warn || rage);
     if (gl.visible) {
-      gl.texture = s.texture; gl.anchor.copyFrom(s.anchor); gl.x = s.x; gl.y = s.y; gl.scale.x = s.scale.x; gl.zIndex = s.zIndex + 0.01;
+      gl.texture = s.texture; gl.anchor.copyFrom(s.anchor); gl.x = s.x; gl.y = s.y; gl.scale.copyFrom(s.scale); gl.zIndex = s.zIndex + 0.01;
       if (ch && this.flashT <= 0.04) {
         // pulse speeds up and brightens while charging, then flickers hot white once full
         const pulse = 0.5 + 0.5 * Math.sin(this.t * (8 + 22 * ck));
@@ -887,6 +942,12 @@ export class Fighter {
       } else if (warn) { gl.alpha = Math.floor(S.time * 14) % 2 ? 0.75 : 0.25; gl.tint = 0xff2a1a; }
       else if (rage) { gl.alpha = 0.16 + 0.1 * Math.sin(S.time * 9); gl.tint = 0xff5a1a; }
       else { gl.alpha = 1; gl.tint = 0xffffff; }
+    }
+    if (this.shield) {
+      const g = this.shield, up = this.guarding;
+      g.visible = s.visible && this.state !== 'dead';
+      g.position.set(s.x + this.face * (up ? 17 : 24), s.y - (up ? 32 : 13));
+      g.rotation = up ? 0 : this.face * 1.1; g.scale.x = this.face; g.tint = this.flashT > 0.05 ? 0xffd0c0 : 0xffffff; g.zIndex = s.zIndex + 0.02;
     }
     const rg = this.ring;
     rg.visible = ch && s.visible;
@@ -899,7 +960,7 @@ export class Fighter {
     }
     syncShadow(this);
   }
-  destroy() { this.spr.destroy(); this.glow.destroy(); this.shadow.destroy(); this.ring.destroy(); }
+  destroy() { this.spr.destroy(); this.glow.destroy(); this.shadow.destroy(); this.ring.destroy(); this.shield?.destroy(); }
 }
 
 // ------------------------------------------------------------------ impact: the part that makes hits feel heavy
@@ -947,7 +1008,7 @@ function areaHit(att: Attacker, x: number, y: number, rx: number, ry: number, da
   for (const t of fighters) {
     if (t.team === att.team || !t.hittable || t.z > 14) continue;
     const dx = (t.x - x) / rx, dy = (t.y - y) / ry;
-    if (dx * dx + dy * dy < 1) t.takeHit(att, data, t.x, t.y - 16);
+    if (dx * dx + dy * dy < 1) t.takeHit(att, { ...data, pierce: true }, t.x, t.y - 16);
   }
 }
 function flameLine(f: Fighter, n = 4, dmg = 12) {
@@ -1112,7 +1173,7 @@ function loadStage(n: number) {
   if (stage === STAGES[n]) return;
   stage = STAGES[n]; STAGE = stage.length; WAVES = stage.waves;
   for (const {sprite, shadow} of cargoArt) { sprite.destroy(); shadow.destroy(); }
-  cargo = containers(stage.cargo); cargoArt = cargoSprites();
+  cargo = containers(stage.cargo); cargoArt = cargoSprites(); forgeVents = vents(stage.vents);
   dressStage(); stageText();
 }
 function stageText() {
@@ -1173,7 +1234,7 @@ function updateCargo(dt: number) {
       smashNear(source,x,y,27,13);
       for (const t of fighters) {
         if (t.team !== by.team && t.hittable && Math.abs(t.x-x)<=43 && Math.abs(t.y-y)<=14 && t.z<top)
-          t.takeHit(source,{dmg:28,down:1},t.x,t.y-t.z-23);
+          t.takeHit(source,{dmg:28,down:1,pierce:true,crack:true},t.x,t.y-t.z-23);
       }
     }
   }
@@ -1246,6 +1307,38 @@ function drawArrows() {
     arrowArt.rect(d > 0 ? x - 21 : x + 17, top - 2, 4, 6).fill(0x6fd6a0);
   }
 }
+// The forge's grates. Bursts belong to nobody, so they pay no points and spare no side.
+let forgeVents = vents(stage.vents);
+const ventNear = (x: number) => forgeVents.filter((v) => v.x > S.camX && v.x < S.camX + VW).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0] ?? null;
+function updateVents(dt: number) {
+  for (const v of forgeVents) {
+    const phase = tickVent(v, dt), seen = v.x > S.camX - 20 && v.x < S.camX + VW + 20;
+    if (phase && seen) {
+      if (phase === 'hiss') sfx('charge');
+      if (phase === 'burst') {
+        sfx('fire_ignite'); shake(3);
+        for (const k of [-1, 0, 1]) fx('fire', v.x + k * v.rx * 0.55, v.y + (k ? 0 : v.ry * 0.4), { sheet: 'pillar', front: false, scale: k ? 0.8 : 1 });
+      }
+    }
+    if (ventPhase(v) !== 'burst' || S.mode !== 'play') continue;
+    smashNear({ team: -1, face: 1, x: v.x, y: v.y }, v.x, v.y, v.rx * 0.6, v.ry * 0.6);
+    for (const f of [...fighters]) {
+      if (v.struck.has(f) || !f.hittable || !onVent(v, f.x, f.y) || (f.z > VENT.height && !f.mount)) continue;
+      v.struck.add(f);
+      f.takeHit({ team: -1, face: Math.sign(f.x - v.x) || 1, x: v.x, y: v.y }, { dmg: VENT.dmg, down: 1, pierce: true, crack: true }, f.x, f.y - f.z - 20);
+    }
+  }
+}
+const ventGlow = new Graphics(); grates.parent!.addChildAt(ventGlow, grates.parent!.getChildIndex(grates) + 1);
+function drawVents() {
+  ventGlow.clear();
+  for (const v of forgeVents) {
+    const phase = ventPhase(v); if (phase === 'rest') continue;
+    const k = phase === 'burst' ? 1 : (v.t - VENT.rest) / VENT.hiss, pulse = Math.floor(v.t * (8 + 14 * k)) % 2;
+    ventGlow.ellipse(v.x, v.y, v.rx, v.ry).fill({ color: 0xff7a1a, alpha: 0.15 + 0.45 * k }).stroke({ width: 2, color: pulse ? 0xffe08a : 0xff5a1a, alpha: 0.5 + 0.5 * k });
+    if (phase === 'hiss' && Math.random() < 0.25 + k * 0.4) spark(v.x + rand(-v.rx, v.rx) * 0.8, v.y + rand(-v.ry, v.ry) * 0.6, rand(-6, 6), rand(-70, -30), pulse ? 0xffd25a : 0xff8a3a, 0.4, 1);
+  }
+}
 // lingering effects: hex (damage over time that feeds the witch), slow, paralysis, stone skin
 function status(f: Fighter, dt: number) {
   if (f.slowT > 0) f.slowT -= dt;
@@ -1270,7 +1363,7 @@ function castMagic(caster: Fighter, lvl: number) {
   if(!kind)return;
   screenFlash({ fire: 0xff7a2a, rock: 0xc8a070, bolt: 0xbfe6ff, hex: 0xb070ff }[kind], 0.55);
   shake(5); sfx('boom');
-  const hit = (t:Fighter, data:Damage) => { if (t.alive && t.state !== 'dead') { t.inv = 0; t.takeHit(caster, data, t.x, t.y - 16); } };
+  const hit = (t:Fighter, data:Damage) => { if (t.alive && t.state !== 'dead') { t.inv = 0; t.takeHit(caster, { ...data, pierce: true }, t.x, t.y - 16); } };
   if (kind === 'rock') {
     // Anvil drop: the axe comes down, the ground caves in and drags every foe on screen to Torvin's feet,
     // then the rebound throws them all into the air, where they can be juggled.
@@ -1394,6 +1487,8 @@ function think(f: Fighter, dt: number) {
   I.mx = Math.abs(dx) > 3 ? Math.sign(dx) * (Math.abs(dx) > 20 ? 1 : 0.6) : 0;
   I.my = Math.abs(dy) > 2 ? Math.sign(dy) * 0.8 : 0;
   I.face = Math.sign(dxp) || f.face;
+  // A shield bearer turns slowly, so getting behind him is worth something.
+  if (f.def.shield) { ai.turn = I.face === f.face ? 0 : (ai.turn ?? 0) + dt; if (ai.turn < 0.5) { I.face = f.face; I.mx *= 0.3; if (ai.turn) return; } }
   if (ai.back > 0) { ai.back -= dt; I.mx = -Math.sign(dxp) * 0.7; return; }
   const cfg = f.def.ai;
   // Run only across a long gap, then return to walking speed before combat.
@@ -1456,9 +1551,10 @@ function thinkBoss(f: Fighter, dt: number) {
   }
   let pick;
   if (!plan.moves.includes('leap')) {
-    if (d > 100 && Math.abs(dyp) < 9) pick = 'dash';
+    if (plan.moves.includes('dash') && d > 100 && Math.abs(dyp) < 9) pick = 'dash';
+    else if (plan.moves.includes('slam') && d < 112 && Math.abs(dyp) < 12 && (d > f.def.ai.range || ai.last !== 'slam' || Math.random() < 0.4)) pick = 'slam';
     else if (d < f.def.ai.range + 9 && Math.abs(dyp) < 8) pick = 'combo';
-    else { ai.cd = 0; I.mx = d > f.def.ai.range ? Math.sign(dxp) * 0.9 : 0; I.my = Math.abs(dyp) > 4 ? Math.sign(dyp) * 0.8 : 0; return; }
+    else { ai.cd = 0; I.mx = d > f.def.ai.range ? Math.sign(dxp) * (f.def.plate && f.enraged ? 1.7 : 0.9) : 0; I.my = Math.abs(dyp) > 4 ? Math.sign(dyp) * 0.8 : 0; return; }
   }
   else if (d < 74 && Math.abs(dyp) < 10) pick = Math.random() < 0.5 ? 'combo' : 'spin';
   else if (Math.abs(dyp) < 9 && d > 100 && Math.random() < 0.5) pick = 'dash';
@@ -1469,7 +1565,7 @@ function thinkBoss(f: Fighter, dt: number) {
   if (pick === 'combo') {
     if (d > f.def.ai.range + 9) { I.mx = Math.sign(dxp); ai.cd = 0; ai.last = null; return; }
     f.face = Math.sign(dxp) || f.face; I.atk = true; f.comboLimit = f.enraged ? 3 : 2 + Math.floor(Math.random() * 2);
-  } else f.telegraph(pick, pick === 'spin' ? 0.7 : pick === 'dash' ? 0.75 : 0.5, p);
+  } else f.telegraph(pick, pick === 'spin' ? 0.7 : pick === 'dash' ? 0.75 : pick === 'slam' ? 0.95 : 0.5, p);
 }
 
 // Brack in the saddle: trot into the hero's lane at a distance, paint it, then ride through.
@@ -1706,7 +1802,7 @@ function clearWorld() {
   for (const h of hogs) { h.destroy(); } hogs.length = 0;
   for (const it of items) removePickup(it); items.length = 0;
   for (const s of fxs) s.destroy(); fxs.length = 0; timers.length = 0;
-  bolts.length = 0; arrows.length = 0;
+  bolts.length = 0; arrows.length = 0; forgeVents = vents(stage.vents);
 }
 // from: the fight to continue at, 0 for a fresh run
 function startGame(from = 0) {
@@ -1793,6 +1889,7 @@ function update(dt: number) {
   for (const h of hogs) if (!(frozen && h.team === 1)) h.update(dt);
   updateBolts(dt);
   updateArrows(dt);
+  updateVents(dt);
   updateCargo(dt);
   // an action started: the buffered press is used up
   for (const h of heroes) {
@@ -1810,7 +1907,7 @@ function update(dt: number) {
       const left = Math.min(a.x,hb.x), right = Math.max(a.x,hb.x+hb.w);
       smashNear(a,(left+right)/2,a.y,(right-left)/2,12);
     }
-    let data:Damage = a instanceof Hog ? { dmg: 15, down: 1 } : a.def.atk[a.atkTag!] || { dmg: 5 };
+    let data:Damage = a instanceof Hog ? { dmg: 15, down: 1, pierce: true } : a.def.atk[a.atkTag!] || { dmg: 5 };
     // a heavy released before full charge is weaker, a full one hits much harder
     if (a instanceof Fighter && a.atkTag === 'heavy' && a.team === 0) data = { ...data, dmg: Math.round(data.dmg * (a.charged ? 1.6 : 0.7)), big: a.charged ? 1 : 0 };
     for (const t of fighters) {
@@ -1845,7 +1942,7 @@ function update(dt: number) {
       if (t === a || t.team !== a.team || !t.hittable || a.thrownHits.has(t) || Math.abs(t.y - a.y) > DEPTH) continue;
       const o = overlap(hb, t.hurtBox()); if (!o) continue;
       a.thrownHits.add(t);
-      t.takeHit(a.thrown, a.thrown.def.atk.thrown, o.x + o.w / 2, o.y + o.h / 2);
+      t.takeHit(a.thrown, { ...a.thrown.def.atk.thrown, pierce: true }, o.x + o.w / 2, o.y + o.h / 2);
     }
   }
 
@@ -1980,16 +2077,18 @@ function drawMark(dt: number) {
   const a = 0.35 + 0.35 * (Math.floor(m.t * 12) % 2);
   if (m.kind === 'ring') {
     const x = m.follow ? m.follow.x : m.x, y = m.follow ? m.follow.y : m.y;
-    mark.ellipse(x, y, m.rx!, Math.min(DEPTH + 4, m.rx! * 0.26)).fill({ color: 0xff2a1a, alpha: a * 0.35 }).stroke({ width: 2, color: 0xff4a2a, alpha: a + 0.2 });
+    mark.ellipse(x, y, m.rx!, ringDepth(m.rx!)).fill({ color: 0xff2a1a, alpha: a * 0.35 }).stroke({ width: 2, color: 0xff4a2a, alpha: a + 0.2 });
   } else {
     const x0 = m.dir! > 0 ? m.x : S.camX, x1 = m.dir! > 0 ? S.camX + VW : m.x;
     mark.rect(x0, m.y - CHARGE_DEPTH, x1 - x0, CHARGE_DEPTH * 2).fill({ color: 0xff2a1a, alpha: a * 0.45 }).stroke({ width: 1, color: 0xff4a2a, alpha: a });
   }
 }
+const ringDepth = (rx: number) => Math.min(DEPTH + 4, rx * 0.26);
 let showBoxes = false;
 function render(dt: number) {
   drawCargo();
   drawArrows();
+  drawVents();
   for (const f of fighters) f.sync();
   for (const h of hogs) h.sync();
   const cam = Math.round(S.camX);
@@ -2064,7 +2163,7 @@ addEventListener('touchstart', () => setTimeout(fit, 0), { once: true, passive: 
 document.body.classList.remove('loading');
 startBtn.disabled = false; ($('upgrade') as HTMLButtonElement).disabled = false; drawTitle();
 pickHero(HEROES.includes(save.hero) ? save.hero : 'vael'); pickStage(0);
-Promise.all([loadCast(['gnasher', 'hollow', 'ironjaw', 'warlord', 'hog']), ...HEROES.map((n) => loadLeft(SHEETS[n]))])
+Promise.all([BG.loadBackdrops(), loadCast(['gnasher', 'hollow', 'ironjaw', 'warlord', 'hog']), ...HEROES.map((n) => loadLeft(SHEETS[n]))])
   .then(() => Promise.all(Object.values(SHEETS).map((sheet) => sheet.left ? null : loadLeft(sheet))))
   .then(() => {
     for (const kind in DEFS) if (DEFS[kind].sheet) SHEETS[kind] = SHEETS[DEFS[kind].sheet!];
@@ -2103,7 +2202,7 @@ function hostNet() {
 }
 const fl = (f:Fighter) => (f.spr.visible ? 1 : 0) | (f.flashT > 0.05 ? 2 : f.flashT > 0 ? 4 : 0) | (f.inv > 0 && f.team === 0 && f.state !== 'magic' ? 8 : 0) | (f.state === 'charge' ? 16 : 0) | (f.charged ? 32 : 0) |
   (f.warn > 0 ? 64 : 0) | (f.enraged ? 128 : 0) | (f.mount ? 256 : 0) | (['grab', 'knee'].includes(f.state) ? 512 : 0) | (f.team ? 1024 : 0) | (f.state === 'dead' ? 2048 : 0) | (f.state === 'held' ? 4096 : 0) |
-  (f.stunT > 0 ? 8192 : 0) | (f.hexT > 0 || f.slowT > 0 ? 16384 : 0) | (f.armorT > 0 ? 32768 : 0) | (f.state === 'draw' ? 65536 : 0);
+  (f.stunT > 0 ? 8192 : 0) | (f.hexT > 0 || f.slowT > 0 ? 16384 : 0) | (f.armorT > 0 ? 32768 : 0) | (f.state === 'draw' ? 65536 : 0) | (f.def.shield && !f.guarding ? 131072 : 0) | (f.crack > 0 ? 262144 : 0);
 let sendT = 0, snapN = 0;
 function hostSend(dt: number) {
   sendT -= dt; if (sendT > 0) return;
@@ -2111,7 +2210,7 @@ function hostSend(dt: number) {
   const m = S.mark;
   netSend({ s: {
     cargo: packCargo(cargo),
-    st: STAGES.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir]),
+    st: STAGES.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir]), vt: forgeVents.map((v) => r1(v.t * 10)),
     n: ++snapN, c: r1(S.camX), m: MODES.indexOf(S.mode), sc: S.score, l: S.lives, sh: S.shards, go: S.goT > 0 ? 1 : 0, pz: S.paused ? 1 : 0, w: VW,
     b: S.boss ? S.boss.id : 0,
     mk: m ? [m.kind === 'ring' ? 0 : 1, r1(m.follow ? m.follow.x : m.x), r1(m.follow ? m.follow.y : m.y), m.rx || 0, m.dir || 0] : 0,
@@ -2173,7 +2272,7 @@ function guestApply(s: Snapshot) {
     f.face = face; f.show(TAGS[tg] || 'idle', fr); f.hp = (hp / 100) * f.def.hp;
     f.spr.visible = !!(flg & 1); f.flashT = flg & 2 ? 0.1 : flg & 4 ? 0.03 : 0; f.inv = flg & 8 ? (S.time % 1) + 0.1 : 0;
     f.state = flg & 16 ? 'charge' : flg & 2048 ? 'dead' : flg & 512 ? 'grab' : flg & 4096 ? 'held' : flg & 65536 ? 'draw' : 'idle';
-    f.t = flg & 16 ? ct / 20 : 0; f.charged = !!(flg & 32); f.chargedAt = 0; f.warn = flg & 64 ? 1 : 0; f.enraged = !!(flg & 128); f.mount = null; f.stunT = flg & 8192 ? 1 : 0; f.hexT = flg & 16384 ? 1 : 0; f.armorT = flg & 32768 ? 5 : 0;
+    f.t = flg & 16 ? ct / 20 : 0; f.charged = !!(flg & 32); f.chargedAt = 0; f.warn = flg & 64 ? 1 : 0; f.enraged = !!(flg & 128); f.mount = null; f.stunT = flg & 8192 ? 1 : 0; f.hexT = flg & 16384 ? 1 : 0; f.armorT = flg & 32768 ? 5 : 0; f.open = flg & 131072 ? 1 : 0; f.crack = flg & 262144 ? 2 : 0;
   }
   for (const [id, f] of mir) if (!seen.has(id)) { f.destroy(); mir.delete(id); fighters.splice(fighters.indexOf(f), 1); }
   const seenH = new Set();
@@ -2188,6 +2287,7 @@ function guestApply(s: Snapshot) {
   for (const [id, h] of mirH) if (!seenH.has(id)) { h.destroy(); mirH.delete(id); hogs.splice(hogs.indexOf(h), 1); }
   arrows.length = 0;
   for (const [x, y, dir] of s.ar || []) arrows.push({ x, y, dir, left: ARROW.range, dmg: 0, team: 1 });
+  s.vt?.forEach((t, i) => { if (forgeVents[i]) forgeVents[i].t = t / 10; });
   const seenI = new Set();
   for (const [id, k, x, y, z, blink] of s.it || []) {
     let it = mirI.get(id);
@@ -2270,7 +2370,7 @@ function downloadSheet(name: string) {
 const debugGame = {
   S, fighters, hogs, items, get cargo(){ return cargo; }, SHEETS, heroes, bolts, net, get player() { return player; }, get mate() { return mate; },
   start: (h = 'vael', n = 0) => { S.hero = h; pickStage(n); startGame(); },
-  get stage() { return stage; }, arrows,
+  get stage() { return stage; }, arrows, get vents() { return forgeVents; },
   sim(sec:number, inputFn?:(buttons:typeof input,keys:Record<string,boolean>,time:number)=>void) { for (let t = 0; t < sec; t += 1 / 120) { if (inputFn) inputFn(input, keys, t); update(1 / 120); } render(0); },
   spawn, boxes: (v = true) => (showBoxes = v), exportSheet: downloadSheet,
   warp(x:number) { if(!player)return; player.x = x; S.camX = clamp(x - VW * 0.42, 0, STAGE - VW); while (WAVES[S.wave] && WAVES[S.wave].at < x - 1) S.wave++; },

@@ -37,4 +37,5 @@ export const ashenRoad:Stage = {
     ['crate',2470,225,'meat'], ['jar',2620,162,'shard'],
   ],
   pools: [],
+  vents: [],
 };

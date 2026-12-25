@@ -1,0 +1,43 @@
+// Cuts the painted stage backdrops and props down to game size.
+// node tools/atlas/stages.cjs reads tools/atlas/source/stages and writes src/art/stages.
+const fs=require('node:fs'), path=require('node:path'), sharp=require('sharp');
+const from=path.join(__dirname,'source/stages'), to=path.join(__dirname,'../../src/art/stages');
+const save=(image,name,colours=128)=>image.png({palette:true,colours,dither:.35,effort:10}).toFile(path.join(to,name+'.png'));
+// Backdrops share the first stage's size. `top` puts the painted floor line where the road starts.
+const SKIES={forge:100,keep:80,hall:80};
+// Left to right, top to bottom on the sheet, with the height each should have in the game.
+const PROPS={furnace:142,anvil:56,crane:128,arms:58,statue:128,brazier:84,column:112,candles:96};
+(async()=>{
+  fs.mkdirSync(to,{recursive:true});
+  for(const name in SKIES)await save(sharp(path.join(from,name+'.webp')).extract({left:0,top:SKIES[name],width:1344,height:377}).resize(780,219),name);
+  await save(sharp(path.join(from,'tower.webp')).resize(512,512),'tower');
+  // Key out the magenta, then trim each cell to what is drawn in it.
+  const {data,info}=await sharp(path.join(from,'props.webp')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  const {width,height}=info;
+  for(let i=0;i<data.length;i+=4){
+    const pink=Math.min(data[i],data[i+2])-data[i+1];
+    if(pink>110&&Math.abs(data[i]-data[i+2])<70)data[i+3]=0;
+    else if(pink>40&&Math.abs(data[i]-data[i+2])<60){data[i]-=pink*.6;data[i+2]-=pink*.6}
+  }
+  const cells=[], w=width/4, h=height/2;
+  let n=0;
+  for(const name in PROPS){
+    const cx=n%4*w, cy=Math.floor(n++/4)*h;
+    let x0=1e9,x1=0,y0=1e9,y1=0;
+    const drawn=(x,y)=>data[(y*width+x)*4+3], solid=(x,y)=>drawn(x,y)&&drawn(x-1,y)&&drawn(x+1,y)&&drawn(x,y-1); // skips stray specks
+    for(let y=cy+1;y<cy+h-1;y++)for(let x=cx+1;x<cx+w-1;x++)if(solid(x,y)){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+    const input=await sharp(data,{raw:{width,height,channels:4}}).extract({left:x0,top:y0,width:x1-x0+1,height:y1-y0+1}).png().toBuffer();
+    const cut=await sharp(input).resize({height:PROPS[name],kernel:'lanczos3'}).raw().toBuffer({resolveWithObject:true});
+    for(let i=3;i<cut.data.length;i+=4)cut.data[i]=cut.data[i]>127?255:0;
+    cells.push({name,w:cut.info.width,h:cut.info.height,data:cut.data});
+  }
+  const rects={}, sheet=[]; let x=0;
+  for(const c of cells){
+    rects[c.name]=[x,0,c.w,c.h];
+    sheet.push({input:c.data,raw:{width:c.w,height:c.h,channels:4},left:x,top:0});
+    x+=c.w+2;
+  }
+  const tall=Math.max(...cells.map(c=>c.h));
+  await save(sharp({create:{width:x,height:tall,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).composite(sheet),'props');
+  fs.writeFileSync(path.join(to,'props.json'),JSON.stringify(rects,null,2)+'\n');
+})();

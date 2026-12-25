@@ -46,4 +46,5 @@ export const drownedFen:Stage = {
     {x:2180,y:169,rx:40,ry:15}, {x:2400,y:219,rx:52,ry:17},
     {x:2590,y:169,rx:42,ry:15}, {x:2860,y:221,rx:46,ry:15},
   ],
+  vents: [],
 };

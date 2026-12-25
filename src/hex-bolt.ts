@@ -24,7 +24,7 @@ export function advanceBolt(b:ReturnType<typeof hexBolt>, dt:number, fighters:Fi
     .sort((a, c) => (a.x - c.x) * dir);
   for (const t of targets) {
     t.takeHit({ team:b.by.team, face:dir, x:from, y:b.y }, {
-      dmg:b.dmg, down:b.big || b.dmg >= 16, push:60
+      dmg:b.dmg, down:b.big || b.dmg >= 16, push:60, pierce:b.big
     }, t.x, t.y - b.h);
     t.slowT = Math.max(t.slowT || 0, b.big ? 2 : 1);
     b.seen.add(t);

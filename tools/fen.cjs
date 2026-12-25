@@ -94,7 +94,7 @@ const kept=await p.evaluate(()=>({score:__game.S.score,stages:JSON.parse(localSt
 assert.ok(kept.stages.ashen.best>=1234&&kept.stages.ashen.rank&&kept.stages.fen.rank);
 assert.equal(kept.stages.fen.best,Math.max(500,kept.score-next.score));
 assert.equal(kept.stages.fen.checkpoint,0);
-assert.equal(await p.textContent('#again'),'PLAY AGAIN');
+assert.equal(await p.evaluate(()=>__game.S.mode),'clear');
 await p.close();
 // A guest follows the host from one stage to the next and sees the arrows.
 const host=await open('http://localhost:4173/?mocknet');
