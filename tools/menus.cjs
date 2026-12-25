@@ -41,13 +41,14 @@ const fight=(page,until=99)=>page.evaluate(until=>{
 for(const viewport of [{width:390,height:844},{width:844,height:390}]){
   const page=await open({viewport,hasTouch:true,isMobile:true});
   await page.waitForSelector('#scene');
-  // The middle of each letter's top bar turns from coal to gold.
-  await page.waitForFunction(()=>{const c=document.getElementById('burn'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return [...'EMBERWAKE'].every((_,n)=>{for(let x=16+n*32;x<48+n*32;x++){const i=(34*c.width+x)*4;if(d[i]>240&&d[i+1]>170)return true}return false})});
+  // Cold, no letter has a gold pixel. Lit, there is gold across the whole word.
+  const gold=()=>page.waitForFunction(()=>{const c=document.getElementById('burn'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,seen=new Set();for(let i=0;i<d.length;i+=4)if(d[i]>240&&d[i+1]>200)seen.add(Math.floor(i/4%c.width/c.width*8));return seen.size===8});
+  await gold();
   const look=()=>page.evaluate(()=>{const c=document.getElementById('scene');return c.toDataURL()});
   const a=await look(); await page.waitForTimeout(400);
   assert.notEqual(await look(),a,'the scene moves');
-  const fit=await page.evaluate(()=>{const h=document.querySelector('#logo h1').getBoundingClientRect(),b=document.getElementById('burn').getBoundingClientRect(),k=b.width/320;return [b.left+16*k-h.left,b.top+28*k-h.top,(b.right-16*k)-h.right].map(Math.abs)});
-  assert.ok(Math.max(...fit)<2,'the burning word covers the plain one '+fit);
+  const fit=await page.evaluate(()=>{const [h,b]=[document.querySelector('#logo h1'),document.getElementById('burn')].map(e=>e.getBoundingClientRect());return [b.left-h.left,b.top-h.top,b.right-h.right,b.bottom-h.bottom].map(Math.abs)});
+  assert.ok(Math.max(...fit)<2,'the burning word covers the cold one '+fit);
   await page.evaluate(()=>__game.start('vael')); await page.waitForTimeout(100);
   const b=await look(); await page.waitForTimeout(300);
   assert.equal(await look(),b,'the title rests during a fight');
@@ -55,8 +56,11 @@ for(const viewport of [{width:390,height:844},{width:844,height:390}]){
 }
 {
   const page=await open({reducedMotion:'reduce'});
-  await page.waitForTimeout(300);
-  assert.deepEqual(await page.evaluate(()=>[!!document.getElementById('scene'),!!document.getElementById('burn'),getComputedStyle(document.querySelector('#logo h1')).color]),[false,false,'rgb(255, 221, 117)']);
+  await page.waitForSelector('#burn');
+  const look=()=>page.evaluate(()=>document.getElementById('burn').toDataURL());
+  await page.waitForTimeout(300); const a=await look(); await page.waitForTimeout(400);
+  assert.equal(await look(),a,'the wordmark burns without moving');
+  assert.equal(await page.evaluate(()=>!!document.getElementById('scene')),false);
   await page.context().close();
 }
 
@@ -191,7 +195,8 @@ for(const viewport of [{width:390,height:844},{width:844,height:390}]){
 await Promise.all([['portrait',390,844],['landscape',844,390],['small',667,375],['narrow',320,568]].map(async([name,width,height])=>{
   const page=await open({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:2});
   const fits=async id=>{
-    const bad=await page.evaluate(id=>[...document.querySelectorAll(`#${id} button,#${id} h1,#${id} h2,#${id} p`)].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return [e.id||e.textContent.slice(0,20),Math.round(r.left),Math.round(r.top),Math.round(r.right),Math.round(r.bottom),e.tagName]}).filter(([,l,t,r,b,tag])=>l<-1||t<-1||r>innerWidth+1||b>innerHeight+1||(tag==='BUTTON'&&b-t<29)),id);
+    // The wordmark's file has 46 empty rows over its letters for flames, which may leave the window.
+    const bad=await page.evaluate(id=>[...document.querySelectorAll(`#${id} button,#${id} h1,#${id} h2,#${id} p`)].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect(),flames=e.tagName==='H1'?46*r.width/(r.width>r.height*2?476:324):0;return [e.id||e.textContent.slice(0,20),Math.round(r.left),Math.round(r.top+flames),Math.round(r.right),Math.round(r.bottom),e.tagName]}).filter(([,l,t,r,b,tag])=>l<-1||t<-1||r>innerWidth+1||b>innerHeight+1||(tag==='BUTTON'&&b-t<29)),id);
     await shot(page,`${name}-${id}`);
     if(bad.length)errors.push(`${name} ${id}: ${JSON.stringify(bad)}`);
   };
