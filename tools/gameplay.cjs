@@ -92,6 +92,13 @@ const result=await p.evaluate(()=>{
  const g=__game,out=[]
  let seed=547; Math.random=()=> (seed=seed*16807%2147483647)/2147483647
  const test=(cond,s)=>{if(!cond)throw Error(s)}
+ // A jar, a barrel and a crate near the start, whatever the stage itself holds.
+ const start=g.start;
+ g.start=(...args)=>{
+   start(...args);
+   [['jar',144,167,12,28],['barrel',264,194,16,36],['crate',392,226,16,36]].forEach(([kind,x,y,radius,height],i)=>
+     Object.assign(g.cargo[i],{kind,x,y,radius,height,homeX:x,homeY:y,startX:x,startY:y,loot:undefined}));
+ }
  // Turns mid-step, during a strike and on a mount keep the current frame.
  for(const kind of ['vael','torvin','sirra','maelis','gnasher','hollow','ironjaw','warlord']){
    const hero=['vael','torvin','sirra','maelis'].includes(kind);

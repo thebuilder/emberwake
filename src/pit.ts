@@ -33,7 +33,7 @@ export const emberPit: Stage = {
   bossIntro: '', clearText: '', overText: 'The pit keeps what it takes.',
   look: 'hall', ambience: 'amb_fire',
   landmarks: [['column',70,155,1],['brazier',180,157,1],['statue',330,156,1],['arms',430,157,1],['statue',560,156,1],['brazier',710,157,1],['column',790,155,1]],
-  cargo: [['barrel',210,166],['jar',330,224,'shard'],['crate',430,164,'meat'],['jar',530,224],['barrel',650,166],['barrel',430,226]],
+  cargo: [['barrel',650,222],['barrel',780,176]],
   pools: [],
   vents: [],
   // Hoisted again after every wave.

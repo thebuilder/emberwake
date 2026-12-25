@@ -125,13 +125,13 @@ const DEFS:Record<string,Definition> = {
     atk: HERO_ATK(0.85, { atk1: { dmg: 6 }, atk2: { dmg: 8 }, atk3: { dmg: 6 } }),
     // caster: two staff hits, then a hex bolt; she blinks instead of dashing and slows what she passes through
     kit: { dash: { kind: 'blink', act: 0.16, rec: 0.12, cd: 1.1, speed: 0 }, bolt: 1 } },
-  gnasher: { hp: 26, speed: [88, 56], run: 180, jump: 290, combo: ['atk1', 'atk2'], ride: 1, score: 100, mat: 'flesh', drop: { shard: 0.12 },
+  gnasher: { hp: 26, speed: [88, 56], run: 180, jump: 290, combo: ['atk1', 'atk2'], ride: 1, score: 100, mat: 'flesh',
     atk: { atk1: { dmg: 5 }, atk2: { dmg: 6 }, jatk: { dmg: 8, down: 1 }, dash: { dmg: 6 } },
     ai: { range: 37, combo: 2, cd: [0.9, 1.9], tell: [0.14, 0.14], jumpy: 0.35 } },
-  hollow: { hp: 38, speed: [74, 46], run: 170, jump: 280, combo: ['atk1'], score: 200, mat: 'bone', drop: { shard: 0.1 },
+  hollow: { hp: 38, speed: [74, 46], run: 170, jump: 280, combo: ['atk1'], score: 200, mat: 'bone',
     atk: { atk1: { dmg: 9 }, atk2: { dmg: 7 }, jatk: { dmg: 8, down: 1 }, dash: { dmg: 8 } },
     ai: { range: 68, combo: 1, cd: [1.1, 2.1], tell: [0.1, 0.1] } },
-  ironjaw: { hp: 95, speed: [64, 42], run: 170, jump: 255, combo: ['atk1'], score: 400, poise: 1, mat: 'metal', heavyGrab: 1, drop: { meat: 0.25 },
+  ironjaw: { hp: 95, speed: [64, 42], run: 170, jump: 255, combo: ['atk1'], score: 400, poise: 1, mat: 'metal', heavyGrab: 1, drop: { meat: 0.15 },
     atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 14, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 52, combo: 1, heavy: 0.45, cd: [1.3, 2.3], tell: [0.26, 0.36] } },
   warlord: { name: 'Warlord Mordrake', hp: 380, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 5000, poise: 2, mat: 'metal',
@@ -142,7 +142,7 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 16, down: 1 }, dash: { dmg: 16, down: 1 } },
     ai: { range: 76, combo: 2, heavy: 0.3, spin: 0.25, dash: 0.5, cd: [0.8, 1.6], tell: [0.5, 0.5] } },
   // ---- the Drowned Fen
-  reedshot: { hp: 28, speed: [80, 50], run: 170, jump: 280, combo: ['atk1'], score: 250, mat: 'bone', drop: { shard: 0.12 },
+  reedshot: { hp: 28, speed: [80, 50], run: 170, jump: 280, combo: ['atk1'], score: 250, mat: 'bone',
     atk: { atk1: { dmg: 5 }, dash: { dmg: 5 } },
     ai: { range: 60, combo: 1, cd: [1.5, 2.6], tell: [0.2, 0.2], bow: { near: 95, far: 190, draw: 0.95, dmg: 9 } } },
   brack: { name: 'Huntmaster Brack', hp: 320, speed: [86, 56], run: 285, jump: 280, combo: ['atk1', 'atk3'], ride: 1, score: 6000, poise: 2, mat: 'flesh',
@@ -164,7 +164,7 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 12 }, atk3: { dmg: 18, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 66, combo: 2, cd: [0.9, 1.7], tell: [0.38, 0.38] } },
   // ---- Cinder Keep
-  priest: { priest: true, hp: 38, speed: [74, 48], run: 170, jump: 280, combo: ['atk1'], score: 400, mat: 'flesh', drop: { shard: 0.25 },
+  priest: { priest: true, hp: 38, speed: [74, 48], run: 170, jump: 280, combo: ['atk1'], score: 400, mat: 'flesh', drop: { shard: 0.2 },
     atk: { atk1: { dmg: 5, push: 120 }, dash: { dmg: 5 } },
     ai: { range: 44, combo: 1, cd: [1.4, 2.4], tell: [0.25, 0.25], keep: [150, 220] } },
   oathbound: { name: 'Mordrake, the Oathbound', hp: 230, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 4000, poise: 2, mat: 'metal', drop: { meat: 1 },
@@ -2738,14 +2738,14 @@ function scaleBoss(f: Fighter) {
   const hp = Math.round(DEFS[f.kind].hp * (inPit() ? pitStrength(S.wave + 1).hp : 1) * (heroes.length > 1 ? DUO_BOSS[f.kind] ?? 1.4 : 1));
   f.hp *= hp / f.def.hp; f.def = { ...f.def, hp };
 }
-// Between waves the pit gives something back: a shard every second time, meat every third, and a life for a champion.
+// Between waves the pit gives something back: a shard and a meal in turn, with one empty round between, and a life for a champion.
 function pitCleared(n: number) {
   WAVES.push(pitWave(n + 1));
   for (const l of hung) if (l.t >= 0) l.t = -2;
   const x = S.camX + (VW - thumbs) / 2, rec = record(emberPit.id);
   // One spare boar stays. The others trot off.
   hogs.filter((h) => !h.rider && !h.dead && h.state === 'idle').slice(0, -1).forEach((h) => { h.state = 'flee'; h.t = 0; h.leaving = true; h.fleeDir = h.x < x ? -1 : 1; });
-  if (n % 2 === 0) dropItem('shard', x, 186);
+  if (n % 3 === 2) dropItem('shard', x, 186);
   if (n % 3 === 0) {
     dropItem('meat', x + 40, 200); save.renown++;
     const fresh = containers(stage.cargo);

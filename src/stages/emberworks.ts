@@ -30,12 +30,10 @@ export const emberworks:Stage = {
     ['arms',2330,156,1],['crane',2520,155,1],['furnace',2770,152,1],['anvil',2960,157,1],
   ],
   cargo: [
-    ['jar',160,166], ['barrel',560,176], ['crate',610,214],
-    ['barrel',720,222], ['barrel',1010,172], ['jar',1120,224],
-    ['crate',1180,170,'meat'], ['barrel',1260,206], ['barrel',1560,172], ['jar',1680,166,'shard'],
-    ['crate',1740,222], ['barrel',2068,222], ['jar',2160,168], ['crate',2230,218,'meat'],
-    ['barrel',2290,176], ['barrel',2590,224], ['crate',2640,168], ['jar',2670,222,'shard'],
-    ['barrel',2700,184], ['barrel',2860,220], ['barrel',2985,170],
+    // Barrels to throw, and few enough jars and crates that each one holds something. The opening screen is bare.
+    ['barrel',720,222], ['jar',1120,224,'shard'], ['barrel',1260,206],
+    ['jar',2160,168,'shard'], ['barrel',2290,176],
+    ['crate',2640,168,'meat'], ['barrel',2700,214], ['barrel',2985,170],
   ],
   pools: [],
   // Belts that run toward a grate. Fight on the far half of the road, or let one carry a foe into the fire.

@@ -30,12 +30,10 @@ export const drownedFen:Stage = {
     ['tree',2240,152,1.12],['hut',2470,152,.86],['tree',2700,156,1],['tree',2900,152,.9],
   ],
   cargo: [
-    ['jar',150,166], ['barrel',300,214], ['crate',540,172],
-    ['barrel',690,190], ['crate',812,170], ['jar',1050,164],
-    ['crate',1140,220,'meat'], ['barrel',1270,196], ['crate',1480,196], ['jar',1650,166,'shard'],
-    ['barrel',1830,182], ['crate',1890,226], ['jar',2110,224], ['barrel',2230,206],
-    ['crate',2310,186], ['crate',2500,170,'meat'], ['jar',2540,226],
-    ['barrel',2640,212], ['barrel',2760,172], ['jar',2950,168,'shard'],
+    // Barrels to throw, and few enough jars and crates that each one holds something. The opening screen is bare.
+    ['barrel',690,190], ['barrel',1270,196], ['jar',1650,166,'shard'],
+    ['jar',2110,224,'shard'], ['barrel',2230,206],
+    ['crate',2500,170,'meat'], ['barrel',2640,212], ['barrel',2760,172],
   ],
   // Each pool touches one side of the road, so there is always a way around the other.
   pools: [

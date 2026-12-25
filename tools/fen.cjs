@@ -105,7 +105,7 @@ assert.equal(await p.textContent('#again'),'NEXT STAGE');
 await p.evaluate(()=>{__game.S.paused=false});
 await p.click('#again');
 const next=await p.evaluate(()=>{const {S,stage,player,cargo}=__game;return {mode:S.mode,id:stage.id,score:S.score,shards:S.shards,lives:S.lives,hero:player.kind,hp:player.hp,wave:S.wave,cargo:cargo.length}});
-assert.deepEqual(next,{mode:'play',id:'fen',score:next.score,shards:3,lives:3,hero:'maelis',hp:92,wave:0,cargo:20});
+assert.deepEqual(next,{mode:'play',id:'fen',score:next.score,shards:3,lives:3,hero:'maelis',hp:92,wave:0,cargo:8});
 assert.ok(next.score>=1234);
 await p.evaluate(()=>{const g=__game;g.S.paused=true;g.warp(2671);g.sim(1);g.S.boss.hp=0;g.S.boss.knockdown(1);g.sim(5)});
 // Points brought from the first stage do not count toward the second stage's best.
@@ -140,7 +140,7 @@ await host.waitForFunction(()=>__game.stage.id==='fen'&&__game.mate&&__game.hero
 assert.equal(await host.evaluate(()=>__game.mate.def.hp),116,'the guest keeps upgrades');
 await host.waitForTimeout(400);
 await guest.bringToFront();
-await guest.waitForFunction(()=>__game.stage.id==='fen'&&__game.player&&__game.mate&&__game.cargo.length===20);
+await guest.waitForFunction(()=>__game.stage.id==='fen'&&__game.player&&__game.mate&&__game.cargo.length===8);
 assert.deepEqual(errors,[]);
 console.log('stage pick, water, arrows, Brack, stage change and co-op passed');
 } finally { await browser.close(); }
