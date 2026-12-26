@@ -1,7 +1,7 @@
 // Sound: recorded clips from src/audio/<key>.mp3 when present, tiny synthesized effects as the fallback.
 const FILES = import.meta.glob<string>('./audio/*.mp3', { eager: true, query: '?url', import: 'default' });
 const URLS: Record<string,string> = {}; for (const k in FILES) URLS[k.split('/').pop()!.replace('.mp3', '')] = FILES[k];
-const MUSIC = ['stage', 'boss', 'clear', 'title'], VOL:Record<string,number> = { swing: 0.5, jump: 0.5, land: 0.6 };
+const MUSIC = ['stage', 'boss', 'clear', 'title'], VOL:Record<string,number> = { swing: 0.5, jump: 0.5, land: 0.6, go: 0.8, goblin: 0.5 };
 const bufs:Record<string,AudioBuffer> = {};
 type Loop = {s:AudioBufferSourceNode; g:GainNode};
 const level = { music: 1, sound: 1 }; // player volume, 0 to 1
@@ -102,6 +102,6 @@ export function sfx(full:string) {
     else if (name === 'ready') { tone(0.07, 1400, 1400, 0.18); setTimeout(() => ctx && tone(0.16, 2100, 2100, 0.16), 60); noise(0.2, 6000, 2000, 0.3, 'highpass'); }
     else if (name === 'clang') { tone(0.07, 900, 700, 0.12, 'triangle'); noise(0.05, 5000, 3000, 0.2, 'highpass'); }
     else if (name === 'die') tone(0.5, 300, 50, 0.3, 'triangle');
-    else if (name === 'go') { tone(0.1, 660, 660, 0.2); setTimeout(() => ctx && tone(0.12, 990, 990, 0.2), 120); }
+    else if (name === 'go') { tone(0.25, 130, 60, 0.6, 'sine'); setTimeout(() => ctx && tone(0.5, 110, 45, 0.7, 'sine'), 170); }
   } catch {}
 }

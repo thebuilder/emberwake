@@ -334,6 +334,14 @@ const evq:ReplayEvent[] = []; let evSeq = 0;
 const r1 = (v:number) => Math.round(v);
 function ev(...a:Effect) { if (net.role !== 'host') return; evq.push([++evSeq, ...a]); if (evq.length > 26) evq.shift(); }
 function sfx(name: string) { playSfx(name); ev('s', name); }
+// A voice as foes walk in. One for the whole crowd at most every CRY_GAP seconds, or it grates.
+const CRIES: Record<string, string> = { gnasher: 'goblin_grunt', hollow: 'bone_rattle', ironjaw: 'brute_growl', reedshot: 'bone_rattle', bulwark: 'brute_growl' };
+const CRY_GAP = 12;
+let lastCry = -CRY_GAP;
+function arrivalCry(kind: string) {
+  if (!CRIES[kind] || S.time - lastCry < CRY_GAP || Math.random() < 0.5) return;
+  lastCry = S.time; sfx(CRIES[kind]);
+}
 function screenFlash(tint: number, a: number) { flash.tint = tint; S.flashA = Math.max(S.flashA || 0, a); ev('fl', tint, a); }
 function zoomPunch(z: number, x: number, y: number) { S.zoom = z; S.zoomAt = [x, y]; ev('z', z, r1(x), r1(y)); }
 
@@ -610,7 +618,7 @@ export class Fighter {
     this.x += this.vx * dt; this.y = clamp(this.y + this.vy * dt, TOP, BOT);
     if (this.entered && this.state === 'down') this.x = clamp(this.x, S.camX + 18, (deck() ? S.camX + VW : arenaR()) - 18);
     else if (this.entered) this.x = clamp(this.x, Math.max(S.camX + 18, leftEdge(8)), Math.min(arenaR() - 18, rightEdge(8)));
-    else if (this.x > S.camX + 18 && this.x < arenaR() - 18) { this.entered = true; const cry = { gnasher: 'goblin_taunt', hollow: 'bone_rattle', ironjaw: 'brute_growl', reedshot: 'bone_rattle', bulwark: 'brute_growl' }[this.kind]; if (cry && this.team === 1 && Math.random() < 0.5) sfx(cry); }
+    else if (this.x > S.camX + 18 && this.x < arenaR() - 18) { this.entered = true; if (this.team === 1) arrivalCry(this.kind); }
     if (!this.entered || this.z > 0) return;
     // A fall is allowed to end in the water: splash() handles that landing.
     if (!['dash', 'down', 'jump'].includes(this.state)) poolStep(stage.pools,this,oldX,oldY,TOP,BOT,this.free && (this.ai || !this.intent.my) ? this.def.speed[1]*dt : 0);
