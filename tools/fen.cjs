@@ -41,7 +41,7 @@ assert.deepEqual(await p.evaluate(()=>[__game.stage.id,__game.S.wave]),['fen',3]
 await p.evaluate(()=>{
   const g=__game, test=(ok,s)=>{if(!ok)throw Error(s)};
   let seed=547; Math.random=()=>(seed=seed*16807%2147483647)/2147483647;
-  const begin=(hero='vael')=>{g.start(hero,1);g.S.paused=true;g.S.wave=2;g.S.lock=0;for(const c of g.cargo)c.state='broken'};
+  const begin=(hero='vael')=>{g.start(hero,1);g.S.paused=true;g.S.wave=1;g.S.lock=0;for(const c of g.cargo)c.state='broken'};
   const drop=(f,p)=>{Object.assign(f,{x:p.x,y:p.y,entered:true,ai:null});f.knockdown(1,.5);f.vx=0};
   // Water: small foes are gone, heavy ones and heroes climb out on dry ground.
   begin();
@@ -105,7 +105,7 @@ assert.equal(await p.textContent('#again'),'NEXT STAGE');
 await p.evaluate(()=>{__game.S.paused=false});
 await p.click('#again');
 const next=await p.evaluate(()=>{const {S,stage,player,cargo}=__game;return {mode:S.mode,id:stage.id,score:S.score,shards:S.shards,lives:S.lives,hero:player.kind,hp:player.hp,wave:S.wave,cargo:cargo.length}});
-assert.deepEqual(next,{mode:'play',id:'fen',score:next.score,shards:3,lives:3,hero:'maelis',hp:92,wave:0,cargo:20});
+assert.deepEqual(next,{mode:'play',id:'fen',score:next.score,shards:3,lives:3,hero:'maelis',hp:92,wave:0,cargo:8});
 assert.ok(next.score>=1234);
 await p.evaluate(()=>{const g=__game;g.S.paused=true;g.warp(2671);g.sim(1);g.S.boss.hp=0;g.S.boss.knockdown(1);g.sim(5)});
 // Points brought from the first stage do not count toward the second stage's best.
@@ -140,7 +140,7 @@ await host.waitForFunction(()=>__game.stage.id==='fen'&&__game.mate&&__game.hero
 assert.equal(await host.evaluate(()=>__game.mate.def.hp),116,'the guest keeps upgrades');
 await host.waitForTimeout(400);
 await guest.bringToFront();
-await guest.waitForFunction(()=>__game.stage.id==='fen'&&__game.player&&__game.mate&&__game.cargo.length===20);
+await guest.waitForFunction(()=>__game.stage.id==='fen'&&__game.player&&__game.mate&&__game.cargo.length===8);
 assert.deepEqual(errors,[]);
 console.log('stage pick, water, arrows, Brack, stage change and co-op passed');
 } finally { await browser.close(); }

@@ -81,7 +81,7 @@ await host.evaluate(()=>__game.start('vael',2));
 await host.waitForFunction(()=>__game.mate);
 await host.evaluate(()=>{const e=__game.spawn('bulwark',300);Object.assign(e,{x:300,y:200,entered:true,ai:null})});
 await guest.bringToFront();
-await guest.waitForFunction(()=>__game.stage.id==='works'&&__game.vents.length===11&&__game.vents.some(v=>v.t>3.2)&&__game.fighters.some(f=>f.kind==='bulwark'&&f.tag==='idle'&&f.guarding));
+await guest.waitForFunction(()=>__game.stage.id==='works'&&__game.vents.length===5&&__game.vents.some(v=>v.t>3.2)&&__game.fighters.some(f=>f.kind==='bulwark'&&f.tag==='idle'&&f.guarding));
 // A shield that has been beaten down looks lowered to the guest as well.
 await host.evaluate(()=>{__game.fighters.find(f=>f.kind==='bulwark').open=9});
 await guest.waitForFunction(()=>__game.fighters.some(f=>f.kind==='bulwark'&&f.tag==='open'&&!f.guarding));

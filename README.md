@@ -33,11 +33,13 @@ Vael, Torvin and Sirra use two hands in their ground attacks. Maelis holds her s
 
 Walk into a foe to grab them, then attack to knee them. Hold a direction and attack to throw them into other enemies. Walk into a riderless bramblehog to mount it and attack to gore.
 
-Face a nearby red barrel and tap attack to throw it down the lane. This takes priority over a dash at close range. With a foe close behind you and none ahead, you strike backwards instead. Some crates hold roast turkey, which restores up to 45 HP, and some jars a magic shard. You can steer around them, jump over them, or ride through them. Enemies can break obstacles too.
+Face a nearby red barrel and tap attack to throw it down the lane. This takes priority over a dash at close range. With a foe close behind you and none ahead, you strike backwards instead. Crates hold roast turkey, which restores up to 45 HP, and jars a magic shard. A stage has only three of them, and ordinary foes carry nothing. You can steer around them, jump over them, or ride through them. Enemies can break obstacles too.
 
 The first fight sends goblins one at a time. The second overlaps them in pairs, three in all. The third brings a spear fighter and a goblin, followed by a lone rider. Ironjaw introduces flanking in the fourth fight. The fifth is the full warband: two spears in front, brutes and a goblin from both sides, then a rider whose boar you can take. At most three are on the road at once. Clearing the road early brings the next foe on sooner.
 
 Enemies raise their weapon before they swing, and a hit during that pause interrupts everyone except Ironjaw and Mordrake. A red glow means a heavy blow, a boar about to charge or an opening swing from Mordrake. His red ground marks match what he hits: leave the lane or ring, or jump over his charge and whirl.
+
+Each stage has one set piece, and it treats friend and foe alike. A crevice splits the Ashen Road: jump it, or knock someone in. Loose boars bolt through one fight in the Drowned Fen, over the half of the road that is painted red. Two great hammers in the Emberworks drop onto their beds, over and over, and a blow from one cracks plate. Cinder Keep has a terrace with a drop, and a chandelier in the throne hall that falls when its winch is struck. The Ember Pit has two chandeliers, hoisted again after every wave.
 
 ### The Drowned Fen (rough version)
 
@@ -101,7 +103,7 @@ For the optional browser smoke test, install Playwright in the development envir
 
 `node tools/works.cjs` checks the vents, the shield and Grell in the Emberworks. `node tools/keep.cjs` checks Cinder Keep: priests, the lift, both bosses and the change of sections. `node tools/atlas/stages.cjs` cuts the painted backdrops and props in `tools/atlas/source/stages` down to game size.
 
-`node tools/feel.cjs` checks what players feel: swings that connect, the ways out of trouble, touch controls, the guard against a crashed frame, and co-op scaling. `node tools/pit.cjs` checks the endless mode.
+`node tools/feel.cjs` checks what players feel: swings that connect, the ways out of trouble, touch controls, the guard against a crashed frame, and co-op scaling. `node tools/pit.cjs` checks the endless mode. `node tools/floors.cjs` checks the set pieces.
 
 To check difficulty after changing an encounter, build and run `node tools/balance.cjs`. It plays the whole stage with every hero at two skill levels and reports time, damage, deaths and pacing for each fight. Pass a build folder, a run count, a window width and a stage number to compare builds, screen shapes or stages. The scripted players are for comparing versions and do not replace a playtest.
 
@@ -127,7 +129,7 @@ This version reconstructs the lost arcade build from the prototype, conversation
 - `shadow.cjs` projects each pose onto the road before the attack effects are added. The masks share an atlas with the fighters. The two profiles cast in the same direction. The bramblehog uses two masks per frame. Ironjaw has separate left and right drawings for movement, strikes and reactions.
 - `tools/atlas/build.cjs` packs PNGs and Aseprite JSON Hash sheets into `src/art/arcade/`. Attack windows and relative hit boxes come from `sample-sheets/*.json`. Origins register the feet. Seat slices match the saddle to the rider. The mage's gem pixels set the bolt origin.
 - `tools/atlas/scenery.cjs` bakes the images in `tools/atlas/scenery/` into the sky, road and props in `src/art/road/`. `verge.cjs` builds the pine ridges and rocky roadside that overlap the back of the lane. `stages.cjs` also cuts the near edge of the road (`bank`, `marsh`, `works`, `balustrade`), which stands in front of the fighters and covers the ground below the lane they can walk on. The stage uses 576 × 324 world pixels at 16∶9, with widths from 450 to 780 on other screens.
-- `src/main.ts` runs the game at 120 simulation steps per second. `src/stages/` has one file per stage with its fights, landmarks, obstacles, pools and text, and `loadStage()` in `main.ts` swaps them. `src/pools.ts` keeps walkers out of the water, `src/water.ts` paints its surface and `src/arrow.ts` flies arrows. `src/road-cargo.ts` has the collision rules, barrel physics and compact co-op state. `src/hex-bolt.ts` handles projectile travel and target ordering. `src/sprites.ts` loads the illustrated sheets and draws impact effects. Earlier prototype drawings and puppet tools remain in the repository for reference.
+- `src/main.ts` runs the game at 120 simulation steps per second. `src/stages/` has one file per stage with its fights, landmarks, obstacles, pools and text, and `loadStage()` in `main.ts` swaps them. `src/pools.ts` keeps walkers out of the water, `src/water.ts` paints its surface and `src/arrow.ts` flies arrows. `src/ground.ts` has the rules for the rare set pieces (a crevice, a terrace, forge hammers, chandeliers) and `src/ground-art.ts` draws the terrace. `src/road-cargo.ts` has the collision rules, barrel physics and compact co-op state. `src/hex-bolt.ts` handles projectile travel and target ordering. `src/sprites.ts` loads the illustrated sheets and draws impact effects. Earlier prototype drawings and puppet tools remain in the repository for reference.
 
 ## Co-op
 

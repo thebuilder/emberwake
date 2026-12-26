@@ -2,6 +2,7 @@
 import type { CargoSpot } from '../road-cargo.ts';
 import type { Pool } from '../pools.ts';
 import type { VentSpot } from '../vents.ts';
+import type { HammerSpot, LampSpot, Rift, Terrace } from '../ground.ts';
 import type { Look } from '../bg.ts';
 
 export interface Wave {
@@ -9,6 +10,7 @@ export interface Wave {
   maxActive:number;
   flank?:boolean;
   boss?:boolean;
+  herd?:boolean;      // loose boars bolt through this fight
   intro?:string;      // announced when the fight starts
   spawn:[kind:string,side:number,delay:number,solo?:boolean][];
 }
@@ -36,4 +38,9 @@ export interface Stage {
   cargo:CargoSpot[];  // at most 32: co-op sends one bit per object
   pools:Pool[];
   vents:VentSpot[];
+  // Rare set pieces, see ground.ts. A stage has one kind at most.
+  rifts?:Rift[];
+  terraces?:Terrace[];
+  hammers?:HammerSpot[];
+  lamps?:LampSpot[];
 }

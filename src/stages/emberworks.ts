@@ -30,20 +30,18 @@ export const emberworks:Stage = {
     ['arms',2330,156,1],['crane',2520,155,1],['furnace',2770,152,1],['anvil',2960,157,1],
   ],
   cargo: [
-    ['jar',160,166], ['barrel',560,176], ['crate',610,214],
-    ['barrel',720,222], ['barrel',1010,172], ['jar',1120,224],
-    ['crate',1180,170,'meat'], ['barrel',1260,206], ['barrel',1560,172], ['jar',1680,166,'shard'],
-    ['crate',1740,222], ['barrel',2068,222], ['jar',2160,168], ['crate',2230,218,'meat'],
-    ['barrel',2290,176], ['barrel',2590,224], ['crate',2640,168], ['jar',2670,222,'shard'],
-    ['barrel',2700,184], ['barrel',2860,220], ['barrel',2985,170],
+    // Barrels to throw, and few enough jars and crates that each one holds something. The opening screen is bare.
+    ['barrel',720,222], ['jar',1120,224,'shard'], ['barrel',1215,206],
+    ['jar',2160,168,'shard'], ['barrel',2290,176],
+    ['crate',2640,168,'meat'], ['barrel',2700,214], ['barrel',2985,170],
   ],
   pools: [],
+  // Great hammers that never stop. Fight around the beat, or leave a shield bearer under one.
+  hammers: [{ x: 1480, y: 196, wait: 2 }, { x: 2470, y: 196, wait: 1 }],
   vents: [
     {x:440,y:194,rx:34,ry:13,wait:1},
-    {x:900,y:210,rx:34,ry:13,wait:2}, {x:1080,y:176,rx:34,ry:13,wait:.6},
-    {x:1420,y:200,rx:34,ry:13,wait:1.4}, {x:1600,y:212,rx:34,ry:13,wait:3},
-    {x:1900,y:178,rx:38,ry:14,wait:1}, {x:2010,y:208,rx:38,ry:14,wait:3},
-    {x:2420,y:206,rx:36,ry:13,wait:2}, {x:2530,y:176,rx:36,ry:13,wait:.4},
+    {x:900,y:210,rx:34,ry:13,wait:2},
+    {x:1900,y:178,rx:38,ry:14,wait:1},
     // Grell's two, on a steady alternating beat.
     {x:2770,y:204,rx:40,ry:15,wait:1.5}, {x:2930,y:186,rx:40,ry:15,wait:3.2},
   ],

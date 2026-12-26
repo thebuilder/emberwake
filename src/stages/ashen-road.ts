@@ -23,18 +23,17 @@ export const ashenRoad:Stage = {
   ambience: 'amb_fire',
   landmarks: [
     ['hut',53,153,.94],['cart',344,158,.92],['tree',621,151,1],['ruin',824,155,1],['wall',1038,149,.72],
-    ['cart',1193,156,1],['tree',1410,159,1.1],['ruin',1610,151,.88],['wall',1840,149,1],
+    ['cart',1193,156,1],['tree',1410,159,1.1],['ruin',1720,151,.88],['wall',1840,149,1],
     ['tree',2015,155,1],['cart',2197,159,.84],['wall',2364,150,1],['gate',2550,155,1],['wall',2740,150,1],
   ],
   cargo: [
-    ['jar',144,167], ['barrel',264,194], ['crate',392,226],
-    ['crate',547,174], ['jar',583,169], ['barrel',735,218],
-    ['jar',894,158], ['crate',1006,193], ['barrel',1174,174],
-    ['crate',1330,224], ['jar',1364,222,'shard'], ['barrel',1512,194],
-    ['jar',1650,166], ['crate',1780,225], ['crate',1916,165,'meat'],
-    ['barrel',2025,206], ['jar',2174,184,'shard'], ['barrel',2318,174],
-    ['crate',2470,225,'meat'], ['jar',2620,162],
+    // Barrels to throw, and few enough jars and crates that each one holds something. The opening screen is bare.
+    ['barrel',735,218], ['barrel',1174,174], ['jar',1364,222,'shard'],
+    ['jar',1780,225,'shard'], ['barrel',2025,206],
+    ['crate',2250,176,'meat'], ['barrel',2480,222],
   ],
+  // The road has split open here. Foes leap it one by one, and a good blow sends them down it.
+  rifts: [{ x: 1590, half: 23, lean: -.5 }],
   pools: [],
   vents: [],
 };

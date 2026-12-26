@@ -20,6 +20,9 @@ export interface Snapshot {
   st:number; ar:[x:number,y:number,dir:number,left:number][]; // stage, arrows in flight
   se:number; dw:number; rg:[x:number,y:number,t:number][]; // section, dawn, falling embers
   pr:[priest:number,target:number][];
+  lp:number[]; // chandeliers, in twentieths of a second
+  hm:number[]; // forge hammers, in twentieths of a second
+  hd:0|[t:number,side:number]; // loose boars about to bolt, in twentieths of a second
   vt:number[]; // where each vent is in its cycle, in tenths of a second
   wv:number; // fights won
   n:number; c:number; m:number; sc:number; l:number; sh:number; go:number; pz:number; w:number; b:number;

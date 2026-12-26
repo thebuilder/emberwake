@@ -3,6 +3,8 @@ import { BOSS_EVERY, emberPit, pitStrength, pitWave } from './pit.ts';
 import type { Wave } from './stages/index.ts';
 import { poolAt, poolStep, climbOut } from './pools.ts';
 import { Water } from './water.ts';
+import { riftAt, riftStep, riftBank, riftMid, boarLeap, floorAt, edgeAt, FALL, hammers, tickHammer, hammerPhase, hammerHeight, underHammer, hammerStep, HAMMER, lamps, tickLamp, lampDown, lampHeight, underLamp, LAMP, type Lamp } from './ground.ts';
+import { riftArt, terraceArt } from './ground-art.ts';
 import { looseArrow, flyArrow, ARROW } from './arrow.ts';
 import type { Arrow } from './arrow.ts';
 import { deckOf, offDeck } from './lift.ts';
@@ -123,16 +125,16 @@ const DEFS:Record<string,Definition> = {
     atk: HERO_ATK(0.85, { atk1: { dmg: 6 }, atk2: { dmg: 8 }, atk3: { dmg: 6 } }),
     // caster: two staff hits, then a hex bolt; she blinks instead of dashing and slows what she passes through
     kit: { dash: { kind: 'blink', act: 0.16, rec: 0.12, cd: 1.1, speed: 0 }, bolt: 1 } },
-  gnasher: { hp: 26, speed: [88, 56], run: 180, jump: 290, combo: ['atk1', 'atk2'], ride: 1, score: 100, mat: 'flesh', drop: { shard: 0.12 },
+  gnasher: { hp: 26, speed: [88, 56], run: 180, jump: 290, combo: ['atk1', 'atk2'], ride: 1, score: 100, mat: 'flesh',
     atk: { atk1: { dmg: 5 }, atk2: { dmg: 6 }, jatk: { dmg: 8, down: 1 }, dash: { dmg: 6 } },
     ai: { range: 37, combo: 2, cd: [0.9, 1.9], tell: [0.14, 0.14], jumpy: 0.35 } },
-  hollow: { hp: 38, speed: [74, 46], run: 170, jump: 280, combo: ['atk1'], score: 200, mat: 'bone', drop: { shard: 0.1 },
+  hollow: { hp: 38, speed: [74, 46], run: 170, jump: 280, combo: ['atk1'], score: 200, mat: 'bone',
     atk: { atk1: { dmg: 9 }, atk2: { dmg: 7 }, jatk: { dmg: 8, down: 1 }, dash: { dmg: 8 } },
     ai: { range: 68, combo: 1, cd: [1.1, 2.1], tell: [0.1, 0.1] } },
-  ironjaw: { hp: 95, speed: [64, 42], run: 170, jump: 255, combo: ['atk1'], score: 400, poise: 1, mat: 'metal', heavyGrab: 1, drop: { meat: 0.25 },
+  ironjaw: { hp: 95, speed: [64, 42], run: 170, jump: 255, combo: ['atk1'], score: 400, poise: 1, mat: 'metal', heavyGrab: 1, drop: { meat: 0.15 },
     atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 14, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 52, combo: 1, heavy: 0.45, cd: [1.3, 2.3], tell: [0.26, 0.36] } },
-  warlord: { name: 'Warlord Mordrake', hp: 380, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 5000, poise: 2, mat: 'metal',
+  warlord: { name: 'Warlord Mordrake', hp: 340, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 5000, poise: 2, mat: 'metal',
     boss: { moves: ['combo', 'spin', 'dash', 'leap'], hold: 110, roars: [
       { below: 0.62, text: 'TO ME, MY WARBAND!', calls: [['gnasher', -1], ['gnasher', 1]] },
       { below: 0.3, text: 'MORDRAKE IS ENRAGED', enrage: true, calls: [['hollow', -1], ['gnasher', 1]] },
@@ -140,7 +142,7 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 11 }, atk2: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, heavy: { dmg: 18, down: 1, big: 1 }, jatk: { dmg: 16, down: 1 }, dash: { dmg: 16, down: 1 } },
     ai: { range: 76, combo: 2, heavy: 0.3, spin: 0.25, dash: 0.5, cd: [0.8, 1.6], tell: [0.5, 0.5] } },
   // ---- the Drowned Fen
-  reedshot: { hp: 28, speed: [80, 50], run: 170, jump: 280, combo: ['atk1'], score: 250, mat: 'bone', drop: { shard: 0.12 },
+  reedshot: { hp: 28, speed: [80, 50], run: 170, jump: 280, combo: ['atk1'], score: 250, mat: 'bone',
     atk: { atk1: { dmg: 5 }, dash: { dmg: 5 } },
     ai: { range: 60, combo: 1, cd: [1.5, 2.6], tell: [0.2, 0.2], bow: { near: 95, far: 190, draw: 0.95, dmg: 9 } } },
   brack: { name: 'Huntmaster Brack', hp: 320, speed: [86, 56], run: 285, jump: 280, combo: ['atk1', 'atk3'], ride: 1, score: 6000, poise: 2, mat: 'flesh',
@@ -162,7 +164,7 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 12 }, atk3: { dmg: 18, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 66, combo: 2, cd: [0.9, 1.7], tell: [0.38, 0.38] } },
   // ---- Cinder Keep
-  priest: { priest: true, hp: 38, speed: [74, 48], run: 170, jump: 280, combo: ['atk1'], score: 400, mat: 'flesh', drop: { shard: 0.25 },
+  priest: { priest: true, hp: 38, speed: [74, 48], run: 170, jump: 280, combo: ['atk1'], score: 400, mat: 'flesh', drop: { shard: 0.2 },
     atk: { atk1: { dmg: 5, push: 120 }, dash: { dmg: 5 } },
     ai: { range: 44, combo: 1, cd: [1.4, 2.4], tell: [0.25, 0.25], keep: [150, 220] } },
   oathbound: { name: 'Mordrake, the Oathbound', hp: 230, speed: [80, 52], run: 285, jump: 280, combo: ['atk1', 'atk2', 'atk3'], score: 4000, poise: 2, mat: 'metal', drop: { meat: 1 },
@@ -221,9 +223,9 @@ const bank = new TilingSprite({texture:BG.roadside(), width:STAGE+200, height:BG
 bank.position.set(-100,96);
 const embers = new Container<Ember>();
 const world = new Container();
-const props = new Container(), pools = new Container(), grates = new Container(), shadows = new Container(), actors = new Container(), fxl = new Container();
+const relief = new Container(), props = new Container(), pools = new Container(), grates = new Container(), shadows = new Container(), actors = new Container(), fxl = new Container();
 actors.sortableChildren = true;
-world.addChild(road, bank, props, pools, grates, shadows, actors, fxl);
+world.addChild(road, bank, relief, props, pools, grates, shadows, actors, fxl);
 const flash = new Graphics().rect(0, -400, BG.MAXW, 1200).fill(0xffffff);
 flash.alpha = 0;
 // The lift's shaft wall slides past behind a floating floor.
@@ -262,7 +264,8 @@ function setScenery() {
   ledge.texture=BG.front(); ledge.height=ledge.texture.height; ledge.y=BG.FRONT-BG.frontRim(); ledge.tint=stage.look==='moonlit' ? 0xa8c4d0 : BG.indoors() ? 0xc8bcd0 : 0xffffff;
   const d=deck();
   shaft.visible=platform.visible=!!d;
-  skyS.visible=road.visible=props.visible=ledge.visible=!d;
+  skyS.visible=road.visible=relief.visible=props.visible=ledge.visible=!d;
+  setRelief();
   for(const s of platform.removeChildren())s.destroy();
   if(!d)return;
   shaft.texture=BG.wallTex(); shaft.tint=0x8a84a0;
@@ -277,6 +280,23 @@ function setScenery() {
   platform.addChild(new TilingSprite({texture:BG.road(),x:d.left,y:top,width,height:front-top}),steel);
 }
 const waters:Water[]=[];
+// The floor's set pieces. The terrace is cut from the road, so it follows the section's colours.
+function setRelief() {
+  for(const o of relief.removeChildren())o.destroy({children:true});
+  for(const t of stage.terraces??[])relief.addChild(terraceArt(t,BG.road(),-100));
+  for(const r of stage.rifts??[])relief.addChild(riftArt(r));
+}
+const rifts=()=>stage.rifts??[], floor=(x:number,y:number)=>stage.terraces ? floorAt(stage.terraces,x,y) : 0;
+// Things are placed as if the road were flat. Just before the picture is drawn, whatever stands on a terrace is lifted onto it.
+const lifted:[Container,number][]=[];
+function liftOntoFloor() {
+  if(!stage.terraces)return;
+  for(const layer of [props,shadows,actors,fxl,partLayer])for(const o of layer.children){
+    const up=o.x ? floor(o.x,layer===actors && o.zIndex>0 ? o.zIndex : o.y) : 0; // an actor is sorted by where its feet are
+    if(up){ o.y-=up; lifted.push([o,up]); }
+  }
+}
+function setBackDown() { for(const [o,up] of lifted.splice(0))if(!o.destroyed)o.y+=up; }
 function dressStage() {
   setScenery();
   road.width=bank.width=STAGE+200;
@@ -378,6 +398,7 @@ const CHARGE_FULL = 0.55; // seconds of holding for a full-power heavy
 const NOVA_COST = 10, NOVA = { rx: 90, ry: 24 }; // health, and the reach on the ground
 const FREE = ['idle', 'walk'];
 export class Fighter {
+  low = false; hop = 0; // past a terrace's edge; the leap a foe is about to make
   wadeX = 0; wadeY = 0; // where these feet last stirred a pool
   id:number; kind:string; def:Definition; sheet:Sheet; team:number;
   spr:AnimatedSprite; glow:Sprite; shadow:Sprite; ring:Graphics;
@@ -485,6 +506,8 @@ export class Fighter {
   startJump() {
     this.state = 'jump'; this.vz = this.def.jump; this.z = Math.max(this.z, 0.1); this.atkTag = null; this.jatk = false;
     this.vx = this.intent.mx * (this.intent.run ? this.def.run : this.def.speed[0]); this.vy = this.intent.my * this.def.speed[1] * 0.6;
+    // A foe leaps exactly as far as the gap in his way asks.
+    if (this.hop) { this.vx = this.hop / (2 * this.vz / G); this.vy = 0; this.hop = 0; }
     this.play('jump'); sfx('jump');
   }
   swing() { sfx('swing_' + ({ vael: 'sword', torvin: 'big', sirra: 'spear', maelis: 'staff', gnasher: 'club', hollow: 'spear', ironjaw: 'big', warlord: 'big', reedshot: 'spear', brack: 'big', bulwark: 'club', grell: 'hammer', priest: 'staff', oathbound: 'big', cindral: 'staff' }[this.kind] || 'sword')); }
@@ -613,6 +636,7 @@ export class Fighter {
     else if (this.x > S.camX + 18 && this.x < arenaR() - 18) { this.entered = true; const cry = { gnasher: 'goblin_taunt', hollow: 'bone_rattle', ironjaw: 'brute_growl', reedshot: 'bone_rattle', bulwark: 'brute_growl' }[this.kind]; if (cry && this.team === 1 && Math.random() < 0.5) sfx(cry); }
     if (!this.entered || this.z > 0) return;
     // A fall is allowed to end in the water: splash() handles that landing.
+    if (!['dash', 'down', 'jump'].includes(this.state)) riftStep(rifts(),this,oldX,oldY);
     if (!['dash', 'down', 'jump'].includes(this.state)) poolStep(stage.pools,this,oldX,oldY,TOP,BOT,this.free && (this.ai || !this.intent.my) ? this.def.speed[1]*dt : 0);
     if (this.state === 'dash' || this.def.boss) smashNear(this,this.x,this.y,10,9);
     else if (this.free || this.state === 'atk') return blockStep(cargo,this,oldX,oldY);
@@ -710,7 +734,7 @@ export class Fighter {
         const g = this.grabbable(); // walking or running into a foe grabs them
         this.grabT = g ? this.grabT + dt : 0;
         if (g && this.grabT > 0.12) { this.grabT = 0; return this.startGrab(g); }
-        if (this.def.ride && !(this.def.boss && (this.ai?.phase === 1 || this.ai?.foot))) for (const h of hogs) if (!h.rider && h.cd <= 0 && !h.dead && Math.abs(h.x - this.x) < 29 && Math.abs(h.y - this.y) < 9) { this.mountOn(h); break; }
+        if (this.def.ride && !(this.def.boss && (this.ai?.phase === 1 || this.ai?.foot))) for (const h of hogs) if (!h.rider && h.cd <= 0 && !h.dead && h.state !== 'bolt' && Math.abs(h.x - this.x) < 29 && Math.abs(h.y - this.y) < 9) { this.mountOn(h); break; }
         break;
       }
       case 'toss': {
@@ -938,7 +962,7 @@ export class Fighter {
       }
       case 'down': {
         // Jump after the first bounce rolls a hero back up early.
-        if (this.hero && I.jump && this.hp > 0 && (this.bounce || this.z === 0) && !poolAt(stage.pools, this.x, this.y)) {
+        if (this.hero && I.jump && this.hp > 0 && (this.bounce || this.z === 0) && !poolAt(stage.pools, this.x, this.y) && !riftAt(rifts(), this.x, this.y)) {
           this.z = this.vx = this.vy = this.vz = 0; this.state = 'getup'; this.t = 0; this.inv = 0.5; this.quick = true;
           this.tag = ''; this.play('getup', false, 1.7); fx('dust', this.x, this.y, { front: false }); sfx('jump');
           break;
@@ -973,11 +997,12 @@ export class Fighter {
       }
       // Under the black water, or off the lift. Heavy foes and heroes climb out; the rest do not.
       case 'sunk': {
-        const d = deck();
-        if (d && this.t < 0.6) { this.vz -= G * dt; this.z += this.vz * dt; }
+        const d = deck(), r = riftAt(rifts(), this.x, this.y);
+        if ((d || r) && this.t < 0.6) { this.vz -= G * dt; this.z += this.vz * dt; }
         if (this.t < 0.6) break;
         const p = poolAt(stage.pools, this.x, this.y);
         if (p) climbOut(p, this, TOP, BOT);
+        if (r) { this.z = this.vz = 0; riftBank(r, this); }
         if (d) { this.z = this.vz = 0; this.x = clamp(this.x, d.left + 14, d.right - 14); }
         this.spr.visible = true;
         if (this.hp > 0) { this.state = 'getup'; this.t = 0; this.tag = ''; this.play('getup'); fx('dust', this.x, this.y, { front: false }); }
@@ -1038,13 +1063,14 @@ export class Fighter {
   // Came down in a pool, or past the end of the lift. Returns false on firm ground.
   splash() {
     const fell = offDeck(deck(), this.x);
-    if (!fell && !poolAt(stage.pools, this.x, this.y)) return false;
+    const rift = riftAt(rifts(), this.x, this.y);
+    if (!fell && !rift && !poolAt(stage.pools, this.x, this.y)) return false;
     const heavy = this.team === 0 || !!this.def.boss || !!this.def.heavyGrab;
     const lost = heavy ? Math.min(this.hp, this.team === 0 ? 15 : 25) : this.hp;
     this.hp -= lost;
     if (this.hero) run.taken += lost / this.def.hp;
     this.state = 'sunk'; this.t = 0; this.z = 0; this.vx = this.vy = this.vz = 0; this.atkTag = null; this.thrown = null; this.juggle = 0; this.bounce = 0;
-    if (fell) { this.vz = -60; sfx('throw'); return true; }
+    if (fell || rift) { this.vz = -60; sfx('throw'); if (rift) debris(this.x, this.y, 8, 0x7a4a48); return true; }
     this.spr.visible = false;
     plunge(this.x, this.y); shake(4); sfx('splash');
     return true;
@@ -1156,6 +1182,10 @@ export class Fighter {
     s.tint = this.flashT > 0.05 ? 0xffffff : this.flashT > 0 ? 0xff5a4a : this.inv > 0 && this.team === 0 && this.state !== 'magic' && Math.floor(this.inv * 16) % 2 ? 0x9a9aff
       : this.stunT > 0 ? (Math.floor(S.time * 18) % 2 ? 0xbfe6ff : 0x7aa8ff) : this.hexT > 0 ? 0xc79aff : this.slowT > 0 ? 0xb8a0e8 : this.armorT > 0 ? (this.armorT < 1.2 && Math.floor(S.time * 10) % 2 ? 0xffffff : 0xd0b890) : this.crack > 0 ? (this.crack < 1.5 && Math.floor(S.time * 10) % 2 ? STEEL : 0xffffff) : this.plated ? STEEL : 0xffffff;
     if (this.stunT > 0 && this.z === 0) s.x += Math.floor(S.time * 30) % 2 ? 1 : -1;
+    // Down a crevice he shrinks into the dark. Height alone decides it, so a co-op guest sees the same.
+    const hole = this.z < 0 ? riftAt(rifts(), this.x, this.y) : null, sunk = hole ? clamp(-this.z / 90, 0, 1) : 0;
+    s.alpha = 1 - sunk * sunk;
+    if (hole) { s.scale.set(s.scale.x * (1 - 0.65 * sunk), 1 - 0.65 * sunk); s.x += Math.round((riftMid(hole, this.y) - this.x) * Math.min(1, sunk * 3)); s.y = Math.round(this.y + 10 * sunk); }
     const gl = this.glow;
     const warn = this.warn > 0 && this.flashT <= 0.04, rage = (this.def.plate ? this.plated : this.enraged && !S.dawn) && this.alive && !warn && this.flashT <= 0.04;
     gl.visible = s.visible && (this.flashT > 0.04 || ch || warn || rage);
@@ -1333,7 +1363,10 @@ class Hog {
       return;
     }
     tickSprite(this.spr, dt * (this.state === 'charge' ? 1.6 : 1));
-    if (this.state === 'charge') {
+    if (this.state === 'bolt') {
+      this.x += this.face * HERD.speed * dt; this.play('run', true); trample(this);
+      if (Math.random() < dt * 16) fx('dust', this.x - this.face * 24, this.y, { front: false });
+    } else if (this.state === 'charge') {
       this.x += this.face * 370 * dt;
       if (Math.random() < dt * 40) fx('dust', this.x - this.face * 24, this.y, { front: false });
       const edge = this.x < S.camX + 24 || this.x > arenaR() - 24;
@@ -1356,6 +1389,9 @@ class Hog {
         this.play(vx || vy ? 'run' : 'idle', true);
       }
     } else this.play('idle', true);
+    // A boar carries its leap through, so it never comes to rest over the gap.
+    const gap = riftAt(rifts(), this.x, this.y);
+    if (gap && this.state !== 'charge' && this.state !== 'gore') this.x += (this.x - riftMid(gap, this.y) + this.face * 12 > 0 ? 1 : -1) * 90 * dt;
     if (r && r.entered) this.x = clamp(this.x, S.camX + 22, arenaR() - 22);
     else if (r && this.x > S.camX + 20 && this.x < arenaR() - 20) r.entered = true;
     if (!r && (this.x < S.camX - 200 || this.x > S.camX + VW + 300) && this.state === 'idle' && S.mode === 'play') this.x = clamp(this.x, S.camX - 60, S.camX + VW + 60);
@@ -1377,11 +1413,12 @@ class Hog {
     r.show('ride',pose);
     const s = this.frame.seat, rs = r.frame.seat;
     r.y = this.y; r.x = this.x + this.face * ((s?.x ?? -4) - (rs?.x ?? 0));
-    r.z = (rs?.y ?? -16) - (s?.y ?? -26);
+    r.z = (rs?.y ?? -16) - (s?.y ?? -26) + this.leap;
   }
+  get leap() { return boarLeap(rifts(), this.x, this.y); }
   destroy() { this.spr.destroy(); this.shadow.destroy(); this.reins.destroy(); }
   sync() {
-    this.spr.x = Math.round(this.x); this.spr.y = Math.round(this.y); this.spr.scale.x = this.face; this.spr.zIndex = this.y;
+    this.spr.x = Math.round(this.x); this.spr.y = Math.round(this.y - this.leap); this.spr.scale.x = this.face; this.spr.zIndex = this.y;
     syncShadow(this);
     // Draw between the boar and the rider so the fist closes over the strap.
     const hand = this.rider?.frame.rein, bit = this.frame.rein, line = this.reins;
@@ -1420,7 +1457,7 @@ function loadStage(n: number) {
   if (stage === ROADS[n]) return;
   stage = ROADS[n]; STAGE = stage.length; WAVES = stage.waves;
   for (const {sprite, shadow} of cargoArt) { sprite.destroy(); shadow.destroy(); }
-  cargo = containers(stage.cargo); cargoArt = cargoSprites(); forgeVents = vents(stage.vents);
+  cargo = containers(stage.cargo); cargoArt = cargoSprites(); forgeVents = vents(stage.vents); hung = lamps(stage.lamps ?? []); forging = hammers(stage.hammers ?? []); herd = null;
   dressStage(); stageText();
 }
 function stageText() {
@@ -1466,6 +1503,7 @@ function smash(p: Cargo, by: Attacker) {
   if (by.team === 0) S.score += 25;
 }
 function smashNear(by:Attacker,x:number,y:number,rx:number,ry:number) {
+  if (by.team === 0 || S.boss === by) for (const l of hung) if (l.t === -1 && Math.abs(x - l.winch) <= rx + 16 && Math.abs(y - LAMP.winchY) <= ry) cut(l);
   for (const p of cargo) {
     if (p.state === 'solid' && Math.abs(x-p.x) <= rx + p.radius && Math.abs(y-p.y) <= ry) smash(p,by);
   }
@@ -1513,6 +1551,7 @@ function removePickup(it:PickupArt) {
   it.shadow.destroy();
 }
 function dropItem(kind: string, x: number, y: number) {
+  const gap = riftAt(rifts(), x, y); if (gap) { const at = { x, y }; riftBank(gap, at); x = at.x; }
   items.push({ id: uid++, kind, ...pickupArt(kind==='meat'), x: clamp(x, leftEdge(12), rightEdge(12)), y, z: 6, vz: 110, t: 0 });
 }
 // a jagged line of sparks between two points (lightning, blink trail)
@@ -1549,7 +1588,7 @@ function updateArrows(dt: number) {
 function drawArrows() {
   arrowArt.clear(); arrowArt.zIndex = 9999;
   for (const a of arrows) {
-    const x = Math.round(a.x), y = Math.round(a.y), d = a.dir;
+    const x = Math.round(a.x), y = Math.round(a.y - floor(a.x, a.y)), d = a.dir;
     // It leaves the bow at the shoulder and settles to the height that a jump clears.
     const top = y - ARROW.height - Math.round(24 * Math.max(0, 1 - (ARROW.range - a.left) / 170));
     arrowArt.ellipse(x - d * 8, y, 9, 2).fill({ color: 0x03070f, alpha: 0.45 });
@@ -1592,6 +1631,149 @@ function drawVents() {
     ventGlow.ellipse(v.x, v.y, v.rx, v.ry).fill({ color: 0xff7a1a, alpha: 0.15 + 0.45 * k }).stroke({ width: 2, color: pulse ? 0xffe08a : 0xff5a1a, alpha: 0.5 + 0.5 * k });
     if (phase === 'hiss' && Math.random() < 0.25 + k * 0.4) spark(v.x + rand(-v.rx, v.rx) * 0.8, v.y + rand(-v.ry, v.ry) * 0.6, rand(-6, 6), rand(-70, -30), pulse ? 0xffd25a : 0xff8a3a, 0.4, 1);
   }
+}
+// Chandeliers. One blow to the winch brings the light down on whoever stands under it, friend or foe.
+let hung: Lamp[] = lamps(stage.lamps ?? []);
+function cut(l: Lamp) { l.t = 0; sfx('warn'); sfx('hit_bone'); debris(l.winch, LAMP.winchY - 16, 8, 0xd8c49a); }
+// A fight in the fen has loose boars bolting through it, over one half of the road at a time.
+// The ground shakes and their path is painted first. They trample foes as well, and a jump clears them.
+const HERD = { first: 2.5, gap: 8, warn: 1.5, speed: 330, lanes: [[202, 214, 226], [162, 174, 186]] };
+type Herd = { t: number; pass: number };
+let herd: Herd | null = null;
+const herdDir = (h: Herd) => (h.pass % 2 ? 1 : -1);
+const herdLanes = (h: Herd) => HERD.lanes[h.pass % 2];
+function updateHerd(dt: number) {
+  if (S.lock === null || !WAVES[S.wave]?.herd) { herd = null; return; }
+  herd ??= { t: -HERD.first, pass: 0 };
+  const was = herd.t; herd.t += dt;
+  if (was < 0 && herd.t >= 0) { sfx('oink'); sfx('warn'); }
+  if (herd.t >= 0) {
+    if (Math.floor(herd.t * 8) !== Math.floor(was * 8)) shake(2);
+    const dir = herdDir(herd), y = herdLanes(herd)[1] + rand(-16, 16);
+    if (Math.random() < dt * 14) fx('dust', (dir > 0 ? S.camX : S.camX + VW) + dir * rand(0, 40), y, { front: false });
+  }
+  if (herd.t < HERD.warn) return;
+  const dir = herdDir(herd);
+  herdLanes(herd).forEach((y, i) => {
+    const h = new Hog((dir > 0 ? S.camX - 40 : S.camX + VW + 40) - dir * [0, 74, 34][i], y);
+    h.state = 'bolt'; h.face = dir; hogs.push(h);
+  });
+  sfx('dash'); sfx('oink');
+  herd.t = -HERD.gap; herd.pass++;
+}
+function trample(h: Hog) {
+  smashNear({ team: -1, face: h.face, x: h.x, y: h.y }, h.x, h.y, 30, 8);
+  for (const f of [...fighters]) {
+    if (!f.hittable || h.hitSet.has(f) || !f.mount && f.z >= 30 || Math.abs(f.y - h.y) > CHARGE_DEPTH || Math.abs(f.x - h.x) > 34) continue;
+    h.hitSet.add(f);
+    f.takeHit({ team: -1, face: h.face, x: h.x, y: h.y }, { dmg: f.hero ? 12 : 22, down: 1, pierce: true }, f.x, f.y - f.z - 24);
+  }
+}
+function updateLamps(dt: number) {
+  for (const l of hung) if (tickLamp(l, dt)) {
+    shake(9); sfx('boom'); sfx('clang'); debris(l.x, l.y, 18, 0x6a5a72); debris(l.x, l.y - 8, 14, 0xffb050);
+    for (const k of [-1, 1]) fx('dust', l.x + k * 30, l.y, { front: false });
+    smashNear({ team: -1, face: 1, x: l.x, y: l.y }, l.x, l.y, LAMP.rx * 0.6, LAMP.ry * 0.7);
+    for (const f of [...fighters]) if (f.hittable && underLamp(l, f.x, f.y))
+      f.takeHit({ team: -1, face: Math.sign(f.x - l.x) || 1, x: l.x, y: l.y }, { dmg: f.hero ? 18 : LAMP.dmg, down: 1, big: 1, pierce: true, crack: true }, f.x, f.y - f.z - 30);
+  }
+}
+// The forge's great hammers. They strike friend and foe, and a blow from one cracks plate.
+let forging = hammers(stage.hammers ?? []);
+function updateHammers(dt: number) {
+  for (const h of forging) {
+    const phase = tickHammer(h, dt), seen = h.x > S.camX - 40 && h.x < S.camX + VW + 40;
+    if (phase === 'creak' && seen) sfx('warn');
+    if (phase === 'rest') {
+      if (seen) {
+        shake(8); sfx('boom'); sfx('clang');
+        for (const k of [-1, 1]) { fx('dust', h.x + k * 40, h.y, { front: false }); for (let i = 0; i < 9; i++) spark(h.x + k * 36, h.y - 4, k * rand(40, 170), rand(-150, -30), i % 3 ? 0xffa040 : 0xffe0a0, rand(0.3, 0.6), 2, 420, h.y + rand(-4, 8)); }
+      }
+      smashNear({ team: -1, face: 1, x: h.x, y: h.y }, h.x, h.y, HAMMER.rx * 0.6, HAMMER.ry * 0.7);
+      if (S.mode === 'play') for (const f of [...fighters]) if (f.hittable && underHammer(h, f.x, f.y))
+        f.takeHit({ team: -1, face: Math.sign(f.x - h.x) || 1, x: h.x, y: h.y }, { dmg: f.hero ? 20 : HAMMER.dmg, down: 1, big: 1, pierce: true, crack: true }, f.x, f.y - f.z - 30);
+    }
+  }
+  if (forging.length) for (const f of fighters) if (f.z < 40 && !['down', 'dead', 'held'].includes(f.state)) hammerStep(forging, f.mount ?? f);
+}
+const forgeRigs: { head: Sprite; bed: Sprite; chain: Graphics; ring: Graphics }[] = [];
+function drawHammers() {
+  while (forgeRigs.length > forging.length) for (const o of Object.values(forgeRigs.pop()!)) o.destroy();
+  forging.forEach((h, i) => {
+    const r = forgeRigs[i] ??= { bed: relief.parent!.addChildAt(new Sprite(BG.prop('bed')), relief.parent!.getChildIndex(relief) + 1), ring: shadows.addChild(new Graphics()), head: actors.addChild(new Sprite(BG.prop('hammer'))), chain: actors.addChild(new Graphics()) };
+    const phase = hammerPhase(h), up = Math.round(hammerHeight(h)), shiver = phase === 'creak' ? Math.floor(h.t * 30) % 2 * 2 - 1 : 0;
+    for (const o of Object.values(r)) o.visible = S.mode !== 'title';
+    r.bed.anchor.set(0.5, 0.3); r.bed.position.set(h.x, h.y);
+    r.head.anchor.set(0.5, 1); r.head.position.set(h.x + shiver, h.y - up + 6); r.head.zIndex = h.y + 4;
+    const top = h.y - up + 6 - r.head.height;
+    r.chain.clear(); r.chain.zIndex = h.y + 3.9;
+    // Links reach up out of sight.
+    for (let y = top + 6, k = 0; y > -BG.OFFSET - 200; y -= 7, k++) {
+      if (k % 2) r.chain.rect(h.x + shiver - 2, y - 7, 4, 9).fill(0x120a10).rect(h.x + shiver - 1, y - 6, 2, 7).fill(0x8a6a5c);
+      else r.chain.roundRect(h.x + shiver - 5, y - 8, 10, 10, 4).fill(0x120a10).roundRect(h.x + shiver - 4, y - 7, 8, 8, 3).stroke({ width: 2, color: 0x6a5058 });
+    }
+    r.ring.clear();
+    if (phase === 'creak' || phase === 'fall') { const hot = Math.floor(h.t * 14) % 2; r.ring.ellipse(h.x, h.y, HAMMER.rx, HAMMER.ry).fill({ color: 0xff2a1a, alpha: hot ? 0.35 : 0.2 }).stroke({ width: 2, color: 0xffb08a, alpha: hot ? 1 : 0.6 }); }
+    else if (up) r.ring.ellipse(h.x, h.y, HAMMER.rx * 0.9, HAMMER.ry * 0.9).fill({ color: 0x08040c, alpha: 0.45 - 0.25 * up / HAMMER.high });
+  });
+}
+type Rig = { lamp: Sprite; winch: Sprite; rope: Graphics; ring: Graphics; of: Lamp[] };
+const rigs: Rig[] = [];
+function drawLamps() {
+  while (rigs.length > hung.length) { const r = rigs.pop()!; r.lamp.destroy(); r.winch.destroy(); r.rope.destroy(); r.ring.destroy(); }
+  if (S.mode === 'title') { for (const r of rigs) r.lamp.visible = r.winch.visible = r.rope.visible = r.ring.visible = false; return; }
+  hung.forEach((l, i) => {
+    if (!rigs[i]) {
+      const r = rigs[i] = { lamp: actors.addChild(new Sprite()), winch: actors.addChild(new Sprite()), rope: actors.addChild(new Graphics()), ring: shadows.addChild(new Graphics()), of: hung };
+      r.lamp.anchor.set(0.5, 1); r.winch.anchor.set(0.5, 1);
+    }
+    const r = rigs[i], down = lampDown(l), up = lampHeight(l), y = Math.round(l.y - up), top = -BG.OFFSET - 200;
+    r.lamp.visible = r.winch.visible = r.rope.visible = r.ring.visible = true;
+    r.lamp.texture = BG.prop(down ? 'wreck' : 'lamp'); r.lamp.position.set(l.x + (l.t >= 0 && l.t < LAMP.creak ? Math.floor(l.t * 30) % 2 * 2 - 1 : 0), down ? l.y + 9 : y + 8);
+    r.lamp.zIndex = down ? l.y - 10 : l.y + 12;
+    r.winch.texture = BG.prop(l.t < 0 ? 'winch' : 'winchcut'); r.winch.position.set(l.winch, LAMP.winchY); r.winch.zIndex = LAMP.winchY - 4;
+    r.rope.clear(); r.rope.zIndex = LAMP.winchY - 5;
+    const line = (x: number, from: number, to: number) => r.rope.rect(x - 2, from, 4, to - from).fill(0x1a1014).rect(x - 1, from, 2, to - from).fill(0xc8b48c);
+    if (l.t < 0) line(l.winch - 2, top, LAMP.winchY - 24);
+    if (l.t < LAMP.creak) line(l.x, top, y - 60);
+    r.ring.clear();
+    if (l.t >= 0 && !down) { const hot = Math.floor(l.t * 16) % 2; r.ring.ellipse(l.x, l.y, LAMP.rx, LAMP.ry).fill({ color: 0xff2a1a, alpha: hot ? 0.35 : 0.2 }).stroke({ width: 2, color: 0xffb08a, alpha: hot ? 1 : 0.6 }); }
+    else if (!down) r.ring.ellipse(l.x, l.y, LAMP.rx * 0.8, LAMP.ry * 0.8).fill({ color: 0x08040c, alpha: 0.3 });
+  });
+}
+
+// ------------------------------------------------------------------ steps, edges and gaps
+// Whoever crosses a terrace's edge drops, and whoever comes at it from below has to be in the air above it.
+function footing(f: Fighter) {
+  const t = stage.terraces?.find((t) => f.x > t.from - 60);
+  const edge = t ? edgeAt(t, f.y) : 0;
+  if (t && Math.abs(f.x - edge) > 60) f.low = f.x > edge;
+  else if (t && !f.mount && f.state !== 'held') {
+    const low = f.x > edge;
+    if (low && !f.low) {
+      if (['idle', 'walk', 'hurt', 'jump', 'down'].includes(f.state)) {
+        if (f.state === 'hurt') f.knockdown(1, 0.5);
+        const stepped = f.free;
+        f.z += t.rise;
+        if (stepped) { f.state = 'jump'; f.vz = 0; f.jatk = false; f.atkTag = null; f.vx = Math.max(f.vx, 60); f.play('fall'); }
+        else if (f.state === 'down' && f.alive) { const lost = Math.min(f.hp, FALL); f.hp -= lost; if (f.hero) run.taken += lost / f.def.hp; }
+        f.low = true;
+      } else f.x = edge - 1; // a swing or a dash stops at the edge
+    } else if (!low && f.low) {
+      if (f.z >= t.rise - 4) { f.z = Math.max(0.1, f.z - t.rise); f.low = false; }
+      else { f.x = edge + 1; if (f.state === 'jump' || f.state === 'down') f.vx = 0; }
+    }
+  }
+}
+// A foe with a gap or an edge between him and where he is going leaps it.
+function leapAcross(f: Fighter) {
+  const dir = Math.sign(f.intent.mx);
+  if (!dir || !f.free || f.z > 0 || f.mount || !f.entered || f.intent.atk || f.intent.jump) return;
+  const go = (far: number) => { if (f.x + dir * far < leftEdge(20) || f.x + dir * far > rightEdge(20)) return; f.hop = dir * far; f.intent.jump = true; if (f.ai) f.ai.jatk = false; };
+  const gap = rifts().find((r) => { const d = (riftMid(r, f.y) - f.x) * dir; return d > 0 && d < r.half + 9; });
+  if (gap) return go((riftMid(gap, f.y) - f.x) * dir + gap.half + 14);
+  const t = stage.terraces?.find((t) => f.low && dir < 0 && f.x - edgeAt(t, f.y) < 9);
+  if (t) go(34);
 }
 // lingering effects: hex (damage over time that feeds the witch), slow, paralysis, stone skin
 function status(f: Fighter, dt: number) {
@@ -1844,7 +2026,7 @@ function thinkBoss(f: Fighter, dt: number) {
   if (h) return rideDown(f, h, p);
   // A dropped rider goes back for his boar, unless it has bolted for good.
   ai.foot = Math.max(0, (ai.foot ?? 0) - dt);
-  const loose = f.def.ride && ai.phase !== 1 && !ai.foot && hogs.find((o) => !o.rider && !o.dead && o.x > S.camX + 20 && o.x < arenaR() - 20 && !poolAt(stage.pools, o.x, o.y));
+  const loose = f.def.ride && ai.phase !== 1 && !ai.foot && hogs.find((o) => !o.rider && !o.dead && o.state !== 'bolt' && o.x > S.camX + 20 && o.x < arenaR() - 20 && !poolAt(stage.pools, o.x, o.y));
   if (loose && Math.abs(p.x - f.x) > 50) {
     I.mx = Math.abs(loose.x - f.x) > 6 ? Math.sign(loose.x - f.x) : 0; I.my = Math.abs(loose.y - f.y) > 3 ? Math.sign(loose.y - f.y) : 0;
     return;
@@ -1921,7 +2103,7 @@ function coach(dt: number) {
     attack: S.wave === 0 || near(110) > 0,
     grab: p.state === 'grab',
     rise: p.state === 'down' && p.hp > 0,
-    ride: !!p.def.ride && !p.mount && hogs.some((h) => !h.rider && !h.dead && Math.abs(h.x - p.x) < 130),
+    ride: !!p.def.ride && !p.mount && hogs.some((h) => !h.rider && !h.dead && h.state !== 'bolt' && Math.abs(h.x - p.x) < 130),
     barrel: save.tips.includes('attack') && S.wave > 0 && cargo.some((c) => c.kind === 'barrel' && c.state === 'solid' && Math.abs(c.x - p.x) < 70),
     nova: !S.shards && near(80) > 1 && p.hp > 30,
     magic: S.shards > 0 && foes.length > 1 && S.wave > 0,
@@ -2302,7 +2484,7 @@ function clearWorld() {
   for (const h of hogs) { h.destroy(); } hogs.length = 0;
   for (const it of items) removePickup(it); items.length = 0;
   for (const s of fxs) s.destroy(); fxs.length = 0; timers.length = 0;
-  bolts.length = 0; arrows.length = 0; S.rings.length = 0; forgeVents = vents(stage.vents);
+  bolts.length = 0; arrows.length = 0; S.rings.length = 0; forgeVents = vents(stage.vents); hung = lamps(stage.lamps ?? []); forging = hammers(stage.hammers ?? []);
 }
 // from: the fight to continue at, 0 for a fresh run
 function startGame(from = 0) {
@@ -2315,7 +2497,7 @@ function startGame(from = 0) {
   run = newRun(!from); carried = 0;
   // continue a short walk before the fight
   let x = Math.max(from ? WAVES[from].at - 200 : 80, sectionStart());
-  while ([...stage.pools, ...stage.vents].some((p) => Math.hypot((x - p.x) / (p.rx + 24), (186 - p.y) / (p.ry + 8)) < 1)) x -= 10;
+  while ([...stage.pools, ...stage.vents].some((p) => Math.hypot((x - p.x) / (p.rx + 24), (186 - p.y) / (p.ry + 8)) < 1) || riftAt(rifts(), x, 186) || riftAt(rifts(), x + 30, 186)) x -= 10;
   Object.assign(S, { mode: 'play', camX: camClamp(x - VW * 0.42), lock: null, fade: 0, leave: 0, rest: 0, wave: from, queue: [], score: 0, lives: 2, shards: 1, hits: 0, hitsT: 0, boss: null, goT: 0, clearT: 0, time: 0, paused: false, magicT: 0, mark: null });
   setScenery();
   heroes.length = 0; mate = null; benched = null; evq.length = 0; // ids keep counting, so a co-op guest never mistakes a new fighter for an old one
@@ -2385,6 +2567,7 @@ function respawn(h: Fighter) {
   h.hp = h.def.hp; h.state = 'jump'; h.z = 90; h.vz = 0; h.vx = 0; h.jatk = true; h.atkTag = null; h.tag = ''; h.play('fall');
   h.spr.visible = true; h.inv = 2.5; h.gone = false; h.x = clamp(h.x, leftEdge(30), rightEdge(30));
   const wet = poolAt(stage.pools, h.x, h.y); if (wet) climbOut(wet, h, TOP, BOT);
+  const gap = riftAt(rifts(), h.x, h.y); if (gap) riftBank(gap, h);
   for (const f of fighters) if (f.team === 1 && f.alive && Math.abs(f.x - h.x) < 120) f.knockdown(Math.sign(f.x - h.x) || 1, 0.7);
 }
 let bannerT = 0;
@@ -2416,7 +2599,7 @@ function update(dt: number) {
 
   // enemies freeze while the hero casts
   const frozen = S.magicT > 0.4;
-  for (const f of fighters) if (f.ai) (f.def.boss ? thinkBoss : think)(f, dt);
+  for (const f of fighters) if (f.ai) { (f.def.boss ? thinkBoss : think)(f, dt); if (stage.rifts || stage.terraces) leapAcross(f); }
   for (const f of fighters) {
     status(f, dt);
     if (frozen && f.team === 1 && f.state !== 'down') continue;
@@ -2428,6 +2611,10 @@ function update(dt: number) {
   updateBolts(dt);
   updateArrows(dt);
   updateVents(dt);
+  updateLamps(dt);
+  updateHerd(dt);
+  if (stage.terraces) for (const f of fighters) footing(f);
+  updateHammers(dt);
   updateRings(dt);
   if (S.rest > 0) S.rest -= dt;
   updateCargo(dt);
@@ -2584,7 +2771,9 @@ function update(dt: number) {
       // Whoever stands still, or is stuck, is shown the way again.
       if (inPit() || section()?.lift || S.rest > 0 || foesLeft() || player.x > goX + 60) { goX = player.x; goWait = 0; }
       else if ((goWait += dt) > 5) { goWait = 0; S.goT = 3; }
-      if (target > S.camX) S.camX += Math.min(target - S.camX, Math.max(140, ...awake.map((h) => Math.abs(h.vx) * 1.2)) * dt); // keeps up with a runner
+      // Keeps up with a runner, and closes a gap quickly. Whoever ran on from the far edge of a fight used to
+      // outpace it, and the next fight, which waits for the view, began hundreds of steps too late.
+      if (target > S.camX) S.camX += Math.min(target - S.camX, (Math.max(140, ...awake.map((h) => Math.abs(h.vx) * 1.2)) + (target - S.camX) * 3) * dt);
       // The way on opens once this part's fights are won. The lift arrives by itself.
       const s = section(), next = stage.sections?.[S.section + 1];
       if (s && next && (!w || w.at >= s.to) && (S.leave > 0 || s.lift || up.some((h) => h.x > s.to - 40))) {
@@ -2623,13 +2812,14 @@ function scaleBoss(f: Fighter) {
   const hp = Math.round(DEFS[f.kind].hp * (inPit() ? pitStrength(S.wave + 1).hp : 1) * (heroes.length > 1 ? DUO_BOSS[f.kind] ?? 1.4 : 1));
   f.hp *= hp / f.def.hp; f.def = { ...f.def, hp };
 }
-// Between waves the pit gives something back: a shard every second time, meat every third, and a life for a champion.
+// Between waves the pit gives something back: a shard and a meal in turn, with one empty round between, and a life for a champion.
 function pitCleared(n: number) {
   WAVES.push(pitWave(n + 1));
+  for (const l of hung) if (l.t >= 0) l.t = -2;
   const x = S.camX + (VW - thumbs) / 2, rec = record(emberPit.id);
   // One spare boar stays. The others trot off.
   hogs.filter((h) => !h.rider && !h.dead && h.state === 'idle').slice(0, -1).forEach((h) => { h.state = 'flee'; h.t = 0; h.leaving = true; h.fleeDir = h.x < x ? -1 : 1; });
-  if (n % 2 === 0) dropItem('shard', x, 186);
+  if (n % 3 === 2) dropItem('shard', x, 186);
   if (n % 3 === 0) {
     dropItem('meat', x + 40, 200); save.renown++;
     const fresh = containers(stage.cargo);
@@ -2685,12 +2875,16 @@ function drawMark(dt: number) {
   mark.clear();
   for (const f of fighters) if (f.state === 'draw') {
     const x = f.face > 0 ? f.x + 24 : f.x - 24 - ARROW.range;
-    mark.rect(x, f.y - ARROW.depth, ARROW.range, ARROW.depth * 2).fill({ color: 0xffd25a, alpha: 0.22 }).stroke({ width: 1, color: 0xffd25a, alpha: 0.6 });
+    mark.rect(x, f.y - floor(f.x, f.y) - ARROW.depth, ARROW.range, ARROW.depth * 2).fill({ color: 0xffd25a, alpha: 0.22 }).stroke({ width: 1, color: 0xffd25a, alpha: 0.6 });
   }
   for (const r of S.rings) if (r.t > 0) {
     const k = Math.min(1, r.t / EMBER.fall), ry = ringDepth(EMBER.rx);
     mark.ellipse(r.x, r.y, EMBER.rx, ry).fill({ color: 0xff2a1a, alpha: 0.12 }).stroke({ width: 2, color: 0xff6a2a, alpha: 0.8 });
     mark.ellipse(r.x, r.y, EMBER.rx * k, ry * k).fill({ color: 0xff7a2a, alpha: 0.4 });
+  }
+  if (herd && herd.t >= 0) {
+    const lanes = herdLanes(herd), a = 0.35 + 0.35 * (Math.floor(herd.t * 12) % 2), y = lanes[0] - CHARGE_DEPTH;
+    mark.rect(S.camX - 4, y, VW + 8, lanes[2] + CHARGE_DEPTH - y).fill({ color: 0xff2a1a, alpha: a * 0.6 }).stroke({ width: 2, color: 0xffb08a, alpha: a + 0.2 });
   }
   const m = S.mark; if (!m) return;
   m.t += dt;
@@ -2753,7 +2947,7 @@ function drawWards() {
   wardArt.clear(); wardArt.zIndex = 9998;
   const blink = Math.floor(S.time * 10) % 2;
   for (const f of fighters) {
-    const x = Math.round(f.x), y = Math.round(f.y - f.z);
+    const x = Math.round(f.x), y = Math.round(f.y - f.z - floor(f.x, f.y));
     const k = Math.max(1, (f.sheet.boxes.idle[0].hurt?.h ?? 66) / 66); // big foes need a bigger ring
     if (f.ward > 0) wardArt.ellipse(x, y - 27 * k, 21 * k, 33 * k).fill({ color: 0xffa030, alpha: 0.13 }).stroke({ width: 2, color: blink ? 0xffe2a0 : 0xffb040, alpha: 0.85 });
     const to = f.state === 'chant' ? f.prayer : null; if (!to) continue;
@@ -2788,9 +2982,11 @@ function drawOver(dt: number) {
 }
 const setText = (id: string, text: string) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
 function render(dt: number) {
+  setBackDown();
   drawCargo();
   drawArrows();
   drawVents();
+  drawLamps(); drawHammers();
   drawWaters();
   drawWards();
   for (const f of fighters) f.sync();
@@ -2856,6 +3052,7 @@ app.ticker.add((tk) => {
   }
 });
 function frame(tk: Ticker) {
+  setBackDown();
   ambience(S.mode === 'play' ? section()?.ambience ?? stage.ambience : null);
   music(S.mode === 'play' ? (S.boss ? 'boss' : 'stage') : S.mode === 'clear' ? 'clear' : S.mode === 'over' ? null : 'title');
   const dt = Math.min(tk.deltaMS / 1000, 1 / 20);
@@ -2868,6 +3065,7 @@ function frame(tk: Ticker) {
   document.body.classList.toggle('playing', S.mode === 'play');
   $('hud').hidden = S.mode === 'title' || !player;
   render(dt);
+  liftOntoFloor();
 }
 
 // ------------------------------------------------------------------ screen fit (phone first)
@@ -2971,7 +3169,7 @@ function hostSend(dt: number) {
   const m = S.mark;
   netSend({ s: {
     cargo: packCargo(cargo),
-    st: ROADS.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir, r1(a.left)]), vt: forgeVents.map((v) => r1(v.t * 10)),
+    st: ROADS.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir, r1(a.left)]), vt: forgeVents.map((v) => r1(v.t * 10)), lp: hung.map((l) => r1(l.t * 20)), hm: forging.map((h) => r1(h.t * 20)), hd: herd && herd.t >= 0 ? [r1(herd.t * 20), herd.pass % 2] : 0,
     se: S.section, dw: S.dawn ? 1 : 0, rg: S.rings.map((r) => [r1(r.x), r1(r.y), r1(r.t * 100)]), pr: fighters.filter((f) => f.state === 'chant' && f.prayer).map((f) => [f.id, f.prayer!.id]),
     n: ++snapN, c: r1(S.camX), m: MODES.indexOf(S.mode), sc: S.score, l: S.lives, sh: S.shards, go: S.goT > 0 ? 1 : 0, pz: S.paused ? 1 : 0, w: VW,
     b: S.boss ? S.boss.id : 0,
@@ -3006,7 +3204,7 @@ function guestReset() {
   for (const f of mir.values()) f.destroy(); mir.clear(); fighters.length = 0;
   for (const h of mirH.values()) { h.destroy(); } mirH.clear(); hogs.length = 0;
   for (const it of mirI.values()) removePickup(it); mirI.clear();
-  player = null; mate = null; S.boss = null; S.mark = null; arrows.length = 0;
+  player = null; mate = null; S.boss = null; S.mark = null; herd = null; arrows.length = 0;
 }
 // The guest shares the host's rank and is paid the same renown for it.
 function guestResult(rs: Snapshot['rs'], played: boolean) {
@@ -3034,6 +3232,7 @@ function guestApply(s: Snapshot) {
   S.camT = s.c + (s.w - VW) / 2; S.score = s.sc; S.lives = s.l; S.shards = s.sh; S.goT = s.go ? 1 : 0; S.paused = !!s.pz; S.hits = s.cb ?? 0;
   if (s.cargo) readCargo(cargo,s.cargo);
   S.mark = s.mk ? { kind: s.mk[0] ? 'lane' : 'ring', x: s.mk[1], y: s.mk[2], rx: s.mk[3], dir: s.mk[4], t: S.mark ? S.mark.t : 0 } : null;
+  herd = s.hd ? { t: s.hd[0] / 20, pass: s.hd[1] } : null;
   const seen = new Set();
   for (const a of s.f || []) {
     const [id, k, x, y, z, face, tg, fr, hp, flg, ct] = a;
@@ -3065,6 +3264,8 @@ function guestApply(s: Snapshot) {
   for (const [x, y, dir, left] of s.ar || []) arrows.push({ x, y, dir, left, dmg: 0, team: 1 });
   S.rings = (s.rg || []).map(([x, y, t]) => ({ x, y, t: t / 100 }));
   s.vt?.forEach((t, i) => { if (forgeVents[i]) forgeVents[i].t = t / 10; });
+  s.hm?.forEach((t, i) => { if (forging[i]) forging[i].t = t / 20; });
+  s.lp?.forEach((t, i) => { if (hung[i]) hung[i].t = t / 20; });
   const seenI = new Set();
   for (const [id, k, x, y, z, blink] of s.it || []) {
     let it = mirI.get(id);
@@ -3153,10 +3354,10 @@ function downloadSheet(name: string) {
   b.href = URL.createObjectURL(new Blob([JSON.stringify(sh.json, null, 1)], { type: 'application/json' })); b.download = `${name}.json`; b.click();
 }
 const debugGame = {
-  S, fighters, hogs, items, fxs, get cargo(){ return cargo; }, SHEETS, heroes, bolts, net, get player() { return player; }, get mate() { return mate; },
+  S, fighters, hogs, items, fxs, get cargo(){ return cargo; }, get herd(){ return herd; }, SHEETS, heroes, bolts, net, get player() { return player; }, get mate() { return mate; },
   start: (h = 'vael', n = 0) => { S.hero = h; pickStage(n); startGame(); },
-  get stage() { return stage; }, arrows, get vents() { return forgeVents; }, waters,
-  sim(sec:number, inputFn?:(buttons:typeof input,keys:Record<string,boolean>,time:number)=>void) { for (let t = 0; t < sec; t += 1 / 120) { if (inputFn) inputFn(input, keys, t); update(1 / 120); } render(0); },
+  get stage() { return stage; }, arrows, get vents() { return forgeVents; }, waters, get lamps() { return hung; }, get hammers() { return forging; },
+  sim(sec:number, inputFn?:(buttons:typeof input,keys:Record<string,boolean>,time:number)=>void) { setBackDown(); for (let t = 0; t < sec; t += 1 / 120) { if (inputFn) inputFn(input, keys, t); update(1 / 120); } render(0); },
   spawn, boxes: (v = true) => (showBoxes = v), exportSheet: downloadSheet,
   warp(x:number) { if(!player)return; player.x = x; S.section = Math.max(0, stage.sections?.findIndex((s) => x < s.to) ?? 0); setScenery(); S.camX = camClamp(x - VW * 0.42); while (WAVES[S.wave] && WAVES[S.wave].at < x - 1) S.wave++; },
   god() { if(!player)return; player.def = { ...player.def, hp: 99999 }; player.hp = 99999; },

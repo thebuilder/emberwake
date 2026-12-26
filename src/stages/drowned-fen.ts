@@ -13,7 +13,8 @@ export const drownedFen:Stage = {
     { at: 250, maxActive: 2, spawn: [['gnasher', 1, 0], ['gnasher', 1, 2]] },
     // An archer alone, then a goblin to dodge around.
     { at: 760, maxActive: 2, spawn: [['reedshot', 1, 0], ['gnasher', 1, 5]] },
-    { at: 1290, maxActive: 3, spawn: [['hollow', 1, 0], ['hollow', 1, 1.5], ['reedshot', 1, 3]] },
+    // Loose boars bolt through this one, over the near half first and then the far half.
+    { at: 1290, maxActive: 3, herd: true, spawn: [['hollow', 1, 0], ['hollow', 1, 1.5], ['reedshot', 1, 3]] },
     // Take the boar and ride the archer down.
     { at: 1800, maxActive: 3, spawn: [['rider', 1, 0], ['reedshot', 1, 3], ['gnasher', 1, 6]] },
     { at: 2270, maxActive: 3, flank: true, spawn: [['ironjaw', 1, 0], ['reedshot', -1, 2.5], ['reedshot', 1, 5], ['gnasher', 1, 7], ['gnasher', -1, 9]] },
@@ -30,20 +31,16 @@ export const drownedFen:Stage = {
     ['tree',2240,152,1.12],['hut',2470,152,.86],['tree',2700,156,1],['tree',2900,152,.9],
   ],
   cargo: [
-    ['jar',150,166], ['barrel',300,214], ['crate',540,172],
-    ['barrel',690,190], ['crate',812,170], ['jar',1050,164],
-    ['crate',1140,220,'meat'], ['barrel',1270,196], ['crate',1480,196], ['jar',1650,166,'shard'],
-    ['barrel',1830,182], ['crate',1890,226], ['jar',2110,224], ['barrel',2230,206],
-    ['crate',2310,186], ['crate',2500,170,'meat'], ['jar',2540,226],
-    ['barrel',2640,212], ['barrel',2760,172], ['jar',2950,168,'shard'],
+    // Barrels to throw, and few enough jars and crates that each one holds something. The opening screen is bare.
+    ['barrel',690,190], ['barrel',1270,196], ['jar',1650,166,'shard'],
+    ['jar',2110,224,'shard'], ['barrel',2230,206],
+    ['crate',2500,170,'meat'], ['barrel',2640,212], ['barrel',2760,172],
   ],
   // Each pool touches one side of the road, so there is always a way around the other.
   pools: [
     {x:410,y:170,rx:48,ry:17}, {x:920,y:218,rx:54,ry:17},
-    {x:1390,y:170,rx:46,ry:17}, {x:1570,y:220,rx:44,ry:15},
-    {x:1730,y:220,rx:40,ry:15}, {x:1990,y:170,rx:52,ry:18},
-    {x:2180,y:169,rx:40,ry:15}, {x:2400,y:219,rx:52,ry:17},
-    {x:2590,y:169,rx:42,ry:15}, {x:2860,y:221,rx:46,ry:15},
+    {x:1390,y:170,rx:46,ry:17}, {x:1990,y:170,rx:52,ry:18},
+    {x:2400,y:219,rx:52,ry:17}, {x:2860,y:221,rx:46,ry:15},
   ],
   vents: [],
 };

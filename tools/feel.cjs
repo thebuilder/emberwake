@@ -211,16 +211,16 @@ for(const [viewport,upright] of [[{width:390,height:844},true],[{width:844,heigh
     g.S.wave=w.length-1; g.S.camX=g.stage.length; g.player.x=g.mate.x=g.stage.length-200; g.sim(1);
     all.push(g.S.boss.def.hp, w[1].spawn.length); return all;
   });
-  assert.deepEqual(counts,[5,608,3],'fights grow for two heroes');
+  assert.deepEqual(counts,[5,544,3],'fights grow for two heroes');
   // The guest leaves from the saddle, after the host has fallen: the run ends instead of hanging.
   const [state,bossHp]=await host.evaluate(async()=>{
     const g=__game; g.spawn('rider',1); const h=g.hogs.at(-1), old=h.rider; old.dismount(); old.gone=true; h.cd=0; g.mate.state='idle'; g.mate.mountOn(h);
     Object.assign(g.player,{hp:0,out:true,state:'dead'}); g.S.lives=0; return ['ready',g.S.boss.def.hp];
   });
-  assert.equal(state,'ready'); assert.equal(bossHp,608);
+  assert.equal(state,'ready'); assert.equal(bossHp,544);
   await guest.evaluate(()=>{for(let i=0;i<2;i++)document.querySelector('#quit').click()});
   await host.waitForFunction(()=>{__game.sim(.02);return !__game.mate});
-  assert.deepEqual(await host.evaluate(()=>{__game.sim(.5);return [__game.S.mode,__game.S.boss.def.hp]}),['over',380]);
+  assert.deepEqual(await host.evaluate(()=>{__game.sim(.5);return [__game.S.mode,__game.S.boss.def.hp]}),['over',340]);
   await context.close();
 }
 assert.deepEqual(errors,[]);
