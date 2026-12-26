@@ -217,7 +217,30 @@ await Promise.all([['portrait',390,844],['landscape',844,390],['small',667,375],
   await waitShown(page,'over');await fits('over');
   await page.context().close();
 }));
+// ---- two quick taps must not reach the browser, which would zoom, and every tap on a button still counts once
+{
+  const page=await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  await page.evaluate(()=>{window.ends=[];window.clicks=0;addEventListener('touchend',e=>ends.push(e.defaultPrevented));addEventListener('click',()=>clicks++)});
+  const twice=async selector=>{
+    const {x,y,width,height}=await page.locator(selector).boundingBox();
+    await page.evaluate(()=>{ends.length=clicks=0});
+    for(let i=0;i<2;i++)await page.touchscreen.tap(x+width/2,y+height/2);
+    const seen=await page.evaluate(()=>[ends,clicks]);
+    await page.waitForTimeout(550); // the next pair starts fresh
+    return seen;
+  };
+  assert.deepEqual(await twice('#logo'),[[true,true],0]);
+  await page.tap('#start');await page.waitForTimeout(550);
+  assert.deepEqual(await twice('.hero[data-hero=torvin]'),[[false,true],2]);
+  await page.evaluate(()=>__game.start('vael'));
+  for(const spot of ['#cv','#stickzone','#bAtk'])assert.deepEqual((await twice(spot))[0].at(-1),true,spot);
+  await page.tap('#pausebtn');await waitShown(page,'pause');await page.waitForTimeout(800);
+  const bars=()=>page.locator('[data-volume=music] .on').count(),before=await bars();
+  assert.deepEqual(await twice('[data-volume=music] [data-step="-1"]'),[[false,true],2]);
+  assert.equal(await bars(),before-2);
+  await page.context().close();
+}
 assert.deepEqual(errors,[]);
-console.log('barrels, hit wear-off, pause menu, saves, upgrades, controller, co-op menus and phone layouts passed');
+console.log('barrels, hit wear-off, pause menu, saves, upgrades, controller, co-op menus, phone layouts and quick taps passed');
 } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exit(1)});
