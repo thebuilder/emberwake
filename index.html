@@ -50,9 +50,8 @@ body.touch.playing:not(.paused) #pad{display:block}
 body.portrait #pad{top:auto;height:var(--panel);padding-top:24px}
 #stickzone{position:absolute;left:0;top:0;bottom:0;width:50%;pointer-events:auto;touch-action:none;z-index:1}
 #stickbase{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;background:url(./src/art/interface/base.webp) center/contain no-repeat;image-rendering:pixelated}
-/* The shaft runs from the socket up to the ball. drawStick() in main.ts leans it. */
-#shaft{position:absolute;left:50%;bottom:50%;width:14px;height:44px;margin-left:-7px;transform-origin:50% 100%;background:linear-gradient(90deg,#1c161d 0 2px,#6d6672 0 4px,#d9d2d6 0 6px,#8d8590 0 10px,#4a4450 0 12px,#1c161d 0)}
-#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;background:url(./src/art/interface/ball.webp) center/contain no-repeat;image-rendering:pixelated;transform:translate(-50%,-50%) translateY(-44px)}
+/* Seen from straight above: the ball covers its socket at rest and slides over the plate with the thumb. */
+#knob{position:absolute;left:50%;top:50%;width:62px;height:62px;border-radius:50%;box-shadow:0 5px #0009;background:url(./src/art/interface/ball.webp) center/contain no-repeat;image-rendering:pixelated;transform:translate(-50%,-50%)}
 #btns{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:202px;height:174px;pointer-events:auto;touch-action:none}
 #btns::before{content:'';position:absolute;inset:-34px -14px -16px -34px}
 #btns button{position:absolute;pointer-events:auto;touch-action:none;border:0;padding:0;border-radius:50%;font:inherit;font-size:11px;color:#fff6e0;text-shadow:1px 1px #170a14,-1px -1px #170a14,1px -1px #170a14,-1px 1px #170a14;background:center/contain no-repeat;image-rendering:pixelated}
@@ -138,17 +137,19 @@ body.touch.portrait .ov .deck{height:var(--panel);width:100%;padding:24px 0 env(
 #title:not([data-step=cover],[data-step=home])::after,#forge::after{background:#120a18e0}
 #title[data-step=map]::before,#title[data-step=map]::after{display:none}
 #title:not([data-step=cover],[data-step=home]) #logo,#title:not([data-step=cover]) #press,#title:not([data-step=home]) #home,#title:not([data-step=pick]) #pick,#title:not([data-step=map]) :is(#land,#place){display:none}
-.front h1{font-size:calc(31*var(--u));color:#ffdd75;text-shadow:0 .05em #ff9a36,0 .1em #bd4521,0 .16em #751921,.05em .22em #190b20,-.04em -.04em #310e22}
+/* The wordmark is cold iron until the game has loaded. src/title.ts draws the burning one over it, and the
+   moving scene over the still picture. Its file has 46 rows of room for flames above and 22 below. */
+#logo{margin-top:calc(-14*var(--u))}
+#logo h1{width:calc(316*var(--u));aspect-ratio:324/231;margin:0 calc(-8*var(--u));font-size:0;background:url(./src/art/title/word-portrait.webp) 0 0/100% 100%;image-rendering:pixelated}
+#logo.burning h1{background:none}
+#burn{position:absolute;inset:0 calc(-8*var(--u));width:calc(316*var(--u));image-rendering:pixelated;pointer-events:none}
+#title>#scene{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;object-position:50% 56%;image-rendering:pixelated}
+#title:not([data-step=cover],[data-step=home]) #scene{visibility:hidden}
 #press{display:grid;width:100%;justify-items:center;align-content:center;gap:calc(14*var(--u));min-height:calc(96*var(--u));font-size:calc(13*var(--u));text-shadow:0 .16em #190b20}
 /* The bar follows the files as they arrive. */
 #loadbar{width:calc(200*var(--u));height:calc(10*var(--u));background:#2a1418;box-shadow:0 0 0 calc(1.5*var(--u)) #6a4a3a}
 #loadbar i{display:block;height:100%;width:4%;background:var(--ember)}
-#press [data-for]{display:none}
-.loading:not(.failed) [data-for=load],.failed [data-for=fail],body:not(.loading,.touch,.gamepad) [data-for=keys],body.touch:not(.loading,.gamepad) [data-for=touch],body.gamepad:not(.loading) [data-for=pad]{display:block!important}
-.failed #loadbar,body:not(.loading) #loadbar{display:none}
-body:not(.loading) #press{animation:insert 1.2s steps(2,jump-none) infinite}
-@keyframes insert{to{opacity:.25}}
-@media (prefers-reduced-motion:reduce){#press{animation:none!important}}
+.failed :is(#loadbar,[data-for=load]),body:not(.failed) [data-for=fail]{display:none}
 #home{display:grid;width:calc(230*var(--u));gap:calc(6*var(--u))}
 #pick{display:flex;flex-direction:column;align-items:center;justify-content:space-between;flex:1;width:100%}
 .next{display:flex;justify-content:center;align-items:center;gap:calc(8*var(--u))}
@@ -204,7 +205,10 @@ body.gamepad .pkeys{display:block}
   @supports (height:100dvh){:root{--u:min(100vw/560,100dvh/330)}}
   .front,.ov{padding-block:max(16*var(--u),env(safe-area-inset-top)) max(14*var(--u),env(safe-area-inset-bottom))}
   .front::before{background-image:url(./src/art/title/landscape.webp);background-position:30% 100%}
-  .front h1{font-size:calc(38*var(--u))}
+#logo{margin-top:calc(-34*var(--u))}
+  #logo h1,#burn{width:calc(440*var(--u))}
+  #logo h1{aspect-ratio:476/131;background-image:url(./src/art/title/word-landscape.webp)}
+  #title>#scene{object-position:30% 100%}
   #press{min-height:calc(60*var(--u))}
   #home{display:flex;justify-content:center;width:auto;gap:calc(14*var(--u))}
   #home button{min-width:calc(110*var(--u));font-size:calc(12*var(--u));white-space:nowrap}
@@ -240,7 +244,7 @@ body.gamepad .pkeys{display:block}
   </div>
 </div>
 <div id="pad">
-  <div id="stickzone"><div id="stickbase"><div id="shaft"></div><div id="knob"></div></div></div>
+  <div id="stickzone"><div id="stickbase"><div id="knob"></div></div></div>
   <div id="btns"><button id="bMagic">MAG</button><button id="bJump">JMP</button><button id="bAtk">ATK</button></div>
 </div>
 <div id="pause" class="ov" hidden>
@@ -264,7 +268,7 @@ body.gamepad .pkeys{display:block}
   <div id="logo"><h1>EMBERWAKE</h1></div>
   <div id="press">
     <div id="loadbar"><i></i></div>
-    <span data-for="load">LOADING</span><span data-for="keys">PRESS ANY KEY</span><span data-for="touch">TAP TO START</span><span data-for="pad">PRESS ANY BUTTON</span>
+    <span data-for="load">LOADING</span>
     <div data-for="fail">The game could not load.<br><button id="retry" class="big">TRY AGAIN</button></div>
   </div>
   <div id="home">
@@ -349,6 +353,6 @@ document.getElementById('retry').addEventListener('click', (e) => { e.stopPropag
 addEventListener('unhandledrejection', loadFailed);
 addEventListener('error', loadFailed, true);
 </script>
-<script type="module" src="/src/main.ts"></script>
+<script type="module" src="/src/title.ts"></script>
 </body>
 </html>

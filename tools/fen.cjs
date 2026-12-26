@@ -19,9 +19,7 @@ const p=await open('http://localhost:4173/');
 // Each stage keeps its own checkpoint, and the arrow keys walk the map.
 await p.evaluate(()=>localStorage.setItem('emberwake-save-1',JSON.stringify({heroes:{maelis:{vigor:1}},stages:{fen:{best:500,hero:'vael',rank:'B',checkpoint:3,reached:3}}})));
 await p.reload(); await p.waitForFunction(()=>window.__game);
-// The cover gives way to the menu, where CONTINUE names the saved fight. The map has the same choice for each stage.
-assert.equal(await p.isVisible('#start'),false);
-await p.keyboard.press('Space');
+// The menu follows the loading bar, and CONTINUE names the saved fight. The map has the same choice for each stage.
 assert.match(await p.textContent('#resumerun'),/DROWNED FEN, FIGHT 4/);
 await p.click('#start'); await p.click('#choose');
 assert.equal(await p.textContent('#placename'),'THE DROWNED FEN');
@@ -117,12 +115,12 @@ assert.equal(await p.evaluate(()=>__game.S.mode),'clear');
 await p.close();
 // A guest follows the host from one stage to the next and sees the arrows.
 const host=await open('http://localhost:4173/?mocknet');
-await host.click('#title'); await host.click('#start');
+await host.click('#start');
 await host.click('#hostbtn');
 const guest=await open('http://localhost:4173/?mocknet');
 await guest.evaluate(()=>localStorage.setItem('emberwake-save-1','{"heroes":{"vael":{"vigor":2}}}'));
 await guest.reload(); await guest.waitForFunction(()=>window.__game);
-await guest.click('#title'); await guest.click('#start');
+await guest.click('#start');
 assert.equal(await guest.isVisible('#choose'),true);
 await guest.waitForSelector('#joinlist button');
 await guest.click('#joinlist button');

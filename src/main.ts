@@ -2165,10 +2165,6 @@ const KEYMAP:Record<string,Action> = { KeyJ: 'atk', KeyZ: 'atk', KeyK: 'jump', K
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
   unlock();
-  if (openMenu() === $('title') && step() === 'cover') {
-    if (e.ctrlKey || e.metaKey || e.altKey || /^(F\d+|Tab|Shift.*|Control.*|Alt.*|Meta.*|CapsLock)$/.test(e.code)) return;
-    e.preventDefault(); leaveCover(); return;
-  }
   if (openMenu()) {
     const row = ['ArrowDown', 'KeyS'].includes(e.code) ? 1 : ['ArrowUp', 'KeyW'].includes(e.code) ? -1 : 0;
     const side = ['ArrowRight', 'KeyD'].includes(e.code) ? 1 : ['ArrowLeft', 'KeyA'].includes(e.code) ? -1 : 0;
@@ -2203,10 +2199,6 @@ function readPad(dt: number) {
   menuT = openMenu() ? menuT + dt : 0;
   if (!p) { Object.assign(pad, { mx: 0, my: 0, run: false, hold: false }); document.body.classList.remove('gamepad'); return; }
   if (p.active) document.body.classList.add('gamepad');
-  if (openMenu() === $('title') && step() === 'cover') {
-    if (menuT > 0.5 && (p.confirm || p.back || p.pause || p.atk || p.magic)) leaveCover();
-    return;
-  }
   if (openMenu()) {
     if (p.dir) menuStep(...p.dir);
     // A jump pressed as the stage ends must not dismiss the result.
@@ -2245,13 +2237,8 @@ const STICK_R = 46;
 const onPanel = () => document.body.classList.contains('portrait');
 function placeStick() { if (onPanel()) return; const zone = stickZone.getBoundingClientRect(); base.style.left = stickO[0] - zone.left + 'px'; base.style.top = stickO[1] - zone.top + 'px'; }
 function restStick() { base.classList.remove('on'); base.style.left = base.style.top = ''; drawStick(0, 0); }
-// At rest the ball stands above its socket with the shaft in view. A push leans both, a little less than the thumb moves.
-function drawStick(dx:number, dy:number) {
-  const x = dx * 0.8, y = dy * 0.5 - 44;
-  knob.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px)`;
-  $('shaft').style.height = Math.hypot(x, y) + 'px';
-  $('shaft').style.transform = `rotate(${Math.atan2(x, -y)}rad)`;
-}
+// The ball slides a little less than the thumb, so it stays on its plate.
+function drawStick(dx:number, dy:number) { knob.style.transform = `translate(-50%,-50%) translate(${dx * 0.7}px,${dy * 0.7}px)`; }
 stickZone.addEventListener('pointerdown', (e) => {
   e.preventDefault(); unlock();
   if (stickId !== null) return; // a second finger or a palm must not take the stick
@@ -2313,17 +2300,12 @@ addEventListener('touchstart', () => document.body.classList.add('touch'), { onc
 addEventListener('touchstart', () => document.body.classList.remove('gamepad'), { passive: true });
 
 // ------------------------------------------------------------------ menus
-// The title goes from its cover to the menu, the heroes and the stage map.
+// The title goes from its cover, where the game loads, to the menu, the heroes and the stage map.
 type Step = 'cover'|'home'|'pick'|'map';
 const step = () => $('title').dataset.step as Step;
 function showStep(to: Step) { $('title').dataset.step = to; clearCursor(); drawTitle(); }
-// The first press also lets the browser play sound.
-function leaveCover() {
-  if (window.loadError) return location.reload();
-  if (document.body.classList.contains('loading')) return;
-  unlock(); playSfx('ui_start'); showStep('home');
-}
-$('title').addEventListener('click', () => { if (step() === 'cover') leaveCover(); });
+// Browsers stay silent until the first tap or click, so any of them starts the music, wherever it lands.
+for (const tap of ['touchend', 'click'] as const) addEventListener(tap, unlock, { capture: true, passive: true });
 function pickHero(h: string) {
   playSfx('ui_select');
   cardT = 0;
@@ -3094,7 +3076,7 @@ Promise.all([BG.loadBackdrops(), loadCast(['gnasher', 'hollow', 'ironjaw', 'warl
     HTAGS = Object.keys(SHEETS.hog.anims);
     // Include boss-only animations after the common fighter tags.
     TAGS = [...new Set(KINDS.flatMap((kind) => Object.keys(SHEETS[kind].anims)))];
-    window.loadError = false; document.body.classList.remove('loading', 'failed');
+    window.loadError = false; document.body.classList.remove('loading', 'failed'); showStep('home');
     for (const url of [mapUpright, mapWide]) new Image().src = url; // ready before anyone gets there
     refreshNetUi();
     window.__game = debugGame;

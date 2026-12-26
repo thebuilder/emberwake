@@ -6,7 +6,7 @@ A side-scrolling fantasy brawler built with PixiJS. Fight through five waves on 
 
 Run `npm ci && npm run dev` and open the address it prints, or build it and host the `dist/` folder. It needs a browser with WebGL. The Press Start 2P license ships in `dist/licenses/`.
 
-Press any key or tap, then Start. Choose a hero with the left and right arrow keys or a tap, then a stage on the map. The heart shows the party's spare lives.
+Press Start when the game has loaded. Choose a hero with the left and right arrow keys or a tap, then a stage on the map. The heart shows the party's spare lives.
 
 | Action | Keyboard | Touch | Controller |
 | --- | --- | --- | --- |
@@ -109,7 +109,7 @@ To check difficulty after changing an encounter, build and run `node tools/balan
 
 ## Artwork and animation
 
-The title pictures in `src/art/title/`, one for each phone orientation, are put together from the game's own sky, road and hero drawings by `node tools/atlas/title.cjs`. The stage maps and the parts of the touch control panel in `src/art/interface/` were generated with ElevenLabs (gpt-image-2.5-sunburst) and are cut to size by `node tools/atlas/interface.cjs`. Held upright, a phone shows more sky and ground than the 324 pixels a fight needs (`fitScreen` in `index.html`). `node tools/atlas/tall.cjs` cuts the taller backdrops for it from the same paintings.
+The title pictures in `src/art/title/`, one for each phone orientation, are put together from the game's own sky, road and hero drawings by `node tools/atlas/title.cjs`. `src/title.ts` sets them in motion and lights the wordmark letter by letter while the game loads. The wordmark is New Rocker (SIL Open Font License, in `tools/atlas/source/fonts/`), carved into pixels by `node tools/atlas/wordmark.cjs`. It is the page's first script and brings in `src/main.ts` itself. The stage maps and the parts of the touch control panel in `src/art/interface/` were generated with ElevenLabs (gpt-image-2.5-sunburst) and are cut to size by `node tools/atlas/interface.cjs`. Held upright, a phone shows more sky and ground than the 324 pixels a fight needs (`fitScreen` in `index.html`). `node tools/atlas/tall.cjs` cuts the taller backdrops for it from the same paintings.
 
 This version reconstructs the lost arcade build from the prototype, conversation and visual references. Its generated source illustrations and motion sequences are new.
 

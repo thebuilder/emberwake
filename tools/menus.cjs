@@ -37,6 +37,36 @@ const fight=(page,until=99)=>page.evaluate(until=>{
   return g.S.mode;
 },until);
 
+// ---- the moving title: every letter burns once the game is in, the scene moves and rests with the title, and nothing moves for those who ask for that
+for(const viewport of [{width:390,height:844},{width:844,height:390}]){
+  const page=await open({viewport,hasTouch:true,isMobile:true});
+  await page.waitForSelector('#scene');
+  // Cold, no letter has a gold pixel. Lit, there is gold across the whole word.
+  const gold=()=>page.waitForFunction(()=>{const c=document.getElementById('burn'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,seen=new Set();for(let i=0;i<d.length;i+=4)if(d[i]>240&&d[i+1]>200)seen.add(Math.floor(i/4%c.width/c.width*8));return seen.size===8});
+  await gold();
+  const look=()=>page.evaluate(()=>{const c=document.getElementById('scene');return c.toDataURL()});
+  const a=await look(); await page.waitForTimeout(400);
+  assert.notEqual(await look(),a,'the scene moves');
+  const fit=await page.evaluate(()=>{const [h,b]=[document.querySelector('#logo h1'),document.getElementById('burn')].map(e=>e.getBoundingClientRect());return [b.left-h.left,b.top-h.top,b.right-h.right,b.bottom-h.bottom].map(Math.abs)});
+  assert.ok(Math.max(...fit)<2,'the burning word covers the cold one '+fit);
+  // Browsers allow sound from the first tap, even one that misses every button.
+  await page.evaluate(()=>{const Real=AudioContext;window.AudioContext=class extends Real{constructor(){super();window.heard=this}}});
+  await page.tap('#logo'); await page.waitForFunction(()=>window.heard?.state==='running');
+  await page.evaluate(()=>__game.start('vael')); await page.waitForTimeout(100);
+  const b=await look(); await page.waitForTimeout(300);
+  assert.equal(await look(),b,'the title rests during a fight');
+  await page.context().close();
+}
+{
+  const page=await open({reducedMotion:'reduce'});
+  await page.waitForSelector('#burn');
+  const look=()=>page.evaluate(()=>document.getElementById('burn').toDataURL());
+  await page.waitForTimeout(300); const a=await look(); await page.waitForTimeout(400);
+  assert.equal(await look(),a,'the wordmark burns without moving');
+  assert.equal(await page.evaluate(()=>!!document.getElementById('scene')),false);
+  await page.context().close();
+}
+
 // ---- fights: back attack beside a barrel, and hits that wear off
 {
   const page=await open();
@@ -83,7 +113,7 @@ const fight=(page,until=99)=>page.evaluate(until=>{
   const page=await open();
   await page.evaluate(()=>__game.start('sirra'));await fight(page,2);
   const first=(await saved(page)).stages.ashen;assert.ok(first.checkpoint>=2);assert.equal(first.reached,first.checkpoint);
-  await page.reload();await page.waitForFunction(()=>window.__game);await page.click('#title');await waitShown(page,'resumerun');
+  await page.reload();await page.waitForFunction(()=>window.__game);await waitShown(page,'resumerun');
   await shot(page,'title-saved');
   await page.click('#resumerun');
   assert.equal(await page.evaluate(()=>__game.S.wave),first.checkpoint);
@@ -144,8 +174,8 @@ const fight=(page,until=99)=>page.evaluate(until=>{
   const host=await open({},'?mocknet',context),guest=await open({},'?mocknet',context);
   await guest.evaluate(()=>{localStorage.setItem('emberwake-save-1','{"heroes":{"vael":{"vigor":2}}}')});
   await guest.reload();await guest.waitForFunction(()=>window.__game);
-  await host.bringToFront();await host.click('#title');await host.click('#start');await host.click('#hostbtn');
-  await guest.bringToFront();await guest.click('#title');await guest.click('#start');await guest.waitForSelector('#joinlist button');await guest.click('#joinlist button');await guest.waitForSelector('#leavebtn:not([hidden])');
+  await host.bringToFront();await host.click('#start');await host.click('#hostbtn');
+  await guest.bringToFront();await guest.click('#start');await guest.waitForSelector('#joinlist button');await guest.click('#joinlist button');await guest.waitForSelector('#leavebtn:not([hidden])');
   await host.bringToFront();await host.click('#choose');await host.click('#fight');
   await host.waitForFunction(()=>__game.mate);
   assert.equal(await host.evaluate(()=>__game.mate.def.hp),116);
@@ -168,13 +198,14 @@ const fight=(page,until=99)=>page.evaluate(until=>{
 await Promise.all([['portrait',390,844],['landscape',844,390],['small',667,375],['narrow',320,568]].map(async([name,width,height])=>{
   const page=await open({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:2});
   const fits=async id=>{
-    const bad=await page.evaluate(id=>[...document.querySelectorAll(`#${id} button,#${id} h1,#${id} h2,#${id} p`)].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return [e.id||e.textContent.slice(0,20),Math.round(r.left),Math.round(r.top),Math.round(r.right),Math.round(r.bottom),e.tagName]}).filter(([,l,t,r,b,tag])=>l<-1||t<-1||r>innerWidth+1||b>innerHeight+1||(tag==='BUTTON'&&b-t<29)),id);
+    // The wordmark's file has 46 empty rows over its letters for flames, which may leave the window.
+    const bad=await page.evaluate(id=>[...document.querySelectorAll(`#${id} button,#${id} h1,#${id} h2,#${id} p`)].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect(),flames=e.tagName==='H1'?46*r.width/(r.width>r.height*2?476:324):0;return [e.id||e.textContent.slice(0,20),Math.round(r.left),Math.round(r.top+flames),Math.round(r.right),Math.round(r.bottom),e.tagName]}).filter(([,l,t,r,b,tag])=>l<-1||t<-1||r>innerWidth+1||b>innerHeight+1||(tag==='BUTTON'&&b-t<29)),id);
     await shot(page,`${name}-${id}`);
     if(bad.length)errors.push(`${name} ${id}: ${JSON.stringify(bad)}`);
   };
   await page.evaluate(()=>{localStorage.setItem('emberwake-save-1',JSON.stringify({renown:12,heroes:{vael:{vigor:3,might:1}},stages:{ashen:{best:23450,hero:'maelis',rank:'A',checkpoint:5,reached:5}}}))});
   await page.reload();await page.waitForFunction(()=>window.__game);await fits('title');
-  await page.tap('#title');await fits('home');
+  await fits('home');
   await page.tap('#start');await fits('pick');await page.tap('#choose');await fits('land');await fits('place');await page.tap('#place .back');await page.tap('#pick .back');
   await page.tap('#upgrade');await fits('forge');await page.tap('#forgeback');
   for(const id of ['start','choose','fight','pausebtn'])await page.tap('#'+id);
