@@ -33,7 +33,7 @@ export default {
   plugins: [losslessWebp(), fontLicense()],
   build: {
     target: 'esnext',
-    // The title needs its font before anything else arrives, so only the font stays inside the page.
-    assetsInlineLimit: (file) => file.endsWith('.woff2'),
+    // The title needs its font and its button plates before anything else arrives, so they stay inside the page.
+    assetsInlineLimit: (file) => /\.woff2$|plate-[a-z-]+\.webp$/.test(file),
   },
 };

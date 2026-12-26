@@ -90,38 +90,50 @@ body.portrait #tip{font-size:7.4px}body.portrait #bossname{font-size:7px}
 #lives:before{width:9px;height:8px;background-size:100% 100%}
 body.paused #tip,body.paused #msg{display:none}
 body:has(:is(#over,#clear):not([hidden])) #hud{visibility:hidden}
-/* ---- menus. They all cover the whole window. One unit is 1/320 of a phone's width held upright, or 1/330 of its
-   height held sideways, so everything scales together. */
-:root{--u:min(100vw/320,100vh/600)}
-@supports (height:100dvh){:root{--u:min(100vw/320,100dvh/600)}}
-.front,.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;
-  padding:max(22*var(--u),env(safe-area-inset-top)) max(16*var(--u),env(safe-area-inset-right)) max(20*var(--u),env(safe-area-inset-bottom)) max(16*var(--u),env(safe-area-inset-left))}
+/* ---- menus. They all cover the whole window. --a is 1/320 of a phone's width held upright, or 1/330 of its height
+   held sideways, and sizes the pictures. --u sizes text and buttons: the same on a phone, but it grows more slowly, so
+   a large window gets more room instead of giant buttons. */
+:root{--vh:100vh;--a:min(100vw/320,var(--vh)/600);--u:min(var(--a),1.1px + .35*var(--a))}
+@supports (height:100dvh){:root{--vh:100dvh}}
+.front,.ov{--top:max(16*var(--u),env(safe-area-inset-top));--right:max(16*var(--u),env(safe-area-inset-right));--bottom:max(18*var(--u),env(safe-area-inset-bottom));--left:max(16*var(--u),env(safe-area-inset-left));
+  position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;padding:var(--top) var(--right) var(--bottom) var(--left)}
 :is(.front,.ov) :is(h1,h2,p){margin:0;font-weight:400}
 :is(.front,.ov) h2{font-size:calc(17*var(--u));color:var(--gold);text-shadow:0 .1em #bd4521,0 .2em #190b20}
 :is(.front,.ov) p{font-size:calc(8*var(--u));line-height:1.8;text-wrap:balance}
-/* One gold button for what most people want next. Everything beside it is plain text. */
-:is(.front,.ov) button{font:inherit;cursor:pointer;color:var(--ink);background:none;border:0;padding:0 .8em;min-height:calc(44*var(--u));font-size:calc(11*var(--u));line-height:1.4;text-shadow:1px 1px #130a1a}
-:is(.front,.ov) button.big{min-height:calc(48*var(--u));font-size:calc(14*var(--u));color:#1a0a08;background:var(--gold);box-shadow:0 .2em #a5401e;text-shadow:none}
-/* The other way into a game is a button too, only quieter. */
-:is(#home,.fights) button:not(.big){min-height:calc(48*var(--u));font-size:calc(14*var(--u));background:#2a1218e6;box-shadow:0 .2em #120a10}
-button small{display:block;margin-top:.5em;font-size:.58em}
-@media (hover:hover){:is(.front,.ov) button:not(.big):hover{color:var(--gold)}}
-.cur{outline:calc(2*var(--u)) solid #fff;outline-offset:calc(2*var(--u))}
-.front button:not(.big).cur,.ov button:not(.big).cur{color:var(--gold);outline-width:1px}
-.row{display:flex;justify-content:center;align-items:center;gap:calc(10*var(--u))}
+/* Buttons are riveted plates: brass for what most people want next, iron for the rest. tools/atlas/plates.cjs draws
+   them. The picture sits behind the label, so it can shrink its lip while pressed and the label sinks with it. */
+:is(.front,.ov) button{font:inherit;cursor:pointer;color:var(--ink);background:none;border:0;padding:0;text-shadow:0 .14em #120a10}
+:is(.front,.ov) .btn{--plate:url(./src/art/interface/plate-iron.webp);position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;gap:.6em;
+  min-width:calc(44*var(--u));min-height:calc(46*var(--u));padding:0 calc(14*var(--u)) calc(4*var(--u));font-size:calc(12*var(--u));line-height:1.3;white-space:nowrap}
+.btn[hidden]{display:none}
+.btn::before{content:'';position:absolute;z-index:-1;inset:0;border:calc(12*var(--u)) solid transparent;border-image:var(--plate) 8 fill/calc(12*var(--u)) stretch;image-rendering:pixelated}
+:is(.front,.ov) .btn.big{--plate:url(./src/art/interface/plate-gold.webp);color:#2a0f12;text-shadow:0 .12em #fff2ae}
+:is(.front,.ov) .btn:active{--plate:url(./src/art/interface/plate-iron-down.webp);padding-block:calc(3*var(--u)) calc(1*var(--u))}
+:is(.front,.ov) .btn.big:active{--plate:url(./src/art/interface/plate-gold-down.webp)}
+@media (hover:hover){.btn:hover::before{filter:brightness(1.18)}.btn.big:hover::before{filter:brightness(1.07) saturate(1.1)}}
+.btn small{font-size:.62em}
+:is(.front,.ov) .btn:has(small){flex-direction:column;gap:.55em;padding-top:calc(3*var(--u));line-height:1}
+/* The square one goes back, always from the top left corner. */
+.front .back{position:absolute;z-index:2;left:var(--left);top:var(--top);width:calc(46*var(--u));padding-inline:0}
+.back i{width:calc(16.5*var(--u));height:calc(13.5*var(--u));background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 9' shape-rendering='crispEdges'%3E%3Cpath d='M4 0h2v3h5v3H6v3H4V8H3V7H2V6H1V5H0V4h1V3h1V2h1V1h1Z'/%3E%3C/svg%3E") center/100% 100%}
+/* A star stands for renown wherever it is counted or spent. */
+.star{display:inline-block;flex:none;width:1.1em;height:1.1em;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M4 0h1v2h1v1h3v1H8v1H7v1h1v3H7V8H6V7H3v1H2v1H1V6h1V5H1V4H0V3h3V2h1Z'/%3E%3C/svg%3E") center/100% 100%}
+.cur,:is(.front,.ov) button:focus-visible{outline:calc(2*var(--u)) solid #fff;outline-offset:calc(2*var(--u))}
+.row{display:flex;justify-content:center;align-items:center;gap:calc(8*var(--u))}
 
 /* over the fight: pause, fallen, stage clear. What happened stands on the picture, the buttons below it. */
 .ov{z-index:1;justify-content:center;gap:calc(16*var(--u));background:rgba(12,7,16,.78)}
 .ov .told{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(12*var(--u))}
-.ov .deck{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(4*var(--u))}
-.ov .deck .big{min-width:calc(190*var(--u))}
+.ov .deck{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(8*var(--u))}
+.ov .deck>.btn,.ov .deck .row{width:calc(220*var(--u))}
+.ov .deck .row .btn{flex:1}
 .ov p:empty{display:none}
 body.touch.portrait .ov{padding-inline:0;padding-bottom:0;gap:0;background:linear-gradient(rgba(12,7,16,.72),rgba(12,7,16,.72)) 0 0/100% calc(100% - var(--panel)) no-repeat}
 body.touch.portrait .ov .told{flex:1;padding:0 calc(16*var(--u))}
 body.touch.portrait .ov .deck{height:var(--panel);width:100%;padding:24px 0 env(safe-area-inset-bottom)}
 .vol{display:flex;align-items:center;font-size:calc(10*var(--u))}
 .vol>span:first-child{width:6em;text-align:left}
-:is(.front,.ov) .vol button{width:calc(44*var(--u));min-height:calc(38*var(--u));padding:0}
+:is(.front,.ov) .vol .btn{width:calc(44*var(--u));min-height:calc(40*var(--u));padding-inline:0;margin-inline:calc(6*var(--u))}
 .bars{display:flex;gap:calc(3*var(--u))}
 .bars i{width:calc(10*var(--u));height:calc(12*var(--u));background:#1c0f16}
 .bars i.on{background:var(--ember)}
@@ -139,14 +151,14 @@ body.touch.portrait .ov .deck{height:var(--panel);width:100%;padding:24px 0 env(
 .front::after{content:'';position:absolute;inset:0;background:linear-gradient(#140b1c99,#140b1c00 34%,#140b1c00 58%,#0c0710e6 88%)}
 .front>*{position:relative;z-index:1}
 #title:not([data-step=cover],[data-step=home])::after,#forge::after{background:#120a18e0}
-#title[data-step=map]::before,#title[data-step=map]::after{display:none}
-#title:not([data-step=cover],[data-step=home]) #logo,#title:not([data-step=cover]) #press,#title:not([data-step=home]) #home,#title:not([data-step=pick]) #pick,#title:not([data-step=map]) :is(#land,#place){display:none}
+#title[data-step=map]::after{display:none}
+#title:not([data-step=cover],[data-step=home]) #logo,#title:not([data-step=cover]) #press,#title:not([data-step=home]) #home,#title:not([data-step=pick]) #pick,#title:not([data-step=map]) :is(#land,#place),#title:is([data-step=cover],[data-step=home]) .back{display:none}
 /* The wordmark is cold iron until the game has loaded. src/title.ts draws the burning one over it, and the
    moving scene over the still picture. Its file has 46 rows of room for flames above and 22 below. */
-#logo{margin-top:calc(-14*var(--u))}
-#logo h1{width:calc(316*var(--u));aspect-ratio:324/231;margin:0 calc(-8*var(--u));font-size:0;background:url(./src/art/title/word-portrait.webp) 0 0/100% 100%;image-rendering:pixelated}
+#logo{margin-top:calc(var(--a)*8 - var(--top))}
+#logo h1{width:calc(316*var(--a));aspect-ratio:324/231;margin:0 calc(-8*var(--a));font-size:0;background:url(./src/art/title/word-portrait.webp) 0 0/100% 100%;image-rendering:pixelated}
 #logo.burning h1{background:none}
-#burn{position:absolute;inset:0 calc(-8*var(--u));width:calc(316*var(--u));image-rendering:pixelated;pointer-events:none}
+#burn{position:absolute;inset:0 calc(-8*var(--a));width:calc(316*var(--a));image-rendering:pixelated;pointer-events:none}
 #title>#scene{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;object-position:50% 56%;image-rendering:pixelated}
 #title:not([data-step=cover],[data-step=home]) #scene{visibility:hidden}
 #press{display:grid;width:100%;justify-items:center;align-content:center;gap:calc(14*var(--u));min-height:calc(96*var(--u));font-size:calc(13*var(--u));text-shadow:0 .16em #190b20}
@@ -154,16 +166,25 @@ body.touch.portrait .ov .deck{height:var(--panel);width:100%;padding:24px 0 env(
 #loadbar{width:calc(200*var(--u));height:calc(10*var(--u));background:#2a1418;box-shadow:0 0 0 calc(1.5*var(--u)) #6a4a3a}
 #loadbar i{display:block;height:100%;width:4%;background:var(--ember)}
 .failed :is(#loadbar,[data-for=load]),body:not(.failed) [data-for=fail]{display:none}
-#home{display:grid;width:calc(230*var(--u));gap:calc(6*var(--u))}
+#home{display:grid;grid-template-columns:1fr 1fr;width:min(100%,300*var(--u));gap:calc(8*var(--u))}
+#home .big{grid-column:1/3}
+#home:has(#resumerun[hidden]) #upgrade{grid-column:1/3}
+#home .btn{padding-inline:0}
+#home .btn:not(.big){font-size:calc(10*var(--u))}
+#home #upgrade{gap:.6em}
+#upgrade span{display:flex;align-items:center;gap:.3em;color:var(--gold)}
+#upgrade span:empty{display:none}
 #pick{display:flex;flex-direction:column;align-items:center;justify-content:space-between;flex:1;width:100%}
-.next{display:flex;justify-content:center;align-items:center;gap:calc(8*var(--u))}
-#pick .next .big{min-width:calc(190*var(--u))}
-#heroes{display:grid;grid-template-columns:repeat(2,calc(144*var(--u)));gap:calc(10*var(--u)) 0}
+/* The heading shares a line with the way back. */
+:is(#pick,#forge)>h2{display:grid;align-items:center;min-height:calc(46*var(--u));font-size:calc(14*var(--u))}
+.go{width:min(100%,300*var(--u))}
+#heroes{display:grid;grid-template-columns:repeat(2,calc(144*var(--a)));gap:calc(10*var(--a)) 0}
 .front .hero{display:flex;flex-direction:column;align-items:center;gap:calc(6*var(--u));padding:0;color:#b79a94}
-.hero canvas{width:calc(152*var(--u));height:calc(130*var(--u));margin:0 -4%;image-rendering:pixelated;filter:brightness(.42)}
+.hero canvas{width:calc(152*var(--a));height:calc(130*var(--a));margin:0 -4%;image-rendering:pixelated;filter:brightness(.42)}
 .hero b{font-size:calc(11*var(--u));font-weight:400}
 .hero.sel canvas{filter:none}
 .front .hero.sel{color:var(--gold)}
+@media (hover:hover){.hero:not(.sel):hover canvas{filter:brightness(.7)}}
 /* Stack descriptions so the longest always reserves its space. */
 #specialty{display:grid;font-size:calc(8*var(--u));line-height:1.8}
 #specialty i{display:block;font-style:normal;text-wrap:balance}
@@ -173,63 +194,80 @@ body.touch.portrait .ov .deck{height:var(--panel);width:100%;padding:24px 0 env(
 .keys kbd{font:inherit;color:var(--gold)}
 .pkeys,body.touch .keys,body.gamepad .keys{display:none}
 body.gamepad .pkeys{display:block}
-.front #netrow button{min-height:calc(32*var(--u));font-size:calc(9*var(--u));color:var(--gold)}
+.front #netrow .btn{display:inline-flex;min-height:calc(38*var(--u));font-size:calc(9*var(--u))}
 #netmsg{font-size:calc(7*var(--u));line-height:1.6;color:#d9bab2}
-/* The map is cut to a size where all five places stay in view. Below it the picture has faded to the page colour. */
-#land{--w:clamp(100vw,64vh,119vw);position:absolute;top:min(0px,100vh - 235*var(--u) - var(--w)*.98);left:50%;width:var(--w);aspect-ratio:2/3;transform:translateX(-50%);background:linear-gradient(#0c071000 62%,#0c0710 92%),url(./src/art/interface/map-portrait.webp) center/100% 100%}
+/* The map is as large as it can be with all five places in view above the text. Where that leaves it narrower than the
+   window, its edges fade into a dark copy of itself. */
+#title[data-step=map]::before{background-image:linear-gradient(#0c0710c8,#0c0710c8),url(./src/art/interface/map-portrait.webp);background-position:50% 30%}
+#land{--w:min(119vw,max(100vw,64*var(--vh)/100),(var(--vh) - 186*var(--u))/1.02);position:absolute;top:0;left:50%;width:var(--w);aspect-ratio:2/3;transform:translateX(-50%)}
+#land::before{content:'';position:absolute;inset:0;background:linear-gradient(#0c071000 62%,#0c0710 84%),url(./src/art/interface/map-portrait.webp) center/100% 100%;mask:linear-gradient(#000 88%,#0000)}
+@media (min-aspect-ratio:6/10){#land::before{mask:linear-gradient(90deg,#0000,#000 14% 86%,#0000)}}
 .front:has(#land){background:#0c0710}
-.front .spot{position:absolute;display:grid;justify-items:center;gap:calc(4*var(--u));min-height:0;padding:0;transform:translate(-50%,calc(-17*var(--u)));font-size:calc(7.5*var(--u));white-space:nowrap;text-shadow:1px 0 #0c0710,-1px 0 #0c0710,0 1px #0c0710,0 -1px #0c0710,0 2px #0c0710}
-.spot i{display:grid;place-items:center;width:calc(34*var(--u));height:calc(34*var(--u));font-style:normal;font-size:calc(11*var(--u));color:var(--ink);background:url(./src/art/interface/stud.webp) center/contain no-repeat;image-rendering:pixelated}
+.front .spot{position:absolute;display:grid;justify-items:center;gap:calc(3*var(--u));transform:translate(-50%,calc(-19*var(--u)));font-size:calc(7.5*var(--u));white-space:nowrap;text-shadow:1px 0 #0c0710,-1px 0 #0c0710,0 1px #0c0710,0 -1px #0c0710,0 2px #0c0710}
+.spot i{display:grid;place-items:center;width:calc(38*var(--u));height:calc(38*var(--u));font-style:normal;font-size:calc(12*var(--u));color:var(--ink);background:url(./src/art/interface/stud.webp) center/contain no-repeat;image-rendering:pixelated}
 .spot[data-stage=pit] i::before{content:'';width:55%;height:30%;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 5' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1h1v1h1V1h1V0h3v1h1v3h-1v1H7V4H6V3H5v1H4v1H1V4H0V1h1zM2 1v1H1v1h1v1h2V3h1V2H4V1zM8 1v1H7v1h1v1h1V3h1V2H9V1z' fill-rule='evenodd'/%3E%3C/svg%3E") center/contain no-repeat}
-.spot::before{content:'';position:absolute;inset:-8px -4px}
+.spot::before{content:'';position:absolute;inset:-5px -4px}
 .front .spot.sel{color:var(--gold);z-index:1}
 .spot.sel i{color:#1a0a08;text-shadow:none;background-image:url(./src/art/interface/magic.webp)}
-.spot[data-stage=ashen]{left:35%;top:59%}.spot[data-stage=fen]{left:73%;top:49%}.spot[data-stage=works]{left:33%;top:33%}.spot[data-stage=keep]{left:79%;top:17%}.spot[data-stage=pit]{left:22%;top:15.5%}
+@media (hover:hover){.spot:hover i{filter:brightness(1.3)}}
+/* the best rank so far, on the shoulder of its place */
+.spot em{position:absolute;left:calc(50% + 13*var(--u));top:calc(-3*var(--u));font-style:normal;font-size:calc(11*var(--u));color:var(--gold)}
+.spot[data-stage=ashen]{left:35%;top:59%}.spot[data-stage=fen]{left:73%;top:49%}.spot[data-stage=works]{left:33%;top:33%}.spot[data-stage=keep]{left:79%;top:17%}.spot[data-stage=pit]{left:26%;top:18%}
 #place h2{line-height:1.35}
-#place{margin-top:auto;display:grid;justify-items:center;gap:calc(9*var(--u));width:100%}
+#place{margin-top:auto;display:grid;justify-items:center;gap:calc(7*var(--u));width:100%}
 #placebest{min-height:1.8em;color:var(--gold)}
-#place .fights{display:grid;width:calc(200*var(--u));gap:calc(4*var(--u))}
-#forge{justify-content:center;gap:calc(20*var(--u))}
-#forge p b{font-weight:400;color:var(--gold);font-size:1.8em}
-#forge .row{gap:0}
-#forge .row button{font-size:calc(9*var(--u));padding:0 1em}
-#forge .row .sel{color:var(--gold);box-shadow:inset 0 calc(-2*var(--u)) var(--gold)}
-#forge .big{width:calc(190*var(--u))}
-#perks{display:grid;width:calc(288*var(--u))}
-.front .perk{display:grid;grid-template-columns:5.2em 1fr auto 6.2em;gap:.7em;align-items:center;text-align:left;padding:0;min-height:calc(48*var(--u));font-size:calc(8*var(--u));line-height:1.5;border-top:1px solid #5a3a34}
-.perk:last-child{border-bottom:1px solid #5a3a34!important}
-.perk b{font-weight:400;color:var(--gold)}
-.perk .cost{text-align:right;white-space:nowrap}
-.perk.no .cost{color:#a07a74}
-.pips{display:flex;gap:.25em}
-.pips i{width:1em;height:1em;background:#1c0f16;box-shadow:0 0 0 1px #6a4a3a}
+#place .fights{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:min(100%,300*var(--u));gap:calc(8*var(--u))}
+.fights .btn{padding-inline:0}
+/* upgrades: whose they are, then what can be bought */
+#forge{gap:calc(10*var(--u))}
+.front .purse{position:absolute;right:var(--right);top:var(--top);display:flex;align-items:center;gap:.4em;height:calc(46*var(--u));font-size:calc(14*var(--u));color:var(--gold);text-shadow:0 .14em #120a10}
+.purse b{font-weight:400}
+#who{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;flex:1;min-height:0;width:min(100%,360*var(--u));gap:calc(8*var(--u))}
+#who canvas{flex:1;min-height:0;max-width:100%;max-height:calc(236*var(--a));object-fit:contain;object-position:50% 100%;image-rendering:pixelated}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(4*var(--u));width:100%}
+.front #tabs .btn{min-width:0;padding-inline:0;font-size:calc(9*var(--u));color:#b79a94}
+.front #tabs .sel{--plate:url(./src/art/interface/plate-iron-down.webp);padding-block:calc(3*var(--u)) calc(1*var(--u));color:var(--gold)}
+#shop{display:grid;gap:calc(10*var(--u));width:min(100%,360*var(--u))}
+.perk{display:grid;grid-template-columns:1fr auto calc(78*var(--u));gap:calc(12*var(--u));align-items:center;text-align:left;padding-block:calc(7*var(--u));font-size:calc(8*var(--u));line-height:1.5;border-top:1px solid #5a3a34}
+.perk b{display:block;margin-bottom:.3em;font-weight:400;font-size:1.4em;color:var(--gold)}
+.front .perk .btn{padding-inline:0;gap:.45em}
+.front .perk .btn.no{color:#a88f8a}
+.perk .btn.no .star{opacity:.7}
+/* Fully bought, there is no plate left to press. */
+.perk .btn.max{cursor:default}.perk .btn.max::before{display:none}
+.pips{display:flex;gap:.4em}
+.pips i{width:1.1em;height:1.1em;background:#1c0f16;box-shadow:0 0 0 1px #6a4a3a}
 .pips i.on{background:var(--gold)}
+#shop p{color:#d9bab2}
 @media (min-aspect-ratio:21/20){
-  :root{--u:min(100vw/560,100vh/330)}
-  @supports (height:100dvh){:root{--u:min(100vw/560,100dvh/330)}}
-  .front,.ov{padding-block:max(16*var(--u),env(safe-area-inset-top)) max(14*var(--u),env(safe-area-inset-bottom))}
+  :root{--a:min(100vw/560,var(--vh)/330)}
+  .front,.ov{--top:max(14*var(--u),env(safe-area-inset-top));--bottom:max(14*var(--u),env(safe-area-inset-bottom))}
   .front::before{background-image:url(./src/art/title/landscape.webp);background-position:30% 100%}
-#logo{margin-top:calc(-34*var(--u))}
-  #logo h1,#burn{width:calc(440*var(--u))}
+  #logo{margin-top:calc(var(--a)*-18 - var(--top))}
+  #logo h1,#burn{width:calc(440*var(--a))}
   #logo h1{aspect-ratio:476/131;background-image:url(./src/art/title/word-landscape.webp)}
   #title>#scene{object-position:30% 100%}
   #press{min-height:calc(60*var(--u))}
-  #home{display:flex;justify-content:center;width:auto;gap:calc(14*var(--u))}
-  #home button{min-width:calc(110*var(--u));font-size:calc(12*var(--u));white-space:nowrap}
-  #heroes{grid-template-columns:repeat(4,calc(112*var(--u)));gap:calc(9*var(--u))}
-  .hero canvas{width:calc(110*var(--u));height:calc(94*var(--u))}
-  #land{left:auto;right:0;top:50%;width:max(100vw,100vh*16/9);aspect-ratio:16/9;transform:translateY(-50%);background:linear-gradient(90deg,#0c0710 12%,#0c071000 45%),url(./src/art/interface/map-landscape.webp) center/100% 100%}
+  #home{display:flex;justify-content:center;width:auto}
+  #home .btn{width:calc(168*var(--u))}
+  #home .btn:is(.big,:not(.big)){font-size:calc(11*var(--u))}
+  :is(#pick,#forge)>h2{font-size:calc(17*var(--u))}
+  #heroes{grid-template-columns:repeat(4,calc(116*var(--a)));gap:0}
+  .hero canvas{width:calc(118*var(--a));height:calc(101*var(--a))}
+  /* The text stands at the left, and the map keeps its places clear of it. */
+  #title[data-step=map]::before{background-image:linear-gradient(#0c0710d8,#0c0710d8),url(./src/art/interface/map-landscape.webp);background-position:50%}
+  #land{--w:min(max(100vw,var(--vh)*16/9),(100vw - var(--left) - 210*var(--u))/.57);left:auto;right:0;top:50%;aspect-ratio:16/9;transform:translateY(-50%)}
+  #land::before{background:linear-gradient(90deg,#0c0710 12%,#0c071000 45%),url(./src/art/interface/map-landscape.webp) center/100% 100%;mask:linear-gradient(#0000,#000 10% 90%,#0000)}
   .spot[data-stage=ashen]{left:47%;top:73%}.spot[data-stage=fen]{left:77%;top:76%}.spot[data-stage=works]{left:91%;top:51%}.spot[data-stage=keep]{left:77%;top:19%}.spot[data-stage=pit]{left:52%;top:36%}
-  #place{margin:auto auto auto 0;width:calc(196*var(--u));justify-items:start;text-align:left;gap:calc(12*var(--u))}
-  #place .fights{width:100%}
-  #place .next{flex-direction:column-reverse;align-items:stretch;width:100%}
-  #place .next .big{min-width:0}
-  .ov{gap:calc(12*var(--u))}
+  #place{margin:auto auto 0 0;width:calc(204*var(--u));justify-items:start;text-align:left;gap:calc(9*var(--u))}
+  #place .btn{font-size:calc(10*var(--u))}
   .ov .told{gap:calc(9*var(--u))}
   #rank{font-size:calc(34*var(--u))}
-  #forge{gap:calc(12*var(--u))}
-  .front .perk{min-height:calc(38*var(--u))}
-  #perks{width:calc(400*var(--u))}
+  #forge{display:grid;grid-template:auto 1fr/1fr 1fr;justify-items:center;gap:calc(10*var(--u)) calc(24*var(--u));padding-inline:max(var(--left),50vw - 300*var(--u)) max(var(--right),50vw - 300*var(--u))}
+  #forge>h2{grid-column:1/3}
+  #who{width:100%;height:100%;max-height:calc(300*var(--u))}
+  #who canvas{max-height:none}
+  #shop{align-self:center;width:100%}
 }
 </style>
 </head>
@@ -254,34 +292,35 @@ body.gamepad .pkeys{display:block}
 <div id="pause" class="ov" hidden>
   <div class="told"><h2>PAUSED</h2><p id="pausenote"></p></div>
   <div class="deck">
-    <button id="resume" class="big" data-first>RESUME</button>
-    <div class="row"><button id="restart">RESTART</button><button id="quit">QUIT</button></div>
-    <div class="vol" data-volume="music"><span>MUSIC</span><button data-step="-1" aria-label="MUSIC down">-</button><span class="bars" role="img"><i></i><i></i><i></i><i></i><i></i></span><button data-step="1" aria-label="MUSIC up">+</button></div>
-    <div class="vol" data-volume="sound"><span>SOUND</span><button data-step="-1" aria-label="SOUND down">-</button><span class="bars" role="img"><i></i><i></i><i></i><i></i><i></i></span><button data-step="1" aria-label="SOUND up">+</button></div>
+    <button id="resume" class="btn big" data-first>RESUME</button>
+    <div class="row"><button id="restart" class="btn">RESTART</button><button id="quit" class="btn">QUIT</button></div>
+    <div class="vol" data-volume="music"><span>MUSIC</span><button class="btn" data-step="-1" aria-label="MUSIC down">-</button><span class="bars" role="img"><i></i><i></i><i></i><i></i><i></i></span><button class="btn" data-step="1" aria-label="MUSIC up">+</button></div>
+    <div class="vol" data-volume="sound"><span>SOUND</span><button class="btn" data-step="-1" aria-label="SOUND down">-</button><span class="bars" role="img"><i></i><i></i><i></i><i></i><i></i></span><button class="btn" data-step="1" aria-label="SOUND up">+</button></div>
   </div>
 </div>
 <div id="over" class="ov" hidden>
   <div class="told"><h2>FALLEN</h2><p id="overtext"></p><p id="overnote"></p></div>
-  <div class="deck"><button id="cont" class="big" data-first>CONTINUE</button><button id="leave">QUIT</button></div>
+  <div class="deck"><button id="cont" class="btn big" data-first>CONTINUE</button><button id="leave" class="btn">QUIT</button></div>
 </div>
 <div id="clear" class="ov" hidden>
   <div class="told"><h2>STAGE CLEAR</h2><p id="cleartext"></p><div id="rank" aria-label="Rank"></div><div id="finalscore"></div><div id="stats"></div><div id="earned"></div></div>
-  <div class="deck"><button id="again" class="big" data-first>NEXT STAGE</button><button id="upgrade2">UPGRADES</button></div>
+  <div class="deck"><button id="again" class="btn big" data-first>NEXT STAGE</button><button id="upgrade2" class="btn">UPGRADES</button></div>
 </div>
 <div id="title" class="front" data-step="cover">
+  <button class="btn back" aria-label="Back"><i></i></button>
   <div id="logo"><h1>EMBERWAKE</h1></div>
   <div id="press">
     <div id="loadbar"><i></i></div>
     <span data-for="load">LOADING</span>
-    <div data-for="fail">The game could not load.<br><button id="retry" class="big">TRY AGAIN</button></div>
+    <div data-for="fail">The game could not load.<br><button id="retry" class="btn big">TRY AGAIN</button></div>
   </div>
   <div id="home">
-    <button id="resumerun" class="big" data-first hidden>CONTINUE<small></small></button>
-    <button id="start" class="big" data-first>START</button>
-    <button id="upgrade">UPGRADES</button>
+    <button id="resumerun" class="btn big" data-first hidden>CONTINUE<small></small></button>
+    <button id="start" class="btn big" data-first>START</button>
+    <button id="upgrade" class="btn">UPGRADES<span></span></button>
   </div>
   <div id="pick">
-    <h2>CHOOSE YOUR HERO</h2>
+    <h2>CHOOSE A HERO</h2>
     <div id="heroes">
       <button class="hero sel" data-hero="vael"><canvas width="124" height="106" data-sheet="vael"></canvas><b>VAEL</b></button>
       <button class="hero" data-hero="torvin"><canvas width="112" height="96" data-sheet="torvin"></canvas><b>TORVIN</b></button>
@@ -296,23 +335,26 @@ body.gamepad .pkeys{display:block}
     </div>
     <div class="keys"><kbd>ARROWS</kbd> move, twice to run. <kbd>J</kbd> attack, <kbd>K</kbd> jump, <kbd>L</kbd> magic</div>
     <div class="pkeys">X attack, A jump, Y magic, START pause</div>
-    <div id="netrow" hidden><button id="hostbtn" hidden>HOST CO-OP</button><span id="joinlist"></span><button id="leavebtn" hidden>LEAVE</button><div id="netmsg"></div></div>
-    <div class="next"><button class="back">BACK</button><button id="choose" class="big" data-first>CHOOSE STAGE</button></div>
+    <div id="netrow" hidden><button id="hostbtn" class="btn" hidden>HOST CO-OP</button><span id="joinlist"></span><button id="leavebtn" class="btn" hidden>LEAVE</button><div id="netmsg"></div></div>
+    <button id="choose" class="btn big go" data-first>CHOOSE STAGE</button>
   </div>
   <div id="land" role="group" aria-label="Stages"></div>
   <div id="place">
     <h2 id="placename"></h2>
     <p id="placeabout"></p>
     <p id="placebest"></p>
-    <div class="next"><button class="back">BACK</button><div class="fights"><button id="fightsaved" class="big" data-first hidden>CONTINUE<small></small></button><button id="fight" class="big" data-first>START</button></div></div>
+    <div class="fights"><button id="fightsaved" class="btn big" data-first hidden>CONTINUE<small></small></button><button id="fight" class="btn big" data-first>START</button></div>
   </div>
 </div>
 <div id="forge" class="front" hidden>
   <h2>UPGRADES</h2>
-  <p><b id="renown">0</b> RENOWN<br>Clear stages and reach new fights to earn more.</p>
-  <div class="row"><button data-hero="vael">VAEL</button><button data-hero="torvin">TORVIN</button><button data-hero="sirra">SIRRA</button><button data-hero="maelis">MAELIS</button></div>
-  <div id="perks"></div>
-  <button id="forgeback" class="big" data-first>BACK</button>
+  <button id="forgeback" class="btn back" aria-label="Back"><i></i></button>
+  <div class="purse" role="status"><i class="star" aria-hidden="true"></i><b id="renown" aria-label="Renown">0</b></div>
+  <div id="who">
+    <canvas width="124" height="106" data-sheet="vael" aria-hidden="true"></canvas>
+    <div id="tabs"><button class="btn" data-hero="vael">VAEL</button><button class="btn" data-hero="torvin">TORVIN</button><button class="btn" data-hero="sirra">SIRRA</button><button class="btn" data-hero="maelis">MAELIS</button></div>
+  </div>
+  <div id="shop"><div id="perks"></div><p>Clear stages and reach new fights to earn renown.</p></div>
 </div>
 <script>
 // Runs before the large game bundle downloads, so the title is laid out at its final size from the first

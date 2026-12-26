@@ -25,7 +25,7 @@ import type { Levels } from './save.ts';
 import { TIPS, tipText } from './tips.ts';
 import type { Tip } from './tips.ts';
 import { finishStage, newRun, reachFight, upgraded } from './progress.ts';
-import { clearCursor, closeForge, moveCursor, openForge, openMenu, pressCursor } from './menu.ts';
+import { clearCursor, closeForge, forgeHero, moveCursor, openForge, openMenu, pressCursor, showHero } from './menu.ts';
 import { pollPad } from './gamepad.ts';
 import type { Sheet } from './sprites.ts';
 import type { Cargo } from './road-cargo.ts';
@@ -2384,14 +2384,15 @@ function drawTitle() {
     const { checkpoint } = record(STAGES[to].id);
     going.querySelector('small')!.textContent = STAGES[to].name.replace('THE ', '') + (checkpoint ? ', ' + fightName(to, checkpoint) : '');
   }
-  $('upgrade').textContent = save.renown ? `UPGRADES (${save.renown})` : 'UPGRADES';
+  $('upgrade').querySelector('span')!.innerHTML = save.renown ? `<i class="star"></i>${save.renown}` : '';
+  $('upgrade').setAttribute('aria-label', save.renown ? `Upgrades, ${save.renown} renown to spend` : 'Upgrades');
   drawMap();
 }
 // ---- the stage map
 const spots = ROADS.map((road, n) => {
   const spot = document.createElement('button');
   spot.className = 'spot'; spot.dataset.stage = road.id;
-  spot.innerHTML = `<i></i><span>${road.name.replace('THE ', '')}</span>`;
+  spot.innerHTML = `<i></i><span>${road.name.replace('THE ', '')}</span><em></em>`;
   spot.addEventListener('click', () => { playSfx('ui_move'); pickStage(n); });
   $('land').append(spot);
   return spot;
@@ -2402,7 +2403,8 @@ function drawMap() {
     spot.classList.toggle('sel', n === S.stage);
     spot.setAttribute('aria-pressed', String(n === S.stage));
     spot.firstElementChild!.textContent = ROADS[n] === emberPit ? '' : String(n + 1);
-    spot.lastElementChild!.textContent = ROADS[n].name.replace('THE ', '') + (rank ? ' ' + rank : '');
+    spot.lastElementChild!.textContent = rank;
+    spot.setAttribute('aria-label', ROADS[n].name + (rank ? `, rank ${rank}` : ''));
   });
   const road = ROADS[S.stage], { best, hero, rank, checkpoint, reached } = record(road.id);
   $('placename').textContent = road.name; $('placeabout').textContent = road.about;
@@ -2415,7 +2417,9 @@ function drawMap() {
 }
 function menuStep(side: number, row: number) {
   const at = openMenu() === $('title') ? step() : null;
-  if (side && at === 'pick') pickHero(HEROES[(HEROES.indexOf(S.hero) + side + HEROES.length) % HEROES.length]);
+  const beside = (hero: string) => HEROES[(HEROES.indexOf(hero) + side + HEROES.length) % HEROES.length];
+  if (side && at === 'pick') pickHero(beside(S.hero));
+  else if (side && openMenu() === $('forge')) showHero(beside(forgeHero()));
   else if (side && at === 'map') { playSfx('ui_move'); pickStage((S.stage + side + ROADS.length) % ROADS.length); }
   else moveCursor(row || side);
 }
@@ -2433,13 +2437,13 @@ document.addEventListener('visibilitychange', () => { hush(document.hidden); if 
 function menuConfirm() { if (S.mode === 'over') continueGame(); else if (S.mode === 'clear') leaveClear(); }
 
 // hero portraits on the title: draw the idle frames straight from the generated sheets
-const cards = [...document.querySelectorAll<HTMLCanvasElement>('.hero canvas')];
+const cards = [...document.querySelectorAll<HTMLCanvasElement>('.hero canvas,#who canvas')];
 let cardT = 0;
 function drawCards(dt: number) {
   cardT += dt;
   for (const c of cards) {
     const {idle,atk1}=SHEETS[c.dataset.sheet!].anims;
-    const frames=c.parentElement!.classList.contains('sel') ? [...idle,...atk1] : idle;
+    const frames=c.parentElement!.matches('.sel,#who') ? [...idle,...atk1] : idle;
     let ms=cardT*1000 % frames.reduce((sum,f)=>sum+f.time,0);
     const t=frames.find(f=>(ms-=f.time)<0)!.texture, fr=t.frame;
     const ctx=c.getContext('2d')!;
@@ -3047,7 +3051,7 @@ function frame(tk: Ticker) {
   music(S.mode === 'play' ? (S.boss ? 'boss' : 'stage') : S.mode === 'clear' ? 'clear' : S.mode === 'over' ? null : 'title');
   const dt = Math.min(tk.deltaMS / 1000, 1 / 20);
   readPad(dt);
-  if (S.mode === 'title') { drawCards(dt); }
+  if (S.mode === 'title' || !$('forge').hidden) drawCards(dt);
   if (net.role === 'guest') guestFrame(dt);
   else if (S.mode !== 'title' && !S.paused) { const k = S.slow > 0 ? 0.3 : 1; if (S.slow > 0) S.slow -= dt; acc += dt * k; while (acc >= 1 / 120) { update(1 / 120); acc -= 1 / 120; } }
   if (net.role === 'host') hostSend(dt);
@@ -3317,7 +3321,7 @@ function refreshNetUi(msg?: string) {
   // Rebuild only on a change, or a tap that lands during the rebuild is lost.
   if (jl.dataset.hosts !== hosts) jl.innerHTML = '';
   if (jl.dataset.hosts !== hosts && net.ready && !net.role) for (const h of net.hosts.slice(0, 3)) {
-    const b = document.createElement('button'); b.textContent = 'JOIN ' + h.code.toUpperCase() + (DEFS[h.hero] && DEFS[h.hero].name ? ' (' + DEFS[h.hero].name!.toUpperCase() + ')' : '');
+    const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'JOIN ' + h.code.toUpperCase() + (DEFS[h.hero] && DEFS[h.hero].name ? ' (' + DEFS[h.hero].name!.toUpperCase() + ')' : '');
     b.addEventListener('click', async () => { unlock(); b.disabled = true; if (!(await joinGame(h.code, S.hero, levels(S.hero)))) refreshNetUi('COULD NOT JOIN'); });
     jl.appendChild(b);
   }
