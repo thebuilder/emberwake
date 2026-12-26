@@ -79,7 +79,9 @@ body:not(.portrait) #btns button.down{opacity:.9}
 /* on an upright phone the readouts move to the top of the taller picture, and grow */
 body.portrait #hud{--lift:calc(-1*(var(--gapy) - max(8px,env(safe-area-inset-top)))/var(--hudpx))}
 body.portrait #plate{transform:translateY(var(--lift)) scale(1.35);transform-origin:0 0;top:0}
-body.portrait #p2{transform:translateY(var(--lift)) scale(1.35);transform-origin:0 0;left:148px;top:19px}
+/* a co-op partner stands under the score, level with your own health and ending where the pause bars do */
+body.portrait #p2{transform:translateY(var(--lift)) scale(1.35);transform-origin:100% 0;left:auto;right:6px;top:16.5px;display:flex;align-items:center;gap:5px;line-height:1}
+body.portrait #hp2box{margin:0}
 body.portrait #score,body.portrait #pausebtn{transform:translateY(var(--lift)) scale(1.35);transform-origin:100% 0;top:0}
 body.portrait #score{right:23.5px}body.portrait #pausebtn{right:-2px;top:-7.3px}
 /* the picture is small on an upright phone, so its text is set larger */
