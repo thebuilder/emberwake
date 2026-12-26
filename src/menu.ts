@@ -9,7 +9,7 @@ let cursor: HTMLElement | null = null;
 
 export const openMenu = () => SCREENS.map($).find((el) => !el.hidden) ?? null;
 // Heroes are chosen with left and right, and so are stages, so the cursor skips them.
-const choices = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLButtonElement>('button:not(.hero,.spot)')].filter((b) => !b.disabled && b.getClientRects().length);
+const choices = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLButtonElement>('button:not(.hero,.spot,#tabs button)')].filter((b) => !b.disabled && b.getClientRects().length);
 function setCursor(button: HTMLElement | null) {
   cursor?.classList.remove('cur');
   cursor = button;
@@ -27,7 +27,12 @@ export function moveCursor(step: number) {
   setCursor(shown ? list[(list.indexOf(cursor as HTMLButtonElement) + step + list.length) % list.length] : current(menu));
   sfx('ui_select');
 }
-export function pressCursor() { const menu = openMenu(); if (menu) current(menu)?.click(); }
+export function pressCursor() {
+  const menu = openMenu(); if (!menu) return;
+  // Nothing is bought before the cursor shows what.
+  if (menu.id === 'forge' && !choices(menu).includes(cursor as HTMLButtonElement)) return moveCursor(1);
+  current(menu)?.click();
+}
 export const clearCursor = () => setCursor(null);
 // A clicked button would keep the browser's focus and react to the space bar during a fight.
 addEventListener('click', (e) => { (e.target as Element).closest?.('button')?.blur(); });
@@ -53,25 +58,33 @@ let shownHero = 'vael', changed = () => {};
 function drawForge() {
   const own = levels(shownHero);
   $('renown').textContent = String(save.renown);
+  document.querySelector<HTMLElement>('#who canvas')!.dataset.sheet = shownHero;
   document.querySelectorAll<HTMLElement>('#forge [data-hero]').forEach((b) => b.classList.toggle('sel', b.dataset.hero === shownHero));
   for (const perk of UPGRADES) {
-    const button = $('buy-' + perk), cost = price(own, perk);
-    button.querySelector('.pips')!.innerHTML = '<i class="on"></i>'.repeat(own[perk]) + '<i></i>'.repeat(MAX_LEVEL[perk] - own[perk]);
-    button.querySelector('.cost')!.textContent = cost === null ? 'MAX' : `COST ${cost}`;
-    button.classList.toggle('no', cost === null || cost > save.renown);
+    const button = $('buy-' + perk), cost = price(own, perk), poor = cost !== null && cost > save.renown;
+    button.closest('.perk')!.querySelector('.pips')!.innerHTML = '<i class="on"></i>'.repeat(own[perk]) + '<i></i>'.repeat(MAX_LEVEL[perk] - own[perk]);
+    button.innerHTML = cost === null ? 'MAX' : `<i class="star" aria-hidden="true"></i>${cost}`;
+    button.setAttribute('aria-label', PERKS[perk].label + (cost === null ? ', fully upgraded' : `, buy for ${cost} renown`));
+    button.setAttribute('aria-disabled', String(cost === null || poor));
+    button.classList.toggle('big', cost !== null && !poor);
+    button.classList.toggle('no', cost === null || poor);
+    button.classList.toggle('max', cost === null);
   }
 }
 for (const perk of UPGRADES) {
-  const button = document.createElement('button');
-  button.id = 'buy-' + perk; button.className = 'perk';
-  button.innerHTML = `<b>${PERKS[perk].label}</b><span>${PERKS[perk].gives}</span><span class="pips"></span><span class="cost"></span>`;
+  const row = document.createElement('div'), button = document.createElement('button');
+  row.className = 'perk';
+  row.innerHTML = `<div><b>${PERKS[perk].label}</b>${PERKS[perk].gives}</div><span class="pips"></span>`;
+  button.id = 'buy-' + perk; button.className = 'btn'; button.toggleAttribute('data-first', perk === UPGRADES[0]);
   button.addEventListener('click', () => {
     if (buy(save, levels(shownHero), perk)) { writeSave(); sfx('heal'); } else sfx('ui_pause');
     drawForge();
   });
-  $('perks').append(button);
+  row.append(button); $('perks').append(row);
 }
-document.querySelectorAll<HTMLElement>('#forge [data-hero]').forEach((b) => b.addEventListener('click', () => { shownHero = b.dataset.hero!; sfx('ui_select'); drawForge(); }));
+document.querySelectorAll<HTMLElement>('#forge [data-hero]').forEach((b) => b.addEventListener('click', () => showHero(b.dataset.hero!)));
+export function showHero(hero: string) { shownHero = hero; sfx('ui_select'); drawForge(); }
+export const forgeHero = () => shownHero;
 export function openForge(hero: string, onClose: () => void) { shownHero = hero; changed = onClose; $('forge').hidden = false; drawForge(); }
 export function closeForge() { if ($('forge').hidden) return; $('forge').hidden = true; clearCursor(); sfx('ui_pause'); changed(); }
 $('forgeback').addEventListener('click', closeForge);

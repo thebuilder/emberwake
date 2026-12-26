@@ -168,6 +168,21 @@ for(const viewport of [{width:390,height:844},{width:844,height:390}]){
   await press(1);await waitShown(page,'pause',false);
   await page.context().close();
 }
+// ---- upgrades by controller: sideways changes hero, and the first press shows the cursor without buying
+{
+  const page=await open();
+  await page.evaluate(()=>{localStorage.setItem('emberwake-save-1','{"renown":20}')});await page.reload();await page.waitForFunction(()=>window.__game);
+  await page.evaluate(()=>{usePad=true});
+  const press=async id=>{for(const on of [true,false]){await page.evaluate(([id,on])=>{pad.buttons[id].pressed=on},[id,on]);await page.waitForTimeout(80)}};
+  const state=()=>page.evaluate(()=>[document.querySelector('.cur')?.id,document.querySelector('#tabs .sel').dataset.hero,document.getElementById('renown').textContent]);
+  await page.click('#upgrade');await waitShown(page,'forge');await page.waitForTimeout(700);
+  await press(0);assert.deepEqual(await state(),['buy-vigor','vael','20']);
+  await press(15);await press(0);assert.deepEqual(await state(),['buy-vigor','torvin','18']);
+  for(let i=0;i<4;i++)await press(0);assert.deepEqual(await state(),['buy-vigor','torvin','11'],'a finished upgrade takes no more renown');
+  await press(13);await press(0);assert.deepEqual(await state(),['buy-might','torvin','9']);
+  await press(1);await waitShown(page,'forge',false);
+  await page.context().close();
+}
 // ---- co-op: guest upgrades, guest menu, host restart
 {
   const context=await browser.newContext({viewport:{width:900,height:506}});
@@ -195,19 +210,34 @@ for(const viewport of [{width:390,height:844},{width:844,height:390}]){
   await context.close();
 }
 // ---- phone layouts: everything on screen and big enough to tap
-await Promise.all([['portrait',390,844],['landscape',844,390],['small',667,375],['narrow',320,568]].map(async([name,width,height])=>{
-  const page=await open({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:2});
+// Four at a time: more starve each other of the processor.
+for(const sizes of [[['portrait',390,844],['landscape',844,390],['small',667,375],['narrow',320,568]],[['tablet',820,1180],['tablet-wide',1180,820],['square',900,860],['desktop',1920,1080]]])await Promise.all(sizes.map(async([name,width,height])=>{
+  const page=await open({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:width<850&&height<850?2:1});
   const fits=async id=>{
     // The wordmark's file has 46 empty rows over its letters for flames, which may leave the window.
-    const bad=await page.evaluate(id=>[...document.querySelectorAll(`#${id} button,#${id} h1,#${id} h2,#${id} p`)].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect(),flames=e.tagName==='H1'?46*r.width/(r.width>r.height*2?476:324):0;return [e.id||e.textContent.slice(0,20),Math.round(r.left),Math.round(r.top+flames),Math.round(r.right),Math.round(r.bottom),e.tagName]}).filter(([,l,t,r,b,tag])=>l<-1||t<-1||r>innerWidth+1||b>innerHeight+1||(tag==='BUTTON'&&b-t<29)),id);
+    const bad=await page.evaluate(id=>[...document.querySelectorAll(`#${id} button,#${id} h1,#${id} h2,#${id} p,#title .back`)].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect(),flames=e.tagName==='H1'?46*r.width/(r.width>r.height*2?476:324):0;return [e.id||e.textContent.slice(0,20),Math.round(r.left),Math.round(r.top+flames),Math.round(r.right),Math.round(r.bottom),e.tagName]}).filter(([,l,t,r,b,tag])=>l<-1||t<-1||r>innerWidth+1||b>innerHeight+1||(tag==='BUTTON'&&b-t<29)),id);
     await shot(page,`${name}-${id}`);
+    // Labels stay on their plates, and nothing to press lies on anything else.
+    const clash=await page.evaluate(id=>{
+      const out=[],seen=[...document.querySelectorAll(`#${id} :is(button,h1,h2,p,.purse,#stats),#title .back`)].filter(e=>e.getClientRects().length&&e.textContent.trim()+e.className);
+      const box=e=>{const range=document.createRange();range.selectNodeContents(e);return e.matches('button')?e.getBoundingClientRect():range.getBoundingClientRect()};
+      for(const e of seen)if(e.matches('.btn')){const b=e.getBoundingClientRect();for(const n of [...e.childNodes]){const r=document.createRange();r.selectNodeContents(n);const t=r.getBoundingClientRect();if(t.width&&(t.left<b.left+3||t.right>b.right-3||t.top<b.top||t.bottom>b.bottom))out.push('label off '+(e.id||e.textContent))}}
+      for(const [i,a] of seen.entries())for(const b of seen.slice(i+1)){if(a.contains(b)||b.contains(a)||a.matches('h1')||b.matches('h1'))continue;const p=box(a),q=box(b);if(Math.min(p.right,q.right)-Math.max(p.left,q.left)>1&&Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top)>1)out.push([a,b].map(e=>e.id||e.textContent.trim().slice(0,16)||e.className).join(' on '))}
+      return out},id);
+    if(clash.length)errors.push(`${name} ${id}: ${clash}`);
     if(bad.length)errors.push(`${name} ${id}: ${JSON.stringify(bad)}`);
   };
-  await page.evaluate(()=>{localStorage.setItem('emberwake-save-1',JSON.stringify({renown:12,heroes:{vael:{vigor:3,might:1}},stages:{ashen:{best:23450,hero:'maelis',rank:'A',checkpoint:5,reached:5}}}))});
+  await page.evaluate(()=>{localStorage.setItem('emberwake-save-1',JSON.stringify({renown:12,heroes:{vael:{vigor:3,might:1}},stages:{ashen:{best:23450,hero:'maelis',rank:'A',checkpoint:5,reached:5},fen:{best:1234567,hero:'maelis',rank:'S',checkpoint:3,reached:3},works:{best:1234567,hero:'torvin',rank:'B',checkpoint:3,reached:3},keep:{best:1234567,hero:'maelis',rank:'B',checkpoint:3,reached:3}}}))});
   await page.reload();await page.waitForFunction(()=>window.__game);await fits('title');
   await fits('home');
-  await page.tap('#start');await fits('pick');await page.tap('#choose');await fits('land');await fits('place');await page.tap('#place .back');await page.tap('#pick .back');
+  await page.tap('#start');await fits('pick');await page.tap('#choose');await fits('land');for(const spot of await page.locator('.spot').all()){await spot.tap();await fits('place');}await page.tap('.spot[data-stage=ashen]');await page.tap('#title .back');await page.tap('#title .back');
   await page.tap('#upgrade');await fits('forge');await page.tap('#forgeback');
+  // The fight itself is played on phones only. Elsewhere its menus are just laid out.
+  if(Math.max(width,height)>850){
+    await page.evaluate(()=>{document.getElementById('title').hidden=true;document.getElementById('stats').innerHTML='<span>DAMAGE TAKEN</span><b>120%</b><span>TIME</span><b>5:12</b><em>NEW BEST SCORE</em>';document.getElementById('rank').textContent='S'});
+    for(const id of ['pause','over','clear']){await page.evaluate(id=>{for(const other of ['pause','over','clear'])document.getElementById(other).hidden=other!==id},id);await fits(id)}
+    return page.context().close();
+  }
   for(const id of ['start','choose','fight','pausebtn'])await page.tap('#'+id);
   const [top,panel]=await page.evaluate(()=>[document.querySelector('#cv').getBoundingClientRect(),document.querySelector('#panel').getBoundingClientRect()].map(r=>[r.width,r.height,r.bottom,r.top]));
   if(height>width&&(top[1]<top[0]||Math.abs(top[2]-panel[3])>2))errors.push(`${name}: the picture is ${top.map(Math.round)}, the panel starts at ${panel[3]}`);

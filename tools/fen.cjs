@@ -31,7 +31,7 @@ for(const stage of ['THE EMBERWORKS','CINDER KEEP','THE EMBER PIT','THE ASHEN RO
   assert.equal(await p.isVisible('#fightsaved'),false);
 }
 await p.click('.spot[data-stage=fen]');
-assert.equal(await p.textContent('.spot.sel span'),'DROWNED FEN B');
+assert.equal(await p.textContent('.spot.sel span'),'DROWNED FEN'); assert.equal(await p.textContent('.spot.sel em'),'B');
 await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
 await p.click('#resumerun');
 await p.waitForFunction(()=>__game.S.mode==='play');
