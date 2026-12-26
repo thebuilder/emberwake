@@ -341,6 +341,18 @@ function fitScreen() {
 }
 fitScreen();
 addEventListener('resize', fitScreen);
+// iOS Safari ignores user-scalable=no, and touch-action on positioned elements (WebKit bug 218015), so two quick taps
+// zoom the page. Cancelling the touch stops that. It also cancels the click, so a quick second tap on a button clicks it here.
+let lastTap = -1e9;
+document.body.addEventListener('touchend', (e) => {
+  if (!e.cancelable || !e.target.closest('#screen,#panel,#pad,.front,.ov')) return; // not a host's toolbar
+  const quick = e.timeStamp - lastTap < 500, button = e.target.closest('button');
+  lastTap = e.timeStamp;
+  if (button && !quick) return;
+  e.preventDefault();
+  const { clientX, clientY } = e.changedTouches[0];
+  if (button?.contains(document.elementFromPoint(clientX, clientY))) button.click();
+}, { passive: false });
 // The game and its art are separate files. If one never arrives, offer a reload instead of loading forever.
 function loadFailed(e) {
   // Scripts from elsewhere, such as a host's toolbar or a browser extension, are not the game's problem.
