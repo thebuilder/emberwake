@@ -18,6 +18,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hi
 /* HUD, laid out in 384x216 game pixels */
 #hud{position:absolute;inset:0;pointer-events:none;font-size:6px;text-shadow:1px 1px 0 #000}
 #plate{position:absolute;left:6px;top:5px;display:grid;grid-template-columns:auto auto;gap:2px 5px;align-items:center}
+#hudname,#lives,#score{line-height:10px}
 #hudname{color:var(--gold);font-size:7px}
 #lives{color:var(--ink);font-size:7px;display:flex;align-items:center;gap:3px;justify-content:end}
 #lives:before{content:'';width:11px;height:10px;display:block;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 10'%3E%3Cpath fill='%23ffcb65' d='M1 0h3v1h1v1h1V1h1V0h3v1h1v4h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V1h1Z'/%3E%3Cpath fill='%23ed3935' d='M1 1h3v1h1v1h1V2h1V1h3v4H9v1H8v1H7v1H6v1H5V8H4V7H3V6H2V5H1Z'/%3E%3Cpath fill='white' d='M2 2h2v1H3v1H2Z'/%3E%3C/svg%3E");filter:drop-shadow(1px 1px #170f23)}
@@ -26,20 +27,21 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hi
 #shards{grid-column:1/3;display:flex;gap:2px;margin-top:1px}
 #shards i{width:6px;height:8px;background:#3a2620;clip-path:polygon(50% 0,100% 40%,50% 100%,0 40%)}
 #shards i.on{background:linear-gradient(90deg,#ff7a2a 50%,#ffd25a 50%)}
-#score{position:absolute;right:20px;top:6px;color:var(--ink);font-size:7px;letter-spacing:1px}
-#pausebtn{position:absolute;right:0;top:0;width:34px;height:30px;pointer-events:auto;background:none;border:0;padding:0;cursor:pointer}
-#pausebtn::before,#pausebtn::after{content:'';position:absolute;top:5px;width:3px;height:8px;background:var(--ink);box-shadow:1px 1px 0 #000}
-#pausebtn::before{left:21px}#pausebtn::after{left:26px}
-#hits{position:absolute;right:8px;top:24px;color:var(--gold);font-size:8px;text-shadow:1px 1px 0 #6a1a10,2px 2px 0 #000}
+#score{position:absolute;right:19px;top:5px;color:var(--ink);font-size:7px;letter-spacing:1px}
+/* The bars stand on the score's line, as tall as its digits. One picture the size of the button, because separate boxes get rounded off that line. */
+#pausebtn{position:absolute;right:0;top:0;width:34px;height:30px;pointer-events:auto;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 30'%3E%3Cpath fill='%23f4e6cc' d='M20 7h3v6.2h-3ZM25 7h3v6.2h-3Z'/%3E%3C/svg%3E") 0 0/100% 100%;border:0;padding:0;cursor:pointer;filter:drop-shadow(1px 1px #000)}
+#hits{position:absolute;right:5px;top:24px;color:var(--gold);font-size:8px;text-shadow:1px 1px 0 #6a1a10,2px 2px 0 #000}
 #tip{position:absolute;text-wrap:balance;left:50%;top:44px;transform:translateX(-50%);width:max-content;max-width:86%;padding:4px 7px;font-size:6px;line-height:1.6;text-align:center;background:rgba(18,8,20,.82);box-shadow:0 0 0 1px #9a5a3a}
-#go{position:absolute;right:14px;top:92px;color:var(--gold);font-size:12px;text-shadow:2px 2px 0 #000}
+#go{position:absolute;right:6px;top:92px;display:flex;gap:6px;color:var(--gold);font-size:12px;line-height:1;text-shadow:2px 2px 0 #000}
+/* The typeface has no arrow, so this one is drawn on its grid: as tall as a capital, seven of its pixels. */
+#go::after{content:'';width:10.5px;height:10.5px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffd25a' d='M0 0h1v1h2v1h2v1h2v1H5v1H3v1H1v1H0Z'/%3E%3C/svg%3E");filter:drop-shadow(2px 2px #000)}
 #msg{position:absolute;left:0;right:0;top:78px;text-align:center;font-size:13px;color:var(--gold);text-shadow:2px 2px 0 #6a1a10,3px 3px 0 #000;letter-spacing:1px;line-height:1.5;padding:0 12px}
 #bossbar{position:absolute;left:50%;bottom:calc(7px - 1px*var(--down,0)/1.5);transform:translateX(-50%);width:180px;text-align:center}
 #bossname{font-size:6px;color:#ff9a7a;margin-bottom:2px}
 #bossbox{height:5px;background:#2a1418;border:1px solid #000;box-shadow:0 0 0 1px #6a3a3a}
 #bosshp{height:100%;width:100%;background:linear-gradient(#ff6a4a,#a82020);transition:width .15s}
 #bossbar.plated #bosshp{background:linear-gradient(#d8c8b0,#6a5a5a)}
-#p2{position:absolute;left:120px;top:6px;font-size:6px;color:#bfe6ff;text-shadow:1px 1px 0 #000}
+#p2{position:absolute;left:120px;top:7px;font-size:6px;color:#bfe6ff;text-shadow:1px 1px 0 #000}
 #hp2box{width:60px;height:4px;background:#1a0a10;border:1px solid #000;margin-top:2px}
 #hp2{height:100%;background:#5ab0ff}
 #msg{white-space:pre-line}
@@ -77,9 +79,11 @@ body:not(.portrait) #btns button.down{opacity:.9}
 /* on an upright phone the readouts move to the top of the taller picture, and grow */
 body.portrait #hud{--lift:calc(-1*(var(--gapy) - max(8px,env(safe-area-inset-top)))/var(--hudpx))}
 body.portrait #plate{transform:translateY(var(--lift)) scale(1.35);transform-origin:0 0;top:0}
-body.portrait #p2{transform:translateY(var(--lift)) scale(1.35);transform-origin:0 0;left:148px;top:0}
+/* a co-op partner stands under the score, level with your own health and ending where the pause bars do */
+body.portrait #p2{transform:translateY(var(--lift)) scale(1.35);transform-origin:100% 0;left:auto;right:6px;top:16.5px;display:flex;align-items:center;gap:5px;line-height:1}
+body.portrait #hp2box{margin:0}
 body.portrait #score,body.portrait #pausebtn{transform:translateY(var(--lift)) scale(1.35);transform-origin:100% 0;top:0}
-body.portrait #score{right:28px;top:4px}
+body.portrait #score{right:23.5px}body.portrait #pausebtn{right:-2px;top:-7.3px}
 /* the picture is small on an upright phone, so its text is set larger */
 body.portrait #tip{font-size:7.4px}body.portrait #bossname{font-size:7px}
 #hud{font-variant-numeric:tabular-nums;text-transform:uppercase;filter:drop-shadow(0 1px 0 #190d22)}
@@ -238,7 +242,7 @@ body.gamepad .pkeys{display:block}
     <div id="score">0000000</div>
     <div id="hits" hidden></div><div id="tip" role="status" hidden></div>
     <button id="pausebtn" aria-label="Pause"></button>
-    <div id="go" hidden>GO &#9658;</div>
+    <div id="go" hidden>GO</div>
     <div id="msg" hidden></div>
     <div id="bossbar" hidden><div id="bossname"></div><div id="bossbox"><div id="bosshp"></div></div></div>
   </div>
