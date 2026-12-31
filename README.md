@@ -31,7 +31,7 @@ One swing per fall also reaches a foe on the ground. Hits without a long pause c
 
 Vael, Torvin and Sirra use two hands in their ground attacks. Maelis holds her staff in one hand for strikes and casting. On a bramblehog, Vael straps the claymore to his back and takes the reins in both hands. The other riders keep a weapon in one hand.
 
-Walk into a foe to grab them, then attack to knee them. Hold a direction and attack to throw them into other enemies. Walk into a riderless bramblehog to mount it and attack to gore.
+Walk into a foe to grab them, then attack to knee them. Hold a direction and attack to throw them into other enemies. Walk into a riderless bramblehog to mount it and attack to gore. It waits about ten seconds, then runs off.
 
 Face a nearby red barrel and tap attack to throw it down the lane. This takes priority over a dash at close range. With a foe close behind you and none ahead, you strike backwards instead. Crates hold roast turkey, which restores up to 45 HP, and jars a magic shard. A stage has only three of them, and ordinary foes carry nothing. You can steer around them, jump over them, or ride through them. Enemies can break obstacles too.
 
@@ -47,7 +47,7 @@ After choosing a hero, pick a stage on the map by tapping it or with left and ri
 
 - **Black pools:** walking stops at the edge. Goblins, Hollows and Reedshots that are thrown or knocked in are gone. Ironjaw and bosses lose 25 HP and heroes lose 15 before they climb out.
 - **Reedshot:** an archer who paints his lane yellow while he draws. Leave the lane, jump, or put a crate in the way. A hit spoils the shot.
-- **Huntmaster Brack:** he charges down a red lane, then skids and leaves himself open. Heavy blows, plunges and barrels knock him off his boar. At 62% health it bolts and you can take it. At 30% he calls a rider.
+- **Huntmaster Brack:** he charges down a red lane, then skids and leaves himself open. Heavy blows, plunges and barrels knock him off his boar. At 62% health his boar bolts off the screen, along with any other loose one. At 30% he calls a rider.
 
 The Fen still borrows its scenery: the Ashen Road in moonlight. Reedshot and Brack have their own drawings.
 

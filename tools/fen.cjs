@@ -80,7 +80,7 @@ await p.evaluate(()=>{
   Object.assign(a,{entered:true,x:460,y:g.player.y=200}); g.player.x=250; a.ai.cd=0;
   g.sim(.4); test(a.state==='draw','draws');
   a.takeHit(g.player,{dmg:1},a.x,a.y); g.sim(.3); test(!g.arrows.length&&a.state!=='draw','interrupted');
-  // Brack: his lane is what he hits, a heavy blow unseats him, and his boar can be taken after the first phase.
+  // Brack: his lane is what he hits, a heavy blow unseats him, and his boar bolts for good after the first phase.
   for(const [gap,z,struck] of [[0,0,true],[12,0,true],[16,0,false],[0,60,false]]){
     begin(); const b=g.spawn('brack',1), m=b.mount; test(m&&g.S.boss===b,'arrives mounted');
     Object.assign(m,{x:480,y:200,face:-1}); b.entered=true; b.ai=null; Object.assign(g.player,{x:250,y:200+gap});
@@ -95,6 +95,23 @@ await p.evaluate(()=>{
   g.god(); b.hp=b.def.hp*.5; g.sim(5); test(b.ai.phase===1&&!b.mount,'on foot in the second phase');
   let riders=0; b.hp=b.def.hp*.25; g.sim(6,()=>{riders=Math.max(riders,g.fighters.filter(f=>f.kind==='gnasher').length)});
   test(b.ai.phase===2&&riders===1&&b.enraged,'horn calls one rider');
+  // The boar bolts off the screen whether he is in the saddle or already on foot. With none left, nothing is announced.
+  const said=()=>!document.querySelector('#msg').hidden&&document.querySelector('#msg').textContent==='HIS BOAR BOLTS!';
+  for(const how of ['mounted','on foot','no boar']){
+    begin(); const b=g.spawn('brack',1), m=b.mount; g.sim(3); g.god(); document.querySelector('#msg').hidden=true;
+    if(how!=='mounted'){ b.knockdown(1); m.x=g.S.camX+400; /* clear of the hero, who would mount it */ g.sim(2.5); test(!b.mount&&m.state==='idle'&&g.hogs.includes(m),'boar waits '+how); }
+    if(how==='no boar') m.x=g.S.camX-500;
+    b.hp=b.def.hp*.5; let banner=false; g.sim(6,()=>{banner||=said()});
+    test(b.ai.phase===1&&!b.mount&&!g.hogs.includes(m),'boar gone '+how);
+    test(banner===(how!=='no boar'),'banner '+how);
+  }
+  // A riderless boar waits to be taken, then runs off. Riding it starts the wait again.
+  begin(); const rider=g.spawn('rider',1), wild=rider.mount; g.sim(2); rider.dismount(); rider.gone=true; rider.hp=0; rider.state='dead';
+  Object.assign(wild,{x:g.S.camX+300,y:170}); Object.assign(g.player,{x:g.S.camX+100,y:225});
+  g.sim(9); test(g.hogs.includes(wild)&&!wild.leaving,'still waiting');
+  g.player.mountOn(wild); g.sim(1); g.player.dismount(); g.player.y=225; wild.y=170;
+  g.sim(9); test(!wild.leaving,'waits again');
+  g.sim(8); test(!g.hogs.includes(wild),'ran off');
 });
 // Clearing the first stage leads into the Fen with score, shards and an extra life.
 await p.evaluate(()=>{const g=__game;g.S.paused=false;g.start('maelis');g.S.paused=true;g.warp(2371);g.sim(1);g.S.score=1234;g.S.shards=3;g.S.boss.hp=0;g.S.boss.knockdown(1);g.sim(5)});
