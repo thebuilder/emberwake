@@ -5,8 +5,17 @@ const save = (image,file) => fs.writeFileSync(file,PNG.sync.write(image));
 const blank = (width,height) => new PNG({width,height,fill:true});
 
 // Remove the key colour before downsampling so it never bleeds into outlines.
+// Green-clad fighters are drawn on magenta instead, told by the corner pixel.
 function key(image, ratio=1.25) {
   const d=image.data;
+  if(d[0]>200&&d[2]>200&&d[1]<60){
+    for(let i=0;i<d.length;i+=4) {
+      const m=Math.min(d[i],d[i+2]);
+      if(m>d[i+1]*1.9+40&&Math.abs(d[i]-d[i+2])<70) d[i+3]=0;
+      else if(m>d[i+1]*1.35+12) d[i]=d[i+2]=Math.round(d[i+1]*1.1);
+    }
+    return image;
+  }
   for(let i=0;i<d.length;i+=4) {
     const m=Math.max(d[i],d[i+2]);
     if(d[i+1]>m*ratio+15) d[i+3]=0;
