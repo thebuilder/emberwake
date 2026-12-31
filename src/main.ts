@@ -94,6 +94,8 @@ const TOP = 156, BOT = 232; // walkable depth band (feet y)
 const HIT_MEMORY = 1.5; // seconds without a hit before the count toward a knockdown resets
 const G = 620; // gravity px/s^2
 const BOAR_TELL = 0.3; // seconds between an enemy boar's snort and its charge
+// Seconds a riderless boar waits to be taken before it runs off. It waits longer for a boss who means to ride it again.
+const BOAR_WAIT = 10, BOAR_WAIT_BOSS = 18;
 const WHIRL = 104; // reach of Mordrake's whirl, painted on the ground
 const CHARGE_DEPTH = 13; // Mordrake's charge hits exactly the lane it paints
 const DEPTH = 14; // how far apart in depth two fighters can be and still connect
@@ -626,7 +628,7 @@ export class Fighter {
     this.state = 'hurt'; this.t = 0; this.atkTag = null; this.warn = 0; this.vx = dir * (data.push || 80); this.vy = 0; this.play('hurt');
   }
   mountOn(h: Hog) {
-    this.mount = h; h.rider = this; h.face = this.face; this.state = 'ride'; this.atkTag = null;
+    this.mount = h; h.rider = this; h.face = this.face; h.state = 'idle'; h.leaving = false; h.loose = 0; this.state = 'ride'; this.atkTag = null;
     h.syncRider(); sfx('oink');
   }
   dismount() {
@@ -742,7 +744,7 @@ export class Fighter {
         const g = this.grabbable(); // walking or running into a foe grabs them
         this.grabT = g ? this.grabT + dt : 0;
         if (g && this.grabT > 0.12) { this.grabT = 0; return this.startGrab(g); }
-        if (this.def.ride && !(this.def.boss && (this.ai?.phase === 1 || this.ai?.foot))) for (const h of hogs) if (!h.rider && h.cd <= 0 && !h.dead && h.state !== 'bolt' && Math.abs(h.x - this.x) < 29 && Math.abs(h.y - this.y) < 9) { this.mountOn(h); break; }
+        if (this.def.ride && !(this.def.boss && (this.ai?.phase === 1 || this.ai?.foot))) for (const h of hogs) if (!h.rider && h.cd <= 0 && !h.dead && h.state !== 'bolt' && !(this.def.boss && h.leaving) && Math.abs(h.x - this.x) < 29 && Math.abs(h.y - this.y) < 9) { this.mountOn(h); break; }
         break;
       }
       case 'toss': {
@@ -1121,7 +1123,16 @@ export class Fighter {
     }
   }
   startRoar({ text, enrage, unseat, dawn, calls }: BossPlan['roars'][number]) {
-    if (this.mount && unseat) { banner(text, 1.6); sfx('roar'); this.knockdown(-this.face, 1); return; }
+    if (unseat) {
+      // He may be on foot already. Then the loose boars bolt, and with none left there is nothing to announce.
+      const seated = !!this.mount;
+      if (seated) this.knockdown(-this.face, 1);
+      const loose = hogs.filter((h) => !h.rider && !h.dead && h.state !== 'bolt');
+      const seen = loose.some((h) => h.x > S.camX && h.x < S.camX + VW);
+      for (const h of loose) h.leave(seated ? h.fleeDir : 0, 250);
+      if (!seen) return;
+      if (seated) { banner(text, 1.6); sfx('roar'); return; }
+    }
     if (this.mount) this.dismount();
     this.state = 'roar'; this.t = 0; this.atkTag = null; this.stagger = 0; this.open = 0; this.tag = ''; this.play('magic');
     shake(9); sfx('boom'); sfx('roar'); screenFlash(0xff3a2a, 0.35); banner(text, 1.6);
@@ -1315,7 +1326,7 @@ class Hog {
   id:number; sheet:Sheet; spr:AnimatedSprite; shadow:Sprite; reins:Graphics;
   x:number; y:number; z:number; face:number; tx!:number; ty!:number;
   state:string; tag:string; t:number; cd:number; hs:number; tell=0; stopX=0; wadeX=0; wadeY=0; slash=false; rider:Fighter|null;
-  hitSet:Set<Fighter>; animDone=false; dead=false; fleeDir=0; leaving=false;
+  hitSet:Set<Fighter>; animDone=false; dead=false; fleeDir=0; leaving=false; loose=0; pace=150;
   lastHand?:Rect; lastBit?:Rect;
   constructor(x: number, y: number) {
     this.id = uid++; this.sheet = SHEETS.hog; this.spr = new AnimatedSprite(this.sheet.anims.idle); this.spr.updateAnchor = true; this.spr.autoUpdate = false;
@@ -1347,6 +1358,11 @@ class Hog {
     r.warn = 0; r.open = r.enraged ? 1.6 : 2.2;
     if (r.ai) r.ai.cd = r.open + 0.3;
     if (edge) { shake(5); debris(this.x, this.y, 8, 0x8a6a56); }
+  }
+  // Runs off the screen for good, by the nearer side unless told which way. A hero can still catch it.
+  leave(dir = 0, pace = 150) {
+    this.state = 'flee'; this.t = 0; this.leaving = true; this.pace = pace;
+    this.fleeDir = dir || (this.x < S.camX + VW / 2 ? -1 : 1); sfx('oink');
   }
   gore() {
     this.state = 'gore'; this.hitSet.clear(); this.play('gore'); sfx('oink');
@@ -1384,7 +1400,7 @@ class Hog {
       this.x += this.face * (f === 1 || f === 2 ? 330 : 30) * dt;
       if (this.animDone) { this.state = 'idle'; this.cd = r && r.team === 1 ? 1.6 : 0.15; }
     } else if (this.state === 'flee') {
-      this.x += this.fleeDir * 110 * dt; this.face = this.fleeDir; this.play('run', true);
+      this.x += this.fleeDir * (this.leaving ? this.pace : 110) * dt; this.face = this.fleeDir; this.play('run', true);
       if (this.t > 0.8 && !this.leaving) this.state = 'idle';
     } else if (r) {
       const I = r.intent;
@@ -1396,10 +1412,14 @@ class Hog {
         this.x += vx * dt; this.y = clamp(this.y + vy * dt, TOP, BOT);
         this.play(vx || vy ? 'run' : 'idle', true);
       }
-    } else this.play('idle', true);
+    } else {
+      this.play('idle', true);
+      const b = S.boss, wanted = b?.alive && b.def.ride && b.ai?.phase !== 1;
+      if (S.mode === 'play' && (this.loose += dt) > (wanted ? BOAR_WAIT_BOSS : BOAR_WAIT)) this.leave();
+    }
     // A boar carries its leap through, so it never comes to rest over the gap.
     const gap = riftAt(rifts(), this.x, this.y);
-    if (gap && this.state !== 'charge' && this.state !== 'gore') this.x += (this.x - riftMid(gap, this.y) + this.face * 12 > 0 ? 1 : -1) * 90 * dt;
+    if (gap && !this.leaving && this.state !== 'charge' && this.state !== 'gore') this.x += (this.x - riftMid(gap, this.y) + this.face * 12 > 0 ? 1 : -1) * 90 * dt;
     if (r && r.entered) this.x = clamp(this.x, S.camX + 22, arenaR() - 22);
     else if (r && this.x > S.camX + 20 && this.x < arenaR() - 20) r.entered = true;
     if (!r && (this.x < S.camX - 200 || this.x > S.camX + VW + 300) && this.state === 'idle' && S.mode === 'play') this.x = clamp(this.x, S.camX - 60, S.camX + VW + 60);
@@ -2034,7 +2054,7 @@ function thinkBoss(f: Fighter, dt: number) {
   if (h) return rideDown(f, h, p);
   // A dropped rider goes back for his boar, unless it has bolted for good.
   ai.foot = Math.max(0, (ai.foot ?? 0) - dt);
-  const loose = f.def.ride && ai.phase !== 1 && !ai.foot && hogs.find((o) => !o.rider && !o.dead && o.state !== 'bolt' && o.x > S.camX + 20 && o.x < arenaR() - 20 && !poolAt(stage.pools, o.x, o.y));
+  const loose = f.def.ride && ai.phase !== 1 && !ai.foot && hogs.find((o) => !o.rider && !o.dead && o.state !== 'bolt' && !o.leaving && o.x > S.camX + 20 && o.x < arenaR() - 20 && !poolAt(stage.pools, o.x, o.y));
   if (loose && Math.abs(p.x - f.x) > 50) {
     I.mx = Math.abs(loose.x - f.x) > 6 ? Math.sign(loose.x - f.x) : 0; I.my = Math.abs(loose.y - f.y) > 3 ? Math.sign(loose.y - f.y) : 0;
     return;
@@ -2111,7 +2131,7 @@ function coach(dt: number) {
     attack: S.wave === 0 || near(110) > 0,
     grab: p.state === 'grab',
     rise: p.state === 'down' && p.hp > 0,
-    ride: !!p.def.ride && !p.mount && hogs.some((h) => !h.rider && !h.dead && h.state !== 'bolt' && Math.abs(h.x - p.x) < 130),
+    ride: !!p.def.ride && !p.mount && hogs.some((h) => !h.rider && !h.dead && h.state !== 'bolt' && !h.leaving && Math.abs(h.x - p.x) < 130),
     barrel: save.tips.includes('attack') && S.wave > 0 && cargo.some((c) => c.kind === 'barrel' && c.state === 'solid' && Math.abs(c.x - p.x) < 70),
     nova: !S.shards && near(80) > 1 && p.hp > 30,
     magic: S.shards > 0 && foes.length > 1 && S.wave > 0,
@@ -2812,7 +2832,7 @@ function pitCleared(n: number) {
   for (const l of hung) if (l.t >= 0) l.t = -2;
   const x = S.camX + (VW - thumbs) / 2, rec = record(emberPit.id);
   // One spare boar stays. The others trot off.
-  hogs.filter((h) => !h.rider && !h.dead && h.state === 'idle').slice(0, -1).forEach((h) => { h.state = 'flee'; h.t = 0; h.leaving = true; h.fleeDir = h.x < x ? -1 : 1; });
+  hogs.filter((h) => !h.rider && !h.dead && h.state === 'idle').slice(0, -1).forEach((h) => h.leave());
   if (n % 3 === 2) dropItem('shard', x, 186);
   if (n % 3 === 0) {
     dropItem('meat', x + 40, 200); save.renown++;
