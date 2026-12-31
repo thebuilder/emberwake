@@ -3,7 +3,8 @@ import type { Stage, Wave } from './stages/index.ts';
 
 // What each foe costs against a wave's budget, and the wave it first appears in.
 const FOES: [kind:string,cost:number,from:number][] = [
-  ['gnasher', 1, 1], ['hollow', 1.5, 1], ['reedshot', 2, 3], ['ironjaw', 3, 4], ['rider', 2.5, 5], ['bulwark', 3, 6], ['priest', 3, 8],
+  ['gnasher', 1, 1], ['hollow', 1.5, 1], ['mirejack', 1.5, 2], ['reedshot', 2, 3], ['slagling', 1.5, 3], ['ironjaw', 3, 4], ['drowned', 2.5, 4],
+  ['rider', 2.5, 5], ['stoker', 2.5, 5], ['bulwark', 3, 6], ['shade', 2.5, 6], ['cinderguard', 3, 7], ['priest', 3, 8],
 ];
 const CHAMPIONS = ['warlord', 'brack', 'grell'];
 export const BOSS_EVERY = 5;

@@ -61,7 +61,7 @@ await p.evaluate(()=>{
   g.sim(6.5); test(m.plated&&hit(m,{dmg:20})===8,'closes again');
   g.vents[0].t=4.25; Object.assign(m,{x:g.vents[0].x,y:g.vents[0].y}); g.sim(.4); test(!m.plated,'a vent cracks it');
   begin(); const n=g.spawn('grell',1); Object.assign(n,{x:420,y:200,entered:true}); n.ai.cd=9; g.god();
-  n.hp=n.def.hp*.5; g.sim(2); test(n.ai.phase===1,'second phase');
+  n.hp=n.def.hp*.5; g.sim(2); test(n.ai.phase===1,'second phase'); test(g.fighters.some(f=>f.kind==='slagling'),'he calls a Slagling'); for(const f of g.fighters)if(f.kind==='slagling')f.gone=true; Object.assign(g.player,{state:'idle',z:0,inv:0});
   Object.assign(g.player,{x:360,y:200}); n.telegraph('slam',.9,g.player); for(const w of g.vents)w.t=0;
   const hp=g.player.hp; let set=false; g.sim(1.9,()=>{set||=g.vents[0].t>3});
   test(g.player.hp<hp&&set,'the slam hits its ring and sets off a vent'); 

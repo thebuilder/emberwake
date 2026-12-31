@@ -42,6 +42,9 @@ interface Definition {
   shield?:boolean; // stops light blows from the front
   priest?:boolean; // wards allies and raises fallen Hollows
   plate?:boolean;  // takes a quarter of the damage until it is cracked
+  rises?:boolean;  // comes up out of a pool when one is in view
+  swims?:boolean;  // a pool does him no harm
+  fuse?:boolean;   // bursts when he is close, or when he is felled
   name?:string; title?:string; hp:number; speed:[number,number]; run:number; jump:number;
   power?:number; // damage multiplier from upgrades
   combo:string[]; ride?:number; magic?:'fire'|'rock'|'bolt'|'hex'; magicPower?:number;
@@ -53,7 +56,11 @@ interface Definition {
   };
   // tell: seconds an enemy holds its raised weapon before a swing. Heavy swings use the second value and glow red.
   ai?:{range:number;combo:number;cd:[number,number];tell:[number,number];jumpy?:number;heavy?:number;spin?:number;dash?:number;bow?:{near:number;far:number;draw:number;dmg:number};
-    keep?:[near:number,far:number]} // stays this far from the hero;
+    keep?:[near:number,far:number]; // stays this far from the hero
+    leap?:{near:number;far:number;crouch:number;air:number}; // crouches, then jumps at where the hero stood
+    lob?:{near:number;far:number;wind:number;dmg:number};    // throws coals at the spot under the hero
+    lunge?:{near:number;far:number;wind:number};             // runs a painted lane through
+    veil?:{every:[number,number]}};                          // turns to ash and comes back behind the hero
   boss?:BossPlan;
 }
 // What a boss picks from, and what happens as its health falls.
@@ -62,6 +69,7 @@ interface BossPlan {
   roars:{below:number; text:string; enrage?:boolean; unseat?:boolean; dawn?:boolean; calls:[kind:string,side:number][]}[];
 }
 interface Brain {
+  veil?:number; // seconds until a Shade can vanish again
   cd:number; side:number; reside:number; hang:number; yoff:number; back:number;
   jatk?:boolean; turn?:number; phase?:number; foot?:number; pray?:number; last?:string|null;
 }
@@ -76,7 +84,7 @@ interface GameState {
   hits:number; hitsT:number; // hits landed without a pause, and the seconds left to add one
   mark:(Point & {kind:'lane'|'ring';t:number;rx?:number;dir?:number;follow?:Fighter})|null;
 }
-type Ring = Point & {t:number}; // falling embers: they land when t reaches EMBER.fall
+type Ring = Point & {t:number;dmg?:number;from?:Point}; // falling embers, or a Stoker's coals on their way over: they land when t reaches EMBER.fall
 type Particle = {p:Sprite;vx:number;vy:number;life:number;max:number;g:number;floor:number|null};
 type PickupArt = {spr:AnimatedSprite; shadow:Sprite};
 type Pickup = Point & PickupArt & {id:number;kind:string;z:number;vz:number;t:number};
@@ -152,18 +160,36 @@ const DEFS:Record<string,Definition> = {
     ] },
     atk: { atk1: { dmg: 11 }, atk3: { dmg: 17, down: 1 }, dash: { dmg: 15, down: 1 } },
     ai: { range: 48, combo: 2, cd: [0.8, 1.6], tell: [0.5, 0.5] } },
+  mirejack: { rises: true, swims: true, hp: 30, speed: [92, 58], run: 180, jump: 290, combo: ['atk1'], score: 150, mat: 'flesh',
+    atk: { atk1: { dmg: 6 }, jatk: { dmg: 9, down: 1 }, dash: { dmg: 6 } },
+    ai: { range: 34, combo: 1, cd: [1, 2], tell: [0.16, 0.16], leap: { near: 75, far: 175, crouch: 0.42, air: 0.62 } } },
+  drowned: { rises: true, hp: 64, speed: [48, 32], run: 110, jump: 255, combo: ['atk1'], score: 300, poise: 1, mat: 'flesh',
+    atk: { atk1: { dmg: 11, push: 150 }, atk3: { dmg: 16, down: 1 }, jatk: { dmg: 11, down: 1 }, dash: { dmg: 11 } },
+    ai: { range: 60, combo: 1, heavy: 0.4, cd: [1.4, 2.4], tell: [0.34, 0.5] } },
   // ---- the Emberworks
+  slagling: { fuse: true, hp: 18, speed: [96, 60], run: 175, jump: 290, combo: ['atk1'], score: 150, mat: 'metal',
+    atk: { atk1: { dmg: 5 }, jatk: { dmg: 6 }, dash: { dmg: 5 } },
+    ai: { range: 30, combo: 1, cd: [0.3, 0.8], tell: [0.16, 0.16] } },
+  stoker: { hp: 58, speed: [62, 42], run: 150, jump: 255, combo: ['atk1'], score: 300, mat: 'flesh',
+    atk: { atk1: { dmg: 10, push: 130 }, jatk: { dmg: 10, down: 1 }, dash: { dmg: 10 } },
+    ai: { range: 54, combo: 1, cd: [1.6, 2.6], tell: [0.28, 0.28], lob: { near: 85, far: 230, wind: 0.6, dmg: 10 } } },
   bulwark: { shield: true, hp: 52, speed: [58, 40], run: 150, jump: 255, combo: ['atk1'], score: 350, mat: 'metal', drop: { shard: 0.2 },
     atk: { atk1: { dmg: 9, push: 150 }, dash: { dmg: 9 } },
     ai: { range: 44, combo: 1, cd: [1.4, 2.4], tell: [0.3, 0.3] } },
   grell: { name: 'Forgemaster Grell', plate: true, hp: 250, speed: [50, 36], run: 150, jump: 255, combo: ['atk1', 'atk3'], score: 7000, poise: 2, mat: 'metal',
     boss: { moves: ['combo', 'slam'], hold: 80, stagger: 90, roars: [
-      { below: 0.62, text: 'THE FORGE ANSWERS HIM', calls: [] },
+      { below: 0.62, text: 'THE FORGE ANSWERS HIM', calls: [['slagling', 1]] },
       { below: 0.3, text: 'HIS PLATE FALLS AWAY', enrage: true, calls: [] },
     ] },
     atk: { atk1: { dmg: 12 }, atk3: { dmg: 18, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 66, combo: 2, cd: [0.9, 1.7], tell: [0.38, 0.38] } },
   // ---- Cinder Keep
+  cinderguard: { hp: 54, speed: [70, 46], run: 170, jump: 270, combo: ['atk1'], score: 400, poise: 1, mat: 'metal',
+    atk: { atk1: { dmg: 9 }, jatk: { dmg: 10, down: 1 }, dash: { dmg: 12, down: 1 } },
+    ai: { range: 66, combo: 1, cd: [1.6, 2.7], tell: [0.34, 0.34], lunge: { near: 80, far: 190, wind: 0.65 } } },
+  shade: { hp: 34, speed: [102, 64], run: 190, jump: 300, combo: ['atk1', 'atk2'], score: 300, mat: 'bone',
+    atk: { atk1: { dmg: 6 }, atk2: { dmg: 7 }, jatk: { dmg: 8, down: 1 }, dash: { dmg: 6 } },
+    ai: { range: 34, combo: 2, cd: [1, 1.9], tell: [0.24, 0.24], veil: { every: [3.5, 5.5] } } },
   priest: { priest: true, hp: 38, speed: [74, 48], run: 170, jump: 280, combo: ['atk1'], score: 400, mat: 'flesh', drop: { shard: 0.2 },
     atk: { atk1: { dmg: 5, push: 120 }, dash: { dmg: 5 } },
     ai: { range: 44, combo: 1, cd: [1.4, 2.4], tell: [0.25, 0.25], keep: [150, 220] } },
@@ -355,7 +381,7 @@ const r1 = (v:number) => Math.round(v);
 function ev(...a:Effect) { if (net.role !== 'host') return; evq.push([++evSeq, ...a]); if (evq.length > 26) evq.shift(); }
 function sfx(name: string) { playSfx(name); ev('s', name); }
 // A voice as foes walk in. One for the whole crowd at most every CRY_GAP seconds, or it grates.
-const CRIES: Record<string, string> = { gnasher: 'goblin_grunt', hollow: 'bone_rattle', ironjaw: 'brute_growl', reedshot: 'bone_rattle', bulwark: 'brute_growl' };
+const CRIES: Record<string, string> = { gnasher: 'goblin_grunt', hollow: 'bone_rattle', ironjaw: 'brute_growl', reedshot: 'bone_rattle', bulwark: 'brute_growl', drowned: 'brute_growl', slagling: 'goblin_grunt', stoker: 'brute_growl' };
 const CRY_GAP = 12;
 let lastCry = -CRY_GAP;
 function arrivalCry(kind: string) {
@@ -399,6 +425,10 @@ function syncShadow(actor: Fighter|Hog) {
 let atkSerial = 0;
 const PRAYER = { every: 5, ward: 0.9, rise: 1.4, absorbs: 24 }; // the Cinderpriest's chants
 const EMBER = { fall: 1.15, rx: 34, dmg: 13 }; // Cindral's rain
+const BLAST = { fuse: 0.85, fall: 0.9, rx: 50, hero: 12, foe: 26 }; // a Slagling: seconds to run once lit, or once felled, and what it does to each side
+const LUNGE = { speed: 430, time: 0.44 }; // a Cinder Guard's run down his lane, about 190 pixels
+const VEIL = { fade: 0.4, gone: 0.45, rise: 0.3, behind: 36 }; // a Shade: sinking, away, and coming up again
+const BUSY = ['atk', 'dash', 'draw', 'crouch', 'fuse', 'lob', 'couch', 'lunge', 'gone', 'rise']; // an attack is on its way
 const STEEL = 0xc4cee0; // Grell while his plate is whole
 const PLATE_OPEN = 6; // seconds Grell's plate stays cracked
 const SHIELD_OPEN = 1.6; // seconds a shield stays down once beaten aside
@@ -426,6 +456,7 @@ export class Fighter {
   juggle:number; pullT:number; pullX:number; pullY:number;
   ward=0; // damage a priest's ward still absorbs
   prayer:Fighter|null=null; raised=false; // whom a priest is chanting for; a Hollow gets up only once
+  lit=0; // seconds until a Slagling bursts
   crack=0; // seconds until the plate closes again
   open:number; warn:number; tell:number; stagger:number; next!:string; teleT!:number; skidT!:number;
   levels?:Levels; // a hero's upgrades, kept for the next stage
@@ -476,7 +507,7 @@ export class Fighter {
   get plated() { return !!this.def.plate && !this.enraged && this.crack <= 0; }
   get castingBolt() { return this.def.kit?.bolt && ['heavy','atk3'].includes(this.atkTag ?? ''); }
   hitBox() {
-    if (this.castingBolt || !this.atkTag || !['atk', 'dash', 'jump', 'bdash'].includes(this.state)) return null;
+    if (this.castingBolt || !this.atkTag || !['atk', 'dash', 'jump', 'bdash', 'lunge'].includes(this.state)) return null;
     const b = this.frame.hit;
     // A flying kick connects with the whole leg, or it sails over short foes.
     return this.wbox(b && this.atkTag === 'jkick' ? { ...b, w: b.w + 6, h: Math.max(b.h, -6 - b.y) } : b);
@@ -485,7 +516,7 @@ export class Fighter {
   get alive() { return this.state !== 'dead' && this.hp > 0; }
   get power() { return this.def.power ?? 1; }
   get free() { return FREE.includes(this.state); }
-  get hittable() { return this.alive && this.inv <= 0 && ((this.juggle > 0 && this.state === 'down' && this.z > 6) || !['down', 'getup', 'magic', 'throw', 'roar', 'sunk'].includes(this.state)); }
+  get hittable() { return this.alive && this.inv <= 0 && ((this.juggle > 0 && this.state === 'down' && this.z > 6) || !['down', 'getup', 'magic', 'throw', 'roar', 'sunk', 'gone'].includes(this.state)); }
   newAttack(tag: string) { this.shot = false; this.atkTag = tag; this.hitSet.clear(); this.atkId = ++atkSerial; }
   foes() { return fighters.filter((f) => f.team !== this.team && f.alive && f.state !== 'down'); }
 
@@ -518,7 +549,7 @@ export class Fighter {
     if (this.hop) { this.vx = this.hop / (2 * this.vz / G); this.vy = 0; this.hop = 0; }
     this.play('jump'); sfx('jump');
   }
-  swing() { sfx('swing_' + ({ vael: 'sword', torvin: 'big', sirra: 'spear', maelis: 'staff', gnasher: 'club', hollow: 'spear', ironjaw: 'big', warlord: 'big', reedshot: 'spear', brack: 'big', bulwark: 'club', grell: 'hammer', priest: 'staff', oathbound: 'big', cindral: 'staff' }[this.kind] || 'sword')); }
+  swing() { sfx('swing_' + ({ vael: 'sword', torvin: 'big', sirra: 'spear', maelis: 'staff', gnasher: 'club', hollow: 'spear', ironjaw: 'big', warlord: 'big', reedshot: 'spear', brack: 'big', bulwark: 'club', grell: 'hammer', priest: 'staff', oathbound: 'big', cindral: 'staff', mirejack: 'sword', drowned: 'big', slagling: 'club', stoker: 'club', cinderguard: 'spear', shade: 'sword' }[this.kind] || 'sword')); }
   startDash() {
     const k = this.team === 0 ? this.def.kit?.dash : null;
     this.state = 'dash'; this.t = 0; this.newAttack('dash'); this.stride = 0; this.show('dash', 0); sfx('dash');
@@ -550,6 +581,7 @@ export class Fighter {
     this.warn = 0;
     if (this.def.boss) { S.mark = null; this.open = 0; this.stagger = 0; }
     this.state = 'down'; this.t = 0; this.bounce = 0; this.atkTag = null; this.heldBy = null; this.stomped = false;
+    if (this.def.fuse && this.hp <= 0) this.light(BLAST.fall);
     this.vz = 190 * power; this.z = Math.max(this.z, 1); this.vx = dir * 150 * power; this.vy = 0; this.stun = 0;
     this.show('down',this.z>6 ? 1 : 0);
   }
@@ -662,6 +694,7 @@ export class Fighter {
   update(dt: number) {
     if (this.flashT > 0) this.flashT -= dt;
     if (this.hs > 0) { this.hs -= dt; return; }
+    if (this.lit > 0 && this.state !== 'sunk' && (this.lit -= dt) <= 0) return this.blast();
     this.t += dt; this.inv = Math.max(0, this.inv - dt); this.dashCd = Math.max(0, this.dashCd - dt);
     // A shield bearer's time runs once he is back on his feet.
     if (this.open > 0 && !(this.def.shield && ['down', 'getup', 'held'].includes(this.state))) this.open -= dt;
@@ -1027,6 +1060,77 @@ export class Fighter {
         if (this.ai) this.ai.cd = rand(...this.def.ai!.cd);
         break;
       }
+      // Mirejack: a deep crouch, then a jump at the spot where the hero stood.
+      case 'crouch': {
+        const { crouch, air } = this.def.ai!.leap!;
+        this.vx = this.vy = 0;
+        if (this.t < crouch) break;
+        this.state = 'jump'; this.jatk = true; this.newAttack('jatk'); this.tag = ''; this.play('jatk'); this.swing(); sfx('jump');
+        this.vz = (G * air) / 2; this.z = 0.1; this.vx = (this.tx - this.x) / air; this.vy = (this.ty - this.y) / air;
+        break;
+      }
+      // Slagling: he stands and swells. The ring under him is what the burst reaches.
+      case 'fuse': this.vx = this.vy = 0; break;
+      // Stoker: one coal where the hero stands, one a step further on.
+      case 'lob': {
+        const lob = this.def.ai!.lob!, p = nearestHero(this);
+        this.vx = this.vy = 0;
+        if (this.t < lob.wind) break;
+        if (p) {
+          const from = { x: this.x + this.face * 26, y: this.y - 58 }, on = Math.sign(p.vx) || (Math.random() < 0.5 ? -1 : 1);
+          for (const [k, x] of [p.x, p.x + on * 52].entries()) S.rings.push({ x: clamp(x, leftEdge(20), rightEdge(20)), y: p.y, t: EMBER.fall - 0.95 - 0.16 * k, dmg: lob.dmg, from });
+        }
+        this.state = 'loose'; this.play('loose'); sfx('throw');
+        if (this.ai) this.ai.cd = rand(...this.def.ai!.cd);
+        break;
+      }
+      // Cinder Guard: the lane is painted while he lowers the halberd, and he keeps to it.
+      case 'couch': {
+        this.vx = this.vy = 0;
+        if (this.t < this.def.ai!.lunge!.wind) break;
+        this.warn = 0; this.state = 'lunge'; this.t = 0; this.newAttack('dash'); this.stride = 0; this.tag = ''; this.show('dash', 0); this.kickDust(20); this.swing(); sfx('dash');
+        break;
+      }
+      case 'lunge': {
+        this.vx = this.face * LUNGE.speed; this.vy = 0;
+        this.move(dt); smashNear(this, this.x + this.face * 20, this.y, 24, 9);
+        if (this.t < LUNGE.time) break;
+        // He stands stretched out for a while: the moment to hit him.
+        this.state = 'spent'; this.t = 0; this.atkTag = null; this.kickDust(-14, 0.8);
+        break;
+      }
+      case 'spent': {
+        this.vx *= Math.pow(0.0005, dt); this.move(dt);
+        if (this.t > 0.7) { this.state = 'idle'; if (this.ai) this.ai.cd = rand(...this.def.ai!.cd); }
+        break;
+      }
+      // Shade: a blow while he sinks brings him back. Where he comes up is settled the moment he is gone.
+      case 'fade': {
+        this.vx = this.vy = 0;
+        if (Math.random() < dt * 60) spark(this.x + rand(-10, 10), this.y - rand(0, 50), rand(-15, 15), rand(-50, -15), 0x9a9088, 0.5, 2);
+        if (this.t < VEIL.fade) break;
+        const p = nearestHero(this);
+        this.state = 'gone'; this.t = 0; debris(this.x, this.y - 10, 10, 0x8a8078); sfx('dash');
+        if (p) {
+          const at = (side: number) => clamp(p.x + side * VEIL.behind, leftEdge(20), rightEdge(20)), wet = (x: number) => poolAt(stage.pools, x, p.y) || riftAt(rifts(), x, p.y);
+          // Against the edge of the view there may be no room behind the hero.
+          const side = [-p.face, p.face].find((s) => Math.abs(at(s) - p.x) > 24 && !wet(at(s)));
+          if (side) { this.x = at(side); this.y = p.y; this.low = p.low; }
+          this.face = Math.sign(p.x - this.x) || this.face;
+        }
+        break;
+      }
+      case 'gone': {
+        if (Math.random() < dt * 90) spark(this.x + rand(-14, 14), this.y + rand(-3, 3), rand(-10, 10), rand(-60, -20), Math.random() < 0.3 ? 0xff8a3a : 0x9a9088, 0.45, 2);
+        if (this.t < VEIL.gone) break;
+        this.state = 'rise'; this.t = 0; this.tag = ''; this.play('land'); debris(this.x, this.y - 6, 10, 0x9a9088);
+        break;
+      }
+      case 'rise': {
+        if (this.t < VEIL.rise) break;
+        this.state = 'idle'; if (this.ai) this.ai.cd = 0;
+        break;
+      }
       // Cinderpriest: any hit on him ends the chant.
       case 'chant': {
         this.vx = this.vy = 0;
@@ -1073,8 +1177,9 @@ export class Fighter {
     const fell = offDeck(deck(), this.x);
     const rift = riftAt(rifts(), this.x, this.y);
     if (!fell && !rift && !poolAt(stage.pools, this.x, this.y)) return false;
-    const heavy = this.team === 0 || !!this.def.boss || !!this.def.heavyGrab;
-    const lost = heavy ? Math.min(this.hp, this.team === 0 ? 15 : 25) : this.hp;
+    const home = !!this.def.swims && !fell && !rift;
+    const heavy = home || this.team === 0 || !!this.def.boss || !!this.def.heavyGrab;
+    const lost = home ? 0 : heavy ? Math.min(this.hp, this.team === 0 ? 15 : 25) : this.hp;
     this.hp -= lost;
     if (this.hero) run.taken += lost / this.def.hp;
     this.state = 'sunk'; this.t = 0; this.z = 0; this.vx = this.vy = this.vz = 0; this.atkTag = null; this.thrown = null; this.juggle = 0; this.bounce = 0;
@@ -1082,6 +1187,22 @@ export class Fighter {
     this.spr.visible = false;
     plunge(this.x, this.y); shake(4); sfx('splash');
     return true;
+  }
+  // ---- Slagling: once lit nothing puts him out, so a throw decides who stands beside him.
+  light(sec: number) {
+    if (this.lit > 0) return;
+    this.lit = sec; sfx('charge');
+  }
+  blast() {
+    const { x, y } = this;
+    this.lit = 0; this.heldBy?.releaseGrab(); this.releaseGrab();
+    this.hp = 0; this.z = 0; this.atkTag = null; this.warn = 0; this.die(); this.out = true;
+    for (const s of [-1, 0, 1]) fx('fire', x + s * 24, y + 1 - Math.abs(s) * 3, { sheet: 'pillar', front: !s, scale: s ? 0.6 : 0.9 });
+    debris(x, y - 14, 18, 0xff8a2a); groundBurst(x, y); shake(7); sfx('boom');
+    const by = { x, y, face: 1, team: -1 };
+    smashNear(by, x, y, BLAST.rx, ringDepth(BLAST.rx));
+    for (const f of [...fighters]) if (f !== this && f.hittable && f.z <= 14 && ((f.x - x) / BLAST.rx) ** 2 + ((f.y - y) / ringDepth(BLAST.rx)) ** 2 < 1)
+      f.takeHit(by, { dmg: f.team ? BLAST.foe : BLAST.hero, down: 1, big: 1, pierce: true, crack: true }, f.x, f.y - 16);
   }
   // ---- boss helpers
   recover(sec: number) { this.state = 'bskid'; this.t = 0; this.skidT = sec; this.open = sec; this.atkTag = null; this.warn = 0; this.tag = ''; this.play('hurt'); this.spr.gotoAndStop(1); }
@@ -1153,13 +1274,14 @@ export class Fighter {
     S.magicT = 1.4;
   }
   die() {
+    if (this.def.fuse && this.hp <= 0) this.lit = 0;
     if (this.kind === 'hollow' && !this.raised && this.state === 'down' && fighters.some((f) => f.def.priest && f.alive)) {
       this.state = 'bones'; this.t = 0; sfx('die_bone');
       for (const f of fighters) if (f.def.priest && f.ai) f.ai.pray = Math.min(f.ai.pray ?? 1, 0.4);
       return;
     }
     this.state = 'dead'; this.t = 0;
-    sfx(this.team === 1 ? 'die_' + ({ gnasher: 'goblin', hollow: 'bone', ironjaw: 'brute', warlord: 'boss', reedshot: 'bone', brack: 'boss', bulwark: 'brute', grell: 'boss', priest: 'goblin', oathbound: 'boss', cindral: 'boss' }[this.kind] || 'goblin') : 'ko');
+    sfx(this.team === 1 ? 'die_' + ({ gnasher: 'goblin', hollow: 'bone', ironjaw: 'brute', warlord: 'boss', reedshot: 'bone', brack: 'boss', bulwark: 'brute', grell: 'boss', priest: 'goblin', oathbound: 'boss', cindral: 'boss', drowned: 'brute', stoker: 'brute', cinderguard: 'brute', shade: 'bone' }[this.kind] || 'goblin') : 'ko');
     if (this.team === 1) {
       S.score += this.def.score || 0;
       const d = this.def.drop || {}, x = clamp(this.x, S.camX + 24, arenaR() - 24); // where a hero can reach it
@@ -1192,11 +1314,11 @@ export class Fighter {
     if (this.stunT > 0 && this.z === 0) s.x += Math.floor(S.time * 30) % 2 ? 1 : -1;
     // Down a crevice he shrinks into the dark. Height alone decides it, so a co-op guest sees the same.
     const hole = this.z < 0 ? riftAt(rifts(), this.x, this.y) : null, sunk = hole ? clamp(-this.z / 90, 0, 1) : 0;
-    s.alpha = 1 - sunk * sunk;
+    s.alpha = this.state === 'gone' ? 0 : this.state === 'fade' ? 1 - 0.85 * this.t / VEIL.fade : this.state === 'rise' ? Math.min(1, 0.3 + this.t / VEIL.rise) : 1 - sunk * sunk;
     if (hole) { s.scale.set(s.scale.x * (1 - 0.65 * sunk), 1 - 0.65 * sunk); s.x += Math.round((riftMid(hole, this.y) - this.x) * Math.min(1, sunk * 3)); s.y = Math.round(this.y + 10 * sunk); }
     const gl = this.glow;
-    const warn = this.warn > 0 && this.flashT <= 0.04, rage = (this.def.plate ? this.plated : this.enraged && !S.dawn) && this.alive && !warn && this.flashT <= 0.04;
-    gl.visible = s.visible && (this.flashT > 0.04 || ch || warn || rage);
+    const warn = (this.warn > 0 || this.lit > 0) && this.flashT <= 0.04, rage = (this.def.plate ? this.plated : this.enraged && !S.dawn) && this.alive && !warn && this.flashT <= 0.04;
+    gl.visible = s.visible && s.alpha > 0.5 && (this.flashT > 0.04 || ch || warn || rage);
     if (gl.visible) {
       gl.texture = s.texture; gl.anchor.copyFrom(s.anchor); gl.x = s.x; gl.y = s.y; gl.scale.copyFrom(s.scale); gl.zIndex = s.zIndex + 0.01;
       if (ch && this.flashT <= 0.04) {
@@ -1907,10 +2029,11 @@ function think(f: Fighter, dt: number) {
   // Intent is set before animation updates. Reserve the attack slot even
   // if two enemies reach striking distance on the same simulation tick.
   const attackers = fighters.filter((o) => o.team===1 && o!==f && o.alive && (
-    o.state==='atk' || o.state==='dash' || o.state==='draw' || (o.state==='jump' && o.ai?.jatk) ||
+    BUSY.includes(o.state) || (o.state==='jump' && o.ai?.jatk) ||
     (o.free && (o.intent.atk || o.intent.jump))
   )).length;
   const mayAttack = attackers < (flank ? 2 : 1) && !['down', 'getup', 'dead'].includes(p.state);
+  if (special(f, p, dt, mayAttack)) return;
   const range = f.def.ai.range, bow = f.def.ai.bow, keep = f.def.ai.keep;
   if (f.def.priest && pray(f, dt)) return;
   if (keep) {
@@ -1974,6 +2097,40 @@ function think(f: Fighter, dt: number) {
   }
 }
 
+// What each stage's own foes do besides swinging. True means this one has made up his mind.
+function special(f: Fighter, p: Fighter, dt: number, mayAttack: boolean) {
+  const I = f.intent, ai = f.ai!, { leap, lob, lunge, veil } = f.def.ai!;
+  const dx = p.x - f.x, dy = p.y - f.y, d = Math.abs(dx), dir = Math.sign(dx) || f.face;
+  const begin = (state: string, tag = 'charge') => { f.face = dir; f.state = state; f.t = 0; f.vx = f.vy = 0; f.tag = ''; f.play(tag, true); };
+  if (f.def.fuse) {
+    // Straight at the hero, and no waiting for a turn.
+    I.face = dir;
+    if (d < 40 && Math.abs(dy) < 9 && f.lit <= 0) { begin('fuse'); f.light(BLAST.fuse); return true; }
+    if (['down', 'getup'].includes(p.state)) return false;
+    I.mx = d > 26 ? dir : 0; I.my = Math.abs(dy) > 3 ? Math.sign(dy) * 0.9 : 0; I.run = d > 60 && f.lit <= 0;
+    return true;
+  }
+  if (leap && mayAttack && ai.cd <= 0 && d > leap.near && d < leap.far && Math.abs(dy) < 16) {
+    // He lands short of the hero, claws first, and never past the edge of the view.
+    f.tx = clamp(p.x - dir * 16, leftEdge(20), rightEdge(20)); f.ty = p.y; ai.cd = rand(...f.def.ai!.cd) + 0.6;
+    begin('crouch'); return true;
+  }
+  if (lob) {
+    // He keeps throwing until someone comes close, and then uses the shovel.
+    if (mayAttack && ai.cd <= 0 && d > lob.near && d < lob.far) { begin('lob'); sfx('fire_ignite'); return true; }
+    if (d > lob.near && d < lob.far - 30) { I.face = dir; I.my = Math.abs(dy) < 20 ? (f.y - TOP < 14 ? 1 : BOT - f.y < 14 ? -1 : -Math.sign(dy) || 1) * 0.5 : 0; return true; }
+  }
+  if (lunge && mayAttack && ai.cd <= 0 && d > lunge.near && d < lunge.far) {
+    if (Math.abs(dy) < 5) { begin('couch'); f.warn = 1; sfx('warn'); return true; }
+    // Line up first.
+    I.my = Math.sign(dy); I.face = dir; return true;
+  }
+  if (veil) {
+    ai.veil = (ai.veil ?? rand(1, 2.5)) - dt;
+    if (ai.veil <= 0 && mayAttack && d > 55) { ai.veil = rand(...veil.every); begin('fade', 'magic'); return true; }
+  }
+  return false;
+}
 // A priest raises the fallen first, then wards whoever is nearest to the heroes.
 function pray(f: Fighter, dt: number) {
   const ai = f.ai!, p = nearestHero(f);
@@ -2013,7 +2170,7 @@ function updateRings(dt: number) {
     if (r.t < EMBER.fall) continue;
     S.rings.splice(i, 1);
     sfx('heavy'); shake(3);
-    areaHit({ x: r.x, y: r.y, face: 1, team: 1 }, r.x, r.y, EMBER.rx, ringDepth(EMBER.rx), { dmg: EMBER.dmg, down: 1 });
+    areaHit({ x: r.x, y: r.y, face: 1, team: 1 }, r.x, r.y, EMBER.rx, ringDepth(EMBER.rx), { dmg: r.dmg ?? EMBER.dmg, down: 1 });
   }
 }
 
@@ -2154,6 +2311,12 @@ function spawn(kind: string, side: number): Fighter {
   if (inPit()) { const { hp, power } = pitStrength(S.wave + 1); f.def = { ...f.def, hp: Math.round(f.def.hp * hp), power }; f.hp = f.def.hp; }
   f.face = -side;
   fighters.push(f);
+  if (f.def.rises && !f.def.boss) {
+    // Out of the water, when there is some in view that nobody else is climbing out of.
+    const pool = stage.pools.filter((q) => q.x > leftEdge(30) && q.x < rightEdge(30) && !fighters.some((o) => o !== f && o.state === 'sunk' && poolAt([q], o.x, o.y)))
+      .sort((a, b) => (b.x - a.x) * side)[0];
+    if (pool) { f.x = pool.x + rand(-0.4, 0.4) * pool.rx; f.y = pool.y; f.state = 'sunk'; f.t = -0.5; f.entered = true; f.spr.visible = false; plunge(f.x, f.y); sfx('splash'); }
+  }
   const d = deck();
   if (d) {
     // Down the shaft, on the side with more room.
@@ -2871,6 +3034,15 @@ function drawMark(dt: number) {
     const x = f.face > 0 ? f.x + 24 : f.x - 24 - ARROW.range;
     mark.rect(x, f.y - floor(f.x, f.y) - ARROW.depth, ARROW.range, ARROW.depth * 2).fill({ color: 0xffd25a, alpha: 0.22 }).stroke({ width: 1, color: 0xffd25a, alpha: 0.6 });
   }
+  for (const f of fighters) {
+    const y = f.y - floor(f.x, f.y), hot = Math.floor(S.time * 14) % 2;
+    if (f.lit > 0 && f.state !== 'sunk') mark.ellipse(f.x, f.y, BLAST.rx, ringDepth(BLAST.rx)).fill({ color: 0xff2a1a, alpha: hot ? 0.35 : 0.2 }).stroke({ width: 2, color: 0xffb08a, alpha: hot ? 1 : 0.6 });
+    if (f.state === 'couch') {
+      const long = LUNGE.speed * LUNGE.time + 60;
+      mark.rect(f.face > 0 ? f.x + 10 : f.x - 10 - long, y - DEPTH, long, DEPTH * 2).fill({ color: 0xff2a1a, alpha: hot ? 0.4 : 0.22 }).stroke({ width: 2, color: 0xffb08a, alpha: hot ? 0.9 : 0.55 });
+    }
+    if (f.state === 'gone') mark.ellipse(f.x, f.y, 18, 5).fill({ color: 0x140c10, alpha: 0.7 }).stroke({ width: 1, color: 0xff8a3a, alpha: hot ? 0.9 : 0.5 });
+  }
   for (const r of S.rings) if (r.t > 0) {
     const k = Math.min(1, r.t / EMBER.fall), ry = ringDepth(EMBER.rx);
     mark.ellipse(r.x, r.y, EMBER.rx, ry).fill({ color: 0xff2a1a, alpha: 0.12 }).stroke({ width: 2, color: 0xff6a2a, alpha: 0.8 });
@@ -2956,6 +3128,15 @@ let showBoxes = false;
 const over = new Graphics(); world.addChild(over);
 function drawOver(dt: number) {
   over.clear();
+  // Coals on their way over.
+  for (const r of S.rings) if (r.from && r.t < EMBER.fall) {
+    const span = 0.95;
+    for (let k = 0; k < 4; k++) {
+      const q = 1 - (EMBER.fall - r.t + k * 0.03) / span; if (q < 0) continue;
+      const size = [7, 5, 4, 2][k];
+      over.rect(Math.round(r.from.x + (r.x - r.from.x) * q - size / 2), Math.round(r.from.y + (r.y - r.from.y) * q - Math.sin(q * Math.PI) * 70 - size / 2), size, size).fill([0xfff2c0, 0xffb040, 0xff6a2a, 0x8a3020][k]);
+    }
+  }
   for (const f of fighters) {
     if (f.team !== 1) continue;
     if (f.shownHp < 0) f.shownHp = f.hp;
@@ -3082,7 +3263,7 @@ try { new ResizeObserver(fit).observe(document.documentElement); } catch {}
 fit();
 addEventListener('touchstart', () => setTimeout(fit, 0), { once: true, passive: true });
 pickHero(HEROES.includes(save.hero) ? save.hero : 'vael'); pickStage(unfinished() ?? 0);
-Promise.all([BG.loadBackdrops(), loadCast(['gnasher', 'hollow', 'ironjaw', 'warlord', 'reedshot', 'brack', 'bulwark', 'grell', 'priest', 'oathbound', 'cindral', 'hog']), ...HEROES.map((n) => loadLeft(SHEETS[n]))])
+Promise.all([BG.loadBackdrops(), loadCast(['gnasher', 'hollow', 'ironjaw', 'warlord', 'reedshot', 'brack', 'bulwark', 'grell', 'priest', 'oathbound', 'cindral', 'mirejack', 'drowned', 'slagling', 'stoker', 'cinderguard', 'shade', 'hog']), ...HEROES.map((n) => loadLeft(SHEETS[n]))])
   .then(() => Promise.all(Object.values(SHEETS).map((sheet) => sheet.left ? null : loadLeft(sheet))))
   .then(() => {
     HTAGS = Object.keys(SHEETS.hog.anims);
@@ -3154,7 +3335,8 @@ function hostNet() {
 }
 const fl = (f:Fighter) => (f.spr.visible ? 1 : 0) | (f.flashT > 0.05 ? 2 : f.flashT > 0 ? 4 : 0) | (f.inv > 0 && f.team === 0 && f.state !== 'magic' ? 8 : 0) | (f.state === 'charge' ? 16 : 0) | (f.charged ? 32 : 0) |
   (f.warn > 0 ? 64 : 0) | (f.enraged ? 128 : 0) | (f.mount ? 256 : 0) | (['grab', 'knee'].includes(f.state) ? 512 : 0) | (f.team ? 1024 : 0) | (f.state === 'dead' ? 2048 : 0) | (f.state === 'held' ? 4096 : 0) |
-  (f.stunT > 0 ? 8192 : 0) | (f.hexT > 0 || f.slowT > 0 ? 16384 : 0) | (f.armorT > 0 ? 32768 : 0) | (f.state === 'draw' ? 65536 : 0) | (f.def.shield && !f.guarding ? 131072 : 0) | (f.crack > 0 ? 262144 : 0) | (f.ward > 0 ? 524288 : 0);
+  (f.stunT > 0 ? 8192 : 0) | (f.hexT > 0 || f.slowT > 0 ? 16384 : 0) | (f.armorT > 0 ? 32768 : 0) | (f.state === 'draw' ? 65536 : 0) | (f.def.shield && !f.guarding ? 131072 : 0) | (f.crack > 0 ? 262144 : 0) | (f.ward > 0 ? 524288 : 0) |
+  (f.lit > 0 ? 1048576 : 0) | (f.state === 'couch' ? 2097152 : 0) | (f.state === 'gone' ? 4194304 : 0) | (f.state === 'fade' ? 8388608 : 0);
 let sendT = 0, snapN = 0;
 function hostSend(dt: number) {
   sendT -= dt; if (sendT > 0) return;
@@ -3164,7 +3346,7 @@ function hostSend(dt: number) {
   netSend({ s: {
     cargo: packCargo(cargo),
     st: ROADS.indexOf(stage), ar: arrows.map((a) => [r1(a.x), r1(a.y), a.dir, r1(a.left)]), vt: forgeVents.map((v) => r1(v.t * 10)), lp: hung.map((l) => r1(l.t * 20)), hm: forging.map((h) => r1(h.t * 20)), hd: herd && herd.t >= 0 ? [r1(herd.t * 20), herd.pass % 2] : 0,
-    se: S.section, dw: S.dawn ? 1 : 0, rg: S.rings.map((r) => [r1(r.x), r1(r.y), r1(r.t * 100)]), pr: fighters.filter((f) => f.state === 'chant' && f.prayer).map((f) => [f.id, f.prayer!.id]),
+    se: S.section, dw: S.dawn ? 1 : 0, rg: S.rings.map((r) => [r1(r.x), r1(r.y), r1(r.t * 100), ...(r.from ? [r1(r.from.x), r1(r.from.y)] : [])]), pr: fighters.filter((f) => f.state === 'chant' && f.prayer).map((f) => [f.id, f.prayer!.id]),
     n: ++snapN, c: r1(S.camX), m: MODES.indexOf(S.mode), sc: S.score, l: S.lives, sh: S.shards, go: S.goT > 0 ? 1 : 0, pz: S.paused ? 1 : 0, w: VW,
     b: S.boss ? S.boss.id : 0,
     mk: m ? [m.kind === 'ring' ? 0 : 1, r1(m.follow ? m.follow.x : m.x), r1(m.follow ? m.follow.y : m.y), m.rx || 0, m.dir || 0] : 0,
@@ -3239,8 +3421,8 @@ function guestApply(s: Snapshot) {
     f.tx = x; f.ty = y; f.tz = z; if (Math.abs(f.x - x) > 48 || Math.abs(f.y - y) > 30) { f.x = x; f.y = y; f.z = z; }
     f.face = face; f.show(TAGS[tg] || 'idle', fr); f.hp = (hp / 100) * f.def.hp;
     f.spr.visible = !!(flg & 1); f.flashT = flg & 2 ? 0.1 : flg & 4 ? 0.03 : 0; f.inv = flg & 8 ? (S.time % 1) + 0.1 : 0;
-    f.state = flg & 16 ? 'charge' : flg & 2048 ? 'dead' : flg & 512 ? 'grab' : flg & 4096 ? 'held' : flg & 65536 ? 'draw' : 'idle';
-    f.t = flg & 16 ? ct / 20 : 0; f.charged = !!(flg & 32); f.chargedAt = 0; f.warn = flg & 64 ? 1 : 0; f.enraged = !!(flg & 128); f.mount = null; f.stunT = flg & 8192 ? 1 : 0; f.hexT = flg & 16384 ? 1 : 0; f.armorT = flg & 32768 ? 5 : 0; f.open = flg & 131072 ? 1 : 0; f.crack = flg & 262144 ? 2 : 0; f.ward = flg & 524288 ? 1 : 0;
+    f.state = flg & 16 ? 'charge' : flg & 2048 ? 'dead' : flg & 512 ? 'grab' : flg & 4096 ? 'held' : flg & 65536 ? 'draw' : flg & 2097152 ? 'couch' : flg & 4194304 ? 'gone' : flg & 8388608 ? 'fade' : 'idle';
+    f.t = flg & 16 ? ct / 20 : 0; f.charged = !!(flg & 32); f.chargedAt = 0; f.warn = flg & 64 ? 1 : 0; f.enraged = !!(flg & 128); f.mount = null; f.stunT = flg & 8192 ? 1 : 0; f.hexT = flg & 16384 ? 1 : 0; f.armorT = flg & 32768 ? 5 : 0; f.open = flg & 131072 ? 1 : 0; f.crack = flg & 262144 ? 2 : 0; f.ward = flg & 524288 ? 1 : 0; f.lit = flg & 1048576 ? 1 : 0; if (f.state === 'fade') f.t = VEIL.fade / 2;
   }
   for (const [id, f] of mir) if (!seen.has(id)) { f.destroy(); mir.delete(id); fighters.splice(fighters.indexOf(f), 1); }
   for (const [id, to] of s.pr || []) { const f = mir.get(id); if (f) { f.state = 'chant'; f.prayer = mir.get(to) ?? null; } }
@@ -3256,7 +3438,7 @@ function guestApply(s: Snapshot) {
   for (const [id, h] of mirH) if (!seenH.has(id)) { h.destroy(); mirH.delete(id); hogs.splice(hogs.indexOf(h), 1); }
   arrows.length = 0;
   for (const [x, y, dir, left] of s.ar || []) arrows.push({ x, y, dir, left, dmg: 0, team: 1 });
-  S.rings = (s.rg || []).map(([x, y, t]) => ({ x, y, t: t / 100 }));
+  S.rings = (s.rg || []).map(([x, y, t, fx, fy]) => ({ x, y, t: t / 100, from: fx === undefined ? undefined : { x: fx, y: fy } }));
   s.vt?.forEach((t, i) => { if (forgeVents[i]) forgeVents[i].t = t / 10; });
   s.hm?.forEach((t, i) => { if (forging[i]) forging[i].t = t / 20; });
   s.lp?.forEach((t, i) => { if (hung[i]) hung[i].t = t / 20; });

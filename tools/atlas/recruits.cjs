@@ -125,6 +125,80 @@ const recruits={
       jump:[310],fall:[311],land:[312,100],held:[313],jatk:[310,102],
     },
   },
+  mirejack:{
+    base:'gnasher',height:54,walk:60,run:88,stride:44,
+    reach:308,slump:309,
+    scale:{strike:.3,walk:.3,run:.3,hit:.42},
+    blows:{atk1:[8,-44,34],dash:[8,-44,34],jatk:[6,-44,44]},
+    tags:{
+      atk1:[[100,101],102,103,[106,100]],
+      // The crouch before his leap, the leap itself, and down on all fours.
+      charge:[104,104],jatk:[105,105],land:[107,100],
+      dash:[314,102],jump:[310],fall:[311],held:[313],magic:[104,107],
+    },
+  },
+  drowned:{
+    base:'ironjaw',height:86,grow:.94,walk:72,run:104,stride:52,
+    reach:308,slump:309,
+    scale:{strike:.36,walk:.36,run:.36,hit:.55},
+    blows:{atk1:[14,-66,44],atk3:[14,-60,60],dash:[14,-66,44],jatk:[14,-66,44]},raised:104,
+    tags:{
+      atk1:[[100,101],102,103,[106,100]],
+      atk3:[[104,104,104,104],105,105,[105,106],100],
+      charge:[104,104],magic:[107,107],dash:[314,102],
+      jump:[310],fall:[311],land:[312,100],held:[313],jatk:[310,102],
+    },
+  },
+  slagling:{
+    base:'gnasher',height:52,walk:60,run:88,stride:44,
+    reach:308,slump:309,
+    scale:{strike:.3,walk:.3,run:.3,hit:.42},
+    blows:{atk1:[6,-42,32],dash:[6,-42,32],jatk:[6,-42,32]},
+    tags:{
+      atk1:[[100,101],102,103,[106,100]],
+      // Clutching his belly, then swollen with it, faster and faster.
+      charge:[[104,300],[105,130],[104,130],[105,90],[104,90],[105,2000]],
+      dash:[314,102],jump:[310],fall:[311],land:[312,100],held:[313],jatk:[310,102],magic:[107,107],
+    },
+    timed:['charge'],
+  },
+  stoker:{
+    base:'ironjaw',height:82,grow:.9,walk:76,run:112,stride:56,
+    reach:308,slump:309,
+    scale:{strike:.36,walk:.36,run:.36,hit:.55},
+    blows:{atk1:[14,-64,40],dash:[14,-64,40],jatk:[14,-64,40]},
+    tags:{
+      atk1:[[100,101],102,103,[106,100]],
+      charge:[104,104],loose:[[105,380],[106,130],[100,120]],magic:[107,107],
+      dash:[314,102],jump:[310],fall:[311],land:[312,100],held:[313],jatk:[310,102],
+    },
+    timed:['loose'],
+  },
+  cinderguard:{
+    base:'ironjaw',height:88,grow:.9,walk:84,run:120,stride:60,
+    reach:308,slump:309,
+    scale:{strike:.36,walk:.36,run:.36,hit:.55},
+    blows:{atk1:[14,-64,36],dash:[14,-64,40],jatk:[14,-64,36]},
+    tags:{
+      atk1:[[100,101],102,103,[106,100]],
+      // Halberd low and body coiled, then one long lunge.
+      charge:[104,104],dash:[105,105],magic:[107,107],
+      jump:[310],fall:[311],land:[312,100],held:[313],jatk:[310,102],
+    },
+  },
+  shade:{
+    base:'gnasher',height:74,grow:1.25,walk:84,run:124,stride:60,
+    reach:308,slump:309,
+    scale:{strike:.34,walk:.34,run:.34,hit:.52},
+    blows:{atk1:[10,-60,40],atk2:[10,-60,44],dash:[10,-60,40],jatk:[10,-60,40]},raised:107,
+    tags:{
+      atk1:[[100,101],102,103,[106,100]],
+      atk2:[107,102,103,[106,100]],
+      // Down into the ash, and up out of it.
+      magic:[104,104],land:[105,[105,107]],charge:[104,104],
+      dash:[314,102],jump:[310],fall:[311],held:[313],jatk:[310,102],
+    },
+  },
 };
 const GUARD=100;
 

@@ -24,7 +24,7 @@ function playthrough({hero,skill,seed,stage}){
   p.takeHit=function(att,...rest){
     const was=this.hp; hit.call(this,att,...rest);
     if(!f)return;
-    const by=(att.kind??(att.state?(att.state==='charge'?'charge':'boar'):'arrow'))+(att.def?.boss?':'+(att.atkTag??att.state):''), lost=was-this.hp;
+    const by=(att.kind??(att.team===-1?'hazard':att.state?(att.state==='charge'?'charge':'boar'):'arrow'))+(att.def?.boss?':'+(att.atkTag??att.state):''), lost=was-this.hp;
     const lead=att.kind?att.state==='atk'&&att.step<2?att.t:9:goreAt.has(att)?att.t-goreAt.get(att):9;
     if(lead<.25&&lost)f.blind+=lost;
     f.damage+=lost; f.by[by]=(f.by[by]||0)+lost; f.hits++;
@@ -80,8 +80,10 @@ function playthrough({hero,skill,seed,stage}){
       // Boars about to cross his half of the road.
       const herd=g.herd&&g.herd.t>skill.notice&&(g.herd.pass%2?p.y<196:p.y>192);
       const ring=g.S.rings.find(r=>r.t>skill.notice&&Math.abs(r.x-p.x)<40&&Math.abs(r.y-p.y)<14);
+      // A Slagling about to burst.
+      const lit=g.fighters.find(e=>e.lit>0&&e.lit<.85-skill.notice&&Math.abs(e.x-p.x)<58&&Math.abs(e.y-p.y)<15);
       const danger=foes.find(e=>e.state==='atk'&&e.atkTag&&(e.t>skill.notice||e.def.boss&&e.atkTag==='heavy')&&Math.abs(e.x-p.x)<e.def.ai.range+26&&Math.abs(e.y-p.y)<20);
-      const aim=foes.find(e=>e.state==='draw'&&e.t>skill.notice&&Math.abs(e.y-p.y)<13&&(p.x-e.x)*e.face>0);
+      const aim=foes.find(e=>['draw','couch'].includes(e.state)&&e.t>skill.notice&&Math.abs(e.y-p.y)<13&&(p.x-e.x)*e.face>0);
       const charge=foes.find(e=>e.mount&&e.mount.state==='gore'&&e.mount.t-(goreAt.get(e.mount)??0)>skill.notice&&Math.abs(e.y-p.y)<17);
       const food=g.items.find(i=>i.x>S.camX+8&&i.kind==='meat'&&hurt<.75&&Math.abs(i.x-p.x)<260)
         ||g.items.find(i=>i.x>S.camX+8&&i.kind==='shard'&&Math.abs(i.x-p.x)<(foes.length?60:200));
@@ -98,6 +100,8 @@ function playthrough({hero,skill,seed,stage}){
         move=[0,g.herd.pass%2?1:-1];
       } else if(ring&&judge('e'+Math.round(ring.x),skill.read+.1)){
         move=[p.x<S.camX+50?1:p.x>S.camX+526?-1:(p.x>=ring.x?1:-1),away(ring.y)];
+      } else if(lit&&judge('f'+lit.id,skill.read+.1)){
+        move=[p.x<S.camX+50?1:p.x>S.camX+526?-1:(p.x>=lit.x?1:-1),away(lit.y)];
       } else if((danger&&judge('a'+danger.id+(danger.def.boss&&danger.atkTag==='heavy'?'whirl'+whirls:danger.atkId),danger.atkTag==='heavy'?skill.read:skill.dodge))||(charge&&judge('h'+charge.id+Math.round(t),skill.dodge))){
         move=[danger?Math.sign(p.x-danger.x)||1:0,away((danger||charge).y)];
       } else if(aim&&judge('d'+aim.id+Math.round((t-aim.t)*4),skill.read)){

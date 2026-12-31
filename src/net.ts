@@ -18,7 +18,7 @@ export type ReplayEvent = [sequence:number,...effect:Effect];
 export interface Snapshot {
   cargo:PackedCargo;
   st:number; ar:[x:number,y:number,dir:number,left:number][]; // stage, arrows in flight
-  se:number; dw:number; rg:[x:number,y:number,t:number][]; // section, dawn, falling embers
+  se:number; dw:number; rg:number[][]; // section, dawn, falling embers as x, y, t and where a coal was thrown from
   pr:[priest:number,target:number][];
   lp:number[]; // chandeliers, in twentieths of a second
   hm:number[]; // forge hammers, in twentieths of a second

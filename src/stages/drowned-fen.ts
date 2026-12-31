@@ -5,19 +5,19 @@ const length = 3000;
 export const drownedFen:Stage = {
   id: 'fen',
   name: 'THE DROWNED FEN',
-  about: 'Deep pools, archers, and a hunter on a boar.',
+  about: 'Things climb out of the pools, and a hunter rides.',
   length,
   par: 150,
   waves: [
-    // Two goblins beside the first pool: throw one in.
-    { at: 250, maxActive: 2, spawn: [['gnasher', 1, 0], ['gnasher', 1, 2]] },
-    // An archer alone, then a goblin to dodge around.
-    { at: 760, maxActive: 2, spawn: [['reedshot', 1, 0], ['gnasher', 1, 5]] },
+    // The first pool is not empty.
+    { at: 250, maxActive: 2, spawn: [['mirejack', 1, 0], ['mirejack', 1, 2.5]] },
+    // An archer alone, then a leaper to dodge around.
+    { at: 760, maxActive: 2, spawn: [['reedshot', 1, 0], ['mirejack', 1, 5]] },
     // Loose boars bolt through this one, over the near half first and then the far half.
-    { at: 1290, maxActive: 3, herd: true, spawn: [['hollow', 1, 0], ['hollow', 1, 1.5], ['reedshot', 1, 3]] },
+    { at: 1290, maxActive: 3, herd: true, spawn: [['drowned', 1, 0], ['mirejack', 1, 2.5], ['reedshot', 1, 4]] },
     // Take the boar and ride the archer down.
-    { at: 1800, maxActive: 3, spawn: [['rider', 1, 0], ['reedshot', 1, 3], ['gnasher', 1, 6]] },
-    { at: 2270, maxActive: 3, flank: true, spawn: [['ironjaw', 1, 0], ['reedshot', -1, 2.5], ['reedshot', 1, 5], ['gnasher', 1, 7], ['gnasher', -1, 9]] },
+    { at: 1800, maxActive: 3, spawn: [['rider', 1, 0], ['reedshot', 1, 3], ['mirejack', 1, 6]] },
+    { at: 2270, maxActive: 3, flank: true, spawn: [['drowned', 1, 0], ['reedshot', -1, 2.5], ['mirejack', 1, 5], ['drowned', -1, 7], ['mirejack', 1, 9]] },
     { at: length - 330, maxActive: 4, flank: true, boss: true, spawn: [['brack', 1, 0]] },
   ],
   bossIntro: 'HUNTMASTER BRACK',
