@@ -45,11 +45,13 @@ Each stage has one set piece, and it treats friend and foe alike. A crevice spli
 
 After choosing a hero, pick a stage on the map by tapping it or with left and right. A stage with a saved fight offers Continue beside Start. Clearing a stage also leads to the next, with your score, shards and a spare life.
 
-- **Black pools:** walking stops at the edge. Goblins, Hollows and Reedshots that are thrown or knocked in are gone. Ironjaw and bosses lose 25 HP and heroes lose 15 before they climb out.
+- **Black pools:** walking stops at the edge. Goblins, Reedshots and other small foes that are thrown or knocked in are gone. Ironjaw and bosses lose 25 HP and heroes lose 15 before they climb out.
 - **Reedshot:** an archer who paints his lane yellow while he draws. Leave the lane, jump, or put a crate in the way. A hit spoils the shot.
+- **Mirejack:** a toad-man who swims the pools and climbs out of them. His throat swells before he leaps: step aside, or hit him while he crouches.
+- **Drowned:** slow, strong and hard to stagger. It rises from the pools too, but once it is knocked back in, it sinks for good.
 - **Huntmaster Brack:** he charges down a red lane, then skids and leaves himself open. Heavy blows, plunges and barrels knock him off his boar. At 62% health it bolts and you can take it. At 30% he calls a rider.
 
-The Fen still borrows its scenery: the Ashen Road in moonlight. Reedshot and Brack have their own drawings.
+The Fen still borrows its scenery: the Ashen Road in moonlight. The foes have their own drawings.
 
 ### The Emberworks (rough version)
 
@@ -57,13 +59,17 @@ The third stage lies under the castle. The scenery and the fighters are painted 
 
 - **Fire vents:** a grate glows and hisses for about a second, then bursts. The burst deals 14 damage and floors anyone on it, friend or foe. Enemies do not avoid them.
 - **Bulwark:** his shield stops light blows from the front. A full charge, a grab, a plunge, a barrel, magic or a blow from behind gets through and leaves him open for a moment after he is back on his feet. So does hitting him while he swings. Torvin's finishing blow is heavy enough on its own.
-- **Forgemaster Grell:** his steel plate cuts damage to less than half. His health bar is grey while it holds. A vent or a thrown barrel cracks it for six seconds. From 62% health his slams set off the nearest vent. At 30% the plate falls off, and he speeds up.
+- **Slagling:** it runs up, glows and bursts. The blast hurts both sides, so throw it back at its friends, or leave it beside Grell: it cracks his plate.
+- **Stoker:** he keeps his distance and lobs coals onto ringed spots. Close in on him, or keep moving.
+- **Forgemaster Grell:** his steel plate cuts damage to less than half. His health bar is grey while it holds. A vent or a thrown barrel cracks it for six seconds. From 62% health his slams set off the nearest vent, and he calls a Slagling. At 30% the plate falls off, and he speeds up.
 
 ### Cinder Keep (rough version)
 
 The last stage has three parts: the courtyard, a lift up the great tower, and the throne hall.
 
 - **Cinderpriest:** he hangs back and chants. A ward on an ally absorbs 24 damage. While he lives, each fallen Hollow gets up once with half its health. Any hit ends the chant, and a grab ignores the ward.
+- **Cinder Guard:** he couches his spear and paints his lane before he lunges down it. He is open for a moment afterwards.
+- **Shade:** it fades out of sight and comes up behind you. Turn round when it vanishes.
 - **The lift:** feet stop at the edge, falling bodies do not. Small foes are gone, an Ironjaw loses 25 health, a hero loses 15, and both climb back. Foes drop in from above. After two fights the lift arrives by itself, once the last foe has dropped what he carried.
 - **Mordrake, the Oathbound:** the first boss again, with 60% of his health and no warband.
 - **Queen Cindral:** she steps through fire into your lane and burns it. The lane stays painted until the flames have passed. From 65% health she also calls two Hollows and rains embers on ringed spots. At 30% dawn breaks and her fire fails, so she fights hand to hand.
@@ -103,6 +109,8 @@ For the optional browser smoke test, install Playwright in the development envir
 
 `node tools/works.cjs` checks the vents, the shield and Grell in the Emberworks. `node tools/keep.cjs` checks Cinder Keep: priests, the lift, both bosses and the change of sections. `node tools/atlas/stages.cjs` cuts the painted backdrops and props in `tools/atlas/source/stages` down to game size.
 
+`node tools/foes.cjs` checks the foes that belong to one stage only, co-op included. Set `QUICK=1` to skip co-op, or `SHOTS` to a folder to keep pictures.
+
 `node tools/feel.cjs` checks what players feel: swings that connect, the ways out of trouble, touch controls, the guard against a crashed frame, and co-op scaling. `node tools/pit.cjs` checks the endless mode. `node tools/floors.cjs` checks the set pieces.
 
 To check difficulty after changing an encounter, build and run `node tools/balance.cjs`. It plays the whole stage with every hero at two skill levels and reports time, damage, deaths and pacing for each fight. Pass a build folder, a run count, a window width and a stage number to compare builds, screen shapes or stages. The scripted players are for comparing versions and do not replace a playtest.
@@ -124,7 +132,7 @@ This version reconstructs the lost arcade build from the prototype, conversation
 - `steps.cjs` registers complete hero and enemy poses by the hips and planted boot. Each `*-walk.png` contains eight frames facing right in the first two rows and eight facing left in the last two. The four columns show contact, weight transfer, passing and push-off. Each `*-run.png` follows the same layout with flight, landing, passing and toe-off poses. Both flight poses have nine transparent rows beneath the boots so the shadow separates while the origin stays on the road. A sprint from rest begins on landing. Heroes change lanes with four poses each in `depth.png` and `depth-left.png`. Enemies use four compact poses from the walk cycle for lane changes. The game selects the pose by distance traveled and keeps the same phase through turns.
 - `strikes.cjs` registers the full-body poses in `*-strike.png`. The top two rows face right and the bottom two face left. Cells 0 through 7 in each profile map to drawing IDs 30 through 37. A null registration excludes an unusable drawing, including the double-ended spear and the crossed axe grip. Each entry in a move corresponds to one combat beat from the sample sheet. A list divides that beat between several drawings while preserving its duration and collision boxes. `meta.beats` maps the displayed frame back to its beat for combo inputs, spin hits and spell releases.
 - `swings.cjs` registers `*-swing.png` as poses 70 through 77: a level swing in the first row of each facing and a running dash in the second. Gnasher and Ironjaw use the second row for another strike. `check.cjs` fails if a combo's contact drawing points the weapon at the ground. In the game the dash picks a stride by distance, kicks up dust and holds the last drawing while the hero skids.
-- `recruits.cjs` adds fighters drawn as separate studies, each with its own `scale`: `*-strike.png`, `*-walk.png` and `*-run.png` (4 by 2), an optional `*-dash.png` (4 by 2) for a charge, and `*-hit.png` (4 by 4). They face right and the game mirrors them. These studies are cut out instead of keyed, so green cloth survives. Timing and boxes come from an existing fighter, enlarged by `grow`, and `blows` fits the hit boxes to the drawn weapon. Reedshot, Brack, the Bulwark, Grell, the Cinderpriest, Mordrake the Oathbound and Queen Cindral use it, and a new enemy needs only its images and one entry here.
+- `recruits.cjs` adds fighters drawn as separate studies, each with its own `scale`: `*-strike.png`, `*-walk.png` and `*-run.png` (4 by 2), an optional `*-dash.png` (4 by 2) for a charge, and `*-hit.png` (4 by 4). They face right and the game mirrors them. Studies with green cloth come cut out or on magenta. Timing and boxes come from an existing fighter, enlarged by `grow`, and `blows` fits the hit boxes to the drawn weapon. Reedshot, Brack, the Bulwark, Grell, the Cinderpriest, Mordrake the Oathbound, Queen Cindral and the six stage foes use it, and a new enemy needs only its images and one entry here.
 - `sabaton.cjs` draws Sirra’s rear boot in the left profile. It turns out in guard and rises onto the toe during push-off. The atlas builder adds canvas space behind her when needed and keeps the original hip and spear positions.
 - `shadow.cjs` projects each pose onto the road before the attack effects are added. The masks share an atlas with the fighters. The two profiles cast in the same direction. The bramblehog uses two masks per frame. Ironjaw has separate left and right drawings for movement, strikes and reactions.
 - `tools/atlas/build.cjs` packs PNGs and Aseprite JSON Hash sheets into `src/art/arcade/`. Attack windows and relative hit boxes come from `sample-sheets/*.json`. Origins register the feet. Seat slices match the saddle to the rider. The mage's gem pixels set the bolt origin.

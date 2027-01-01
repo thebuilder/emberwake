@@ -5,18 +5,18 @@ const length = 3050;
 export const emberworks:Stage = {
   id: 'works',
   name: 'THE EMBERWORKS',
-  about: 'Fire vents, shield bearers, and a smith in plate.',
+  about: 'Fire vents, living coals, and a smith in plate.',
   length,
   par: 170,
   waves: [
-    // Two spears around one grate: lure them onto it.
-    { at: 260, maxActive: 2, spawn: [['hollow', 1, 0], ['hollow', 1, 2.5]] },
-    // A shield to open, with nothing else in the way.
-    { at: 780, maxActive: 2, spawn: [['bulwark', 1, 0], ['gnasher', 1, 6]] },
-    // The shield covers the archer. Pick the right one first.
-    { at: 1300, maxActive: 3, spawn: [['bulwark', 1, 0], ['reedshot', 1, 1.5], ['gnasher', 1, 6], ['hollow', 1, 9]] },
-    { at: 1820, maxActive: 3, flank: true, spawn: [['ironjaw', 1, 0], ['hollow', 1, 2], ['hollow', -1, 5]] },
-    { at: 2310, maxActive: 4, flank: true, spawn: [['bulwark', 1, 0], ['reedshot', 1, 2.5], ['bulwark', -1, 5], ['gnasher', 1, 7], ['rider', 1, 10]] },
+    // One Slagling to learn the ring from, then another to throw at someone.
+    { at: 260, maxActive: 2, spawn: [['slagling', 1, 0], ['stoker', 1, 3], ['slagling', 1, 5]] },
+    // A shield to open, and later a burst that opens it for you.
+    { at: 780, maxActive: 2, spawn: [['bulwark', 1, 0], ['slagling', 1, 6]] },
+    // The shield covers the thrower. Pick the right one first.
+    { at: 1300, maxActive: 3, spawn: [['bulwark', 1, 0], ['stoker', 1, 1.5], ['slagling', 1, 6], ['slagling', 1, 9]] },
+    { at: 1820, maxActive: 3, flank: true, spawn: [['stoker', 1, 0], ['slagling', 1, 2], ['stoker', -1, 4], ['slagling', -1, 7]] },
+    { at: 2310, maxActive: 4, flank: true, spawn: [['bulwark', 1, 0], ['stoker', 1, 2.5], ['bulwark', -1, 5], ['slagling', 1, 7], ['slagling', -1, 10]] },
     { at: length - 330, maxActive: 4, flank: true, boss: true, spawn: [['grell', 1, 0]] },
   ],
   bossIntro: 'FORGEMASTER GRELL',

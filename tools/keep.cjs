@@ -43,6 +43,8 @@ await p.evaluate(()=>{
   const onlooker=()=>{for(const f of g.fighters)if(f.team)f.gone=true;g.S.wave=2;g.S.lock=1662;g.S.queue=[];g.sim(.02);foe('gnasher',1775,160)};
   onlooker(); g.god(); const right=2140;
   for(const run of [false,true]){g.player.x=2100; g.sim(1.5,(i,k)=>{k.KeyA=false;k.KeyD=true;i.run=run}); test(g.player.x<=right&&g.player.state!=='sunk','walks to the edge '+g.player.x)}
+  // Whoever dropped in meanwhile must not knock him off: that is a fall, not a step.
+  for(const f of g.fighters)if(f.team)Object.assign(f,{ai:null,state:'idle',atkTag:null,x:1775}); g.player.inv=0;
   g.sim(1.2,(i,k,t)=>{k.KeyD=true;i.jump=t===0}); test(g.player.x<=right,'and jumps no further '+[g.player.x,g.player.z,g.player.state,g.player.tag,g.S.section]);
   g.sim(.1,(i,k)=>{k.KeyD=false});
   for(const [kind,hp] of [['gnasher',0],['ironjaw',70]]){const e=foe(kind,right-10);e.hp=Math.min(e.hp,95);e.knockdown(1,1.45);g.sim(kind==='gnasher'?4:2.6);test(hp?e.hp===hp&&e.x<right&&e.alive&&e.z===0:!g.fighters.includes(e),kind+' fell '+[e.hp,e.x,e.state])}
