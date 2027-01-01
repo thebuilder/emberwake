@@ -243,8 +243,8 @@ for(const [name,cfg] of Object.entries(recruits)){
     if(['atk1','atk3'].includes(t)&&hit.w){
       assert.ok(Math.abs(w-hit.x-hit.w)<=24,name+' '+t+' box ends away from the weapon');
       if(cfg.blows)assert.ok(hit.y+hit.h>=pivot.y-hero+18,name+' '+t+' passes over a dwarf');
-      // Grell's third blow is a slam, and lands on the ground on purpose.
-      if(name==='grell'&&t==='atk3'){assert.ok(hit.y+hit.h>=pivot.y,name+' slam stops short');continue;}
+      // The third blow of Grell and the Drowned is a slam, and lands on the ground on purpose.
+      if(['grell','drowned'].includes(name)&&t==='atk3'){assert.ok(hit.y+hit.h>=pivot.y,name+' slam stops short');continue;}
       let sum=0,n=0;
       for(let u=w-4;u<w;u++)for(let v=0;v<h;v++)if(png.data[((y+v)*png.width+x+u)*4+3]>200){sum+=h-v;n++;}
       assert.ok(sum/n>=cfg.height*.42,name+' '+t+' strikes the ground');

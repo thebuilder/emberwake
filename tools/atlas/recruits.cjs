@@ -139,7 +139,7 @@ const recruits={
     },
   },
   drowned:{
-    base:'ironjaw',height:86,grow:.94,walk:70,run:104,stride:52,
+    base:'ironjaw',height:86,grow:.92,walk:70,run:104,stride:52,
     reach:308,slump:309,
     scale:{strike:.28,walk:.28,run:.28,hit:.378},
     pivots:{105:97,107:75,312:80,315:94},

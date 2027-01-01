@@ -80,7 +80,7 @@ if(!process.env.QUICK){
 const shots=process.env.SHOTS;
 if(shots)for(const [stage,kinds] of [[1,['mirejack','drowned']],[2,['slagling','stoker']],[3,['cinderguard','shade']]]){
   await p.evaluate(([stage,kinds])=>{const g=__game;g.start('vael',stage);g.S.paused=true;g.S.wave=1;g.S.lock=0;g.S.camX=0;g.S.queue=[{k:'gnasher',side:1,t:999}];Object.assign(g.player,{x:180,y:205,face:1});
-    kinds.forEach((k,i)=>{const f=g.spawn(k,1);Object.assign(f,{x:290+i*90,y:200,entered:true,face:-1,ai:null,state:'idle',t:0});f.spr.visible=true});g.sim(.3)},[stage,kinds]);
+    kinds.forEach((k,i)=>{const f=g.spawn(k,1);Object.assign(f,{x:290+i*90,y:200,entered:true,face:-1,ai:null,state:'idle',t:0});f.spr.visible=true});g.sim(.3);g.S.paused=false},[stage,kinds]);
   await p.waitForTimeout(200); await p.screenshot({path:shots+'/foes-'+stage+'.png'});
 }
 assert.deepEqual(errors,[]);
