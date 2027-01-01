@@ -20,7 +20,7 @@ export const cinderKeep:Stage = {
     { at: 1060, maxActive: 4, spawn: [['priest', 1, 0], ['hollow', 1, .3], ['hollow', 1, 1.2], ['shade', 1, 9]] },
     // On the lift: easy throws first.
     { at: lift, maxActive: 3, spawn: [['shade', 1, 1.8], ['shade', -1, 3.5], ['shade', 1, 7], ['shade', -1, 10]] },
-    { at: lift, maxActive: 3, flank: true, spawn: [['cinderguard', 1, 1.6], ['priest', -1, 4], ['cinderguard', 1, 9]] },
+    { at: lift, maxActive: 3, flank: true, spawn: [['cinderguard', 1, 1.6], ['priest', -1, 4], ['shade', 1, 9]] },
     { at: hall + 420, maxActive: 2, flank: true, intro: 'MORDRAKE BARS THE DOOR', spawn: [['oathbound', 1, .4]] },
     { at: length - 330, maxActive: 4, flank: true, boss: true, spawn: [['cindral', 1, 0]] },
   ],

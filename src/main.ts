@@ -184,9 +184,9 @@ const DEFS:Record<string,Definition> = {
     atk: { atk1: { dmg: 12 }, atk3: { dmg: 18, down: 1 }, dash: { dmg: 12, down: 1 } },
     ai: { range: 66, combo: 2, cd: [0.9, 1.7], tell: [0.38, 0.38] } },
   // ---- Cinder Keep
-  cinderguard: { hp: 54, speed: [70, 46], run: 170, jump: 270, combo: ['atk1'], score: 400, poise: 1, mat: 'metal',
-    atk: { atk1: { dmg: 9 }, jatk: { dmg: 10, down: 1 }, dash: { dmg: 12, down: 1 } },
-    ai: { range: 66, combo: 1, cd: [1.6, 2.7], tell: [0.34, 0.34], lunge: { near: 80, far: 190, wind: 0.65 } } },
+  cinderguard: { hp: 50, speed: [70, 46], run: 170, jump: 270, combo: ['atk1'], score: 400, poise: 1, mat: 'metal',
+    atk: { atk1: { dmg: 7 }, jatk: { dmg: 10, down: 1 }, dash: { dmg: 10, down: 1 } },
+    ai: { range: 66, combo: 1, cd: [1.9, 3.1], tell: [0.34, 0.34], lunge: { near: 80, far: 190, wind: 0.65 } } },
   shade: { hp: 34, speed: [102, 64], run: 190, jump: 300, combo: ['atk1', 'atk2'], score: 300, mat: 'bone',
     atk: { atk1: { dmg: 6 }, atk2: { dmg: 7 }, jatk: { dmg: 8, down: 1 }, dash: { dmg: 6 } },
     ai: { range: 34, combo: 2, cd: [1, 1.9], tell: [0.24, 0.24], veil: { every: [3.5, 5.5] } } },
