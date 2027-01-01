@@ -126,10 +126,11 @@ const recruits={
     },
   },
   mirejack:{
-    base:'gnasher',height:54,walk:60,run:88,stride:44,
+    base:'gnasher',height:54,walk:92,run:128,stride:60,
     reach:308,slump:309,
-    scale:{strike:.3,walk:.3,run:.3,hit:.42},
-    blows:{atk1:[8,-44,34],dash:[8,-44,34],jatk:[6,-44,44]},
+    scale:{strike:.25,walk:.25,run:.25,hit:.338},
+    pivots:{107:130},
+    blows:{atk1:[8,-52,38],dash:[8,-52,38],jatk:[6,-58,50]},
     tags:{
       atk1:[[100,101],102,103,[106,100]],
       // The crouch before his leap, the leap itself, and down on all fours.
@@ -138,9 +139,10 @@ const recruits={
     },
   },
   drowned:{
-    base:'ironjaw',height:86,grow:.94,walk:72,run:104,stride:52,
+    base:'ironjaw',height:86,grow:.94,walk:70,run:104,stride:52,
     reach:308,slump:309,
-    scale:{strike:.36,walk:.36,run:.36,hit:.55},
+    scale:{strike:.28,walk:.28,run:.28,hit:.378},
+    pivots:{105:97,107:75,312:80,315:94},
     blows:{atk1:[14,-66,44],atk3:[14,-60,60],dash:[14,-66,44],jatk:[14,-66,44]},raised:104,
     tags:{
       atk1:[[100,101],102,103,[106,100]],
@@ -150,10 +152,10 @@ const recruits={
     },
   },
   slagling:{
-    base:'gnasher',height:52,walk:60,run:88,stride:44,
+    base:'gnasher',height:52,walk:64,run:92,stride:46,
     reach:308,slump:309,
-    scale:{strike:.3,walk:.3,run:.3,hit:.42},
-    blows:{atk1:[6,-42,32],dash:[6,-42,32],jatk:[6,-42,32]},
+    scale:{strike:.21,walk:.21,run:.21,hit:.294},
+    blows:{atk1:[6,-42,34],dash:[6,-42,34],jatk:[6,-42,34]},
     tags:{
       atk1:[[100,101],102,103,[106,100]],
       // Clutching his belly, then swollen with it, faster and faster.
@@ -163,10 +165,11 @@ const recruits={
     timed:['charge'],
   },
   stoker:{
-    base:'ironjaw',height:82,grow:.9,walk:76,run:112,stride:56,
+    base:'ironjaw',height:82,grow:.9,walk:116,run:140,stride:68,
     reach:308,slump:309,
-    scale:{strike:.36,walk:.36,run:.36,hit:.55},
-    blows:{atk1:[14,-64,40],dash:[14,-64,40],jatk:[14,-64,40]},
+    scale:{strike:.345,walk:.304,run:.314,hit:.448},
+    pivots:{104:209,107:60,312:73},
+    blows:{atk1:[14,-62,42],dash:[14,-62,42],jatk:[14,-62,42]},
     tags:{
       atk1:[[100,101],102,103,[106,100]],
       charge:[104,104],loose:[[105,380],[106,130],[100,120]],magic:[107,107],
@@ -175,10 +178,11 @@ const recruits={
     timed:['loose'],
   },
   cinderguard:{
-    base:'ironjaw',height:88,grow:.9,walk:84,run:120,stride:60,
+    base:'ironjaw',height:88,grow:.9,walk:86,run:124,stride:60,
     reach:308,slump:309,
-    scale:{strike:.36,walk:.36,run:.36,hit:.55},
-    blows:{atk1:[14,-64,36],dash:[14,-64,40],jatk:[14,-64,36]},
+    scale:{strike:.285,walk:.285,run:.285,hit:.4},
+    pivots:{312:85,315:103},
+    blows:{atk1:[14,-68,44],dash:[14,-64,46],jatk:[14,-68,44]},
     tags:{
       atk1:[[100,101],102,103,[106,100]],
       // Halberd low and body coiled, then one long lunge.
@@ -187,10 +191,11 @@ const recruits={
     },
   },
   shade:{
-    base:'gnasher',height:74,grow:1.25,walk:84,run:124,stride:60,
+    base:'gnasher',height:74,grow:1.25,walk:86,run:128,stride:60,
     reach:308,slump:309,
-    scale:{strike:.34,walk:.34,run:.34,hit:.52},
-    blows:{atk1:[10,-60,40],atk2:[10,-60,44],dash:[10,-60,40],jatk:[10,-60,40]},raised:107,
+    scale:{strike:.245,walk:.245,run:.245,hit:.392},
+    pivots:{104:87,105:137,312:73},
+    blows:{atk1:[10,-58,42],atk2:[10,-58,42],dash:[10,-58,42],jatk:[10,-58,42]},raised:107,
     tags:{
       atk1:[[100,101],102,103,[106,100]],
       atk2:[107,102,103,[106,100]],
